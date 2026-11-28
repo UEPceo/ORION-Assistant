@@ -243,7 +243,7 @@ object MemorySelector {
         val scored = allMemories.mapNotNull { item ->
             var score = item.importance * 0.45
             if (item.category == MemoryCategory.IDENTITY) {
-                score += 2.6
+                score += 1.2
             }
             val itemTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(item.content)
             val overlapTokens = queryTokens.intersect(itemTokens)
