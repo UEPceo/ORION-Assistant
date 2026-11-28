@@ -40,7 +40,7 @@ object DraftCoverageGuard {
     )
     private val nonFactualShortPhrases = setOf(
         "hola", "buenos dias", "buenas tardes", "buenas noches", "gracias",
-        "de acuerdo", "entendido", "claro", "vale", "perfecto", "en que puedo ayudarte"
+        "de acuerdo", "entendido", "claro", "vale", "perfecto", "en que puedo ayudarte", "si", "no", "ok", "correcto"
     )
 
     fun inspect(draft: String, spans: List<DraftClaimSpan>): DraftCoverageReport {
@@ -49,7 +49,7 @@ object DraftCoverageGuard {
         for (segment in segments) {
             val normalized = normalize(segment.text)
             val tokens = meaningfulTokens(segment.text)
-            if (tokens.size < 3 || normalized in nonFactualShortPhrases) continue
+            if (tokens.isEmpty() || normalized in nonFactualShortPhrases) continue
             val covered = spans.any { span ->
                 // A single broad quotation must not mask several unextracted clauses.
                 // Each clause needs its own claim span contained wholly inside that clause.
