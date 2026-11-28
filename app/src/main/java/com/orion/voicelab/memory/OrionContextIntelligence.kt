@@ -209,9 +209,24 @@ object MemorySelector {
                 score += 2.6
             }
             val itemTokens = MemoryTextSimilarity.tokenizeSignificant(item.content)
-            val overlap = queryTokens.intersect(itemTokens).size
+            val overlapTokens = queryTokens.intersect(itemTokens)
+            val overlap = overlapTokens.size
             if (overlap > 0) {
-                score += overlap * 3.5
+                // Raw overlap alone favors long queries and long memories. Reward coverage
+                // of the query and precision of the memory match, but keep category/importance
+                // priors secondary so unrelated high-importance memories cannot dominate.
+                val queryCoverage = overlap.toDouble() / queryTokens.size.coerceAtLeast(1)
+                val memoryPrecision = overlap.toDouble() / itemTokens.size.coerceAtLeast(1)
+                score += overlap * 2.4
+                score += queryCoverage * 3.2
+                score += memoryPrecision * 1.8
+            }
+            val normalizedQuery = MemoryTextSimilarity.normalize(combinedQueryText)
+            val normalizedMemory = MemoryTextSimilarity.normalize(item.content)
+            if (normalizedQuery.length >= 8 && normalizedMemory.contains(normalizedQuery)) {
+                score += 4.0
+            } else if (normalizedMemory.length >= 8 && normalizedQuery.contains(normalizedMemory)) {
+                score += 2.0
             }
             if (item.category == MemoryCategory.PROJECT && queryTokens.any { it in projectCues }) {
                 score += 2.0
