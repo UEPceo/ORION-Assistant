@@ -264,7 +264,7 @@ class GitHubApiClient(
             runCatching {
                 require(isValidRepository(repository)) { "Repositorio no válido." }
                 require(isSafeBranch(branch)) { "Nombre de rama no válido." }
-                val item = requestObject("/repos/$repository/branches/${encodeBranchPath(branch)}")
+                val item = requestObject("/repos/$repository/branches/${encodeBranchName(branch)}")
                 val sha = item.optJSONObject("commit")?.optString("sha").orEmpty()
                 require(sha.matches(Regex("[a-fA-F0-9]{40}"))) { "GitHub no devolvió el SHA de la rama." }
                 GitHubBranchSummary(item.optString("name", branch), sha)
@@ -343,7 +343,7 @@ class GitHubApiClient(
                 require(!branch.equals("main", true) && !branch.equals("master", true)) {
                     "ORION no puede crear cambios directamente en main/master."
                 }
-                val base = requestObject("/repos/$repository/branches/${encodeBranchPath(baseBranch)}")
+                val base = requestObject("/repos/$repository/branches/${encodeBranchName(baseBranch)}")
                 val baseSha = base.optJSONObject("commit")?.optString("sha").orEmpty()
                 require(baseSha.matches(Regex("[a-fA-F0-9]{40}"))) { "GitHub no devolvió el SHA de la rama base." }
                 val payload = JSONObject()
@@ -536,6 +536,10 @@ class GitHubApiClient(
     private fun encodePathSegment(value: String): String =
         java.net.URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
 
+    /** Branches API takes the full branch name as one path parameter; encode its slashes. */
+    private fun encodeBranchName(value: String): String = encodePathSegment(value)
+
+    /** Git refs API expects `heads/` and the branch path to remain path segments. */
     private fun encodeBranchPath(value: String): String =
         value.split('/').joinToString("/") { encodePathSegment(it) }
 
