@@ -14,7 +14,7 @@ internal object EpisodicMemorySelector {
     private val stopWords = setOf(
         "a", "al", "algo", "como", "con", "cual", "cuando", "de", "del", "donde",
         "el", "ella", "en", "es", "esa", "ese", "esta", "este", "fue", "ha",
-        "hay", "la", "las", "lo", "los", "me", "mi", "muy", "no", "o", "para",
+        "hay", "la", "las", "lo", "los", "me", "mi", "muy", "o", "para",
         "por", "que", "se", "su", "un", "una", "y", "yo"
     )
 
