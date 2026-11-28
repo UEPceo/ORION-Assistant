@@ -39,11 +39,18 @@ internal object MemoryTextSimilarity {
             .filter { it.length >= 2 && it !in spanishStopWords }
             .toSet()
 
+    private val polarityMarkers = setOf("no", "sin", "nunca", "jamas", "not", "never", "without")
+
     fun isNearDuplicate(a: String, b: String): Boolean {
         val normA = normalize(a)
         val normB = normalize(b)
         if (normA.isEmpty() || normB.isEmpty()) return false
         if (normA == normB) return true
+        // Do not deduplicate statements whose explicit negation/polarity differs.
+        // Stop-word filtering and high token overlap must never erase this distinction.
+        val polarityA = normA.split(' ').filter { it in polarityMarkers }.toSet()
+        val polarityB = normB.split(' ').filter { it in polarityMarkers }.toSet()
+        if (polarityA != polarityB) return false
         if ((normA.length >= 12 && normB.contains(normA)) || (normB.length >= 12 && normA.contains(normB))) {
             return true
         }
