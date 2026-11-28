@@ -39,6 +39,17 @@ internal object MemoryTextSimilarity {
             .filter { it.length >= 2 && it !in spanishStopWords }
             .toSet()
 
+    // Retrieval-only normalization: make simple Spanish noun/adjective plurals
+    // match singular memories without changing deduplication semantics.
+    fun tokenizeForMemoryRetrieval(text: String): Set<String> =
+        tokenizeSignificant(text).map { token ->
+            when {
+                token.length > 4 && token.endsWith("es") -> token.dropLast(2)
+                token.length > 3 && token.endsWith("s") -> token.dropLast(1)
+                else -> token
+            }
+        }.toSet()
+
     fun isNearDuplicate(a: String, b: String): Boolean {
         val normA = normalize(a)
         val normB = normalize(b)
@@ -201,16 +212,20 @@ object MemorySelector {
                 append(msg.content)
             }
         }
-        val queryTokens = MemoryTextSimilarity.tokenizeSignificant(combinedQueryText)
+        val queryTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(query)
+        val contextTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(
+            recentHistory.takeLast(2).joinToString(" ") { it.content }
+        )
 
         val scored = allMemories.map { item ->
             var score = item.importance * 0.45
             if (item.category == MemoryCategory.IDENTITY) {
                 score += 2.6
             }
-            val itemTokens = MemoryTextSimilarity.tokenizeSignificant(item.content)
+            val itemTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(item.content)
             val overlapTokens = queryTokens.intersect(itemTokens)
             val overlap = overlapTokens.size
+            val contextualOverlap = contextTokens.intersect(itemTokens).size
             if (overlap > 0) {
                 // Raw overlap alone favors long queries and long memories. Reward coverage
                 // of the query and precision of the memory match, but keep category/importance
@@ -221,20 +236,23 @@ object MemorySelector {
                 score += queryCoverage * 3.2
                 score += memoryPrecision * 1.8
             }
-            val normalizedQuery = MemoryTextSimilarity.normalize(combinedQueryText)
+            // Recent history helps resolve short follow-ups but must not dilute
+            // the current query's coverage denominator or dominate its relevance.
+            score += contextualOverlap.coerceAtMost(3) * 0.9
+            val normalizedQuery = MemoryTextSimilarity.normalize(query)
             val normalizedMemory = MemoryTextSimilarity.normalize(item.content)
             if (normalizedQuery.length >= 8 && normalizedMemory.contains(normalizedQuery)) {
                 score += 4.0
             } else if (normalizedMemory.length >= 8 && normalizedQuery.contains(normalizedMemory)) {
                 score += 2.0
             }
-            if (item.category == MemoryCategory.PROJECT && queryTokens.any { it in projectCues }) {
+            if (item.category == MemoryCategory.PROJECT && (queryTokens + contextTokens).any { it in projectCues }) {
                 score += 2.0
             }
-            if (item.category == MemoryCategory.ROUTINE && queryTokens.any { it in routineCues }) {
+            if (item.category == MemoryCategory.ROUTINE && (queryTokens + contextTokens).any { it in routineCues }) {
                 score += 2.0
             }
-            if (item.category == MemoryCategory.PREFERENCE && queryTokens.any { it in preferenceCues }) {
+            if (item.category == MemoryCategory.PREFERENCE && (queryTokens + contextTokens).any { it in preferenceCues }) {
                 score += 1.6
             }
             item to score
