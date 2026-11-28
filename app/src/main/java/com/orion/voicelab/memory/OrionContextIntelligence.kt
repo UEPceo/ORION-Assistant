@@ -67,11 +67,27 @@ internal object MemoryTextSimilarity {
             .flatMap { CrossDomainConceptGraph.directConcepts(it) }
             .toSet()
 
+    private val interrogativeStarts = setOf("que", "cual", "cuales", "como", "cuando", "donde", "por", "quien")
+
+    private fun isQuestionLike(text: String): Boolean {
+        val normalized = normalize(text)
+        return text.contains('?') || normalized.split(' ').firstOrNull() in interrogativeStarts
+    }
+
+    // Preference questions ask for recall; they must not be interpreted as
+    // newly asserted positive/negative preferences.
     fun hasExplicitNegation(text: String): Boolean =
-        normalize(text).split(' ').any { it in polarityMarkers }
+        !isQuestionLike(text) && normalize(text).split(' ').any { it in polarityMarkers }
 
     fun hasExplicitAffirmation(text: String): Boolean =
-        normalize(text).split(' ').any { it in affirmativeMarkers }
+        !isQuestionLike(text) && normalize(text).split(' ').any { it in affirmativeMarkers }
+
+    fun preferenceTopicTokens(text: String): Set<String> {
+        val excluded = polarityMarkers + affirmativeMarkers + setOf(
+            "usuario", "prefiere", "preferencia", "comunicacion", "quiere", "gusta", "llamadas"
+        )
+        return tokenizeForMemoryRetrieval(text).filter { it !in excluded }.toSet()
+    }
 
     fun isNearDuplicate(a: String, b: String): Boolean {
         val normA = normalize(a)
@@ -254,6 +270,25 @@ object MemorySelector {
         val polaritySignalActive = explicitQueryNegation || explicitQueryAffirmation ||
             inheritedContextNegation || inheritedContextAffirmation
         val queryNegated = explicitQueryNegation || (!explicitQueryAffirmation && inheritedContextNegation)
+        val neutralPreferenceRecall = !polaritySignalActive
+        val preferenceConflicts = if (neutralPreferenceRecall) {
+            allMemories.filter { it.category == MemoryCategory.PREFERENCE }.mapNotNull { candidate ->
+                val candidateTopics = MemoryTextSimilarity.preferenceTopicTokens(candidate.content)
+                if (candidateTopics.isEmpty()) return@mapNotNull null
+                val opposing = allMemories.filter { other ->
+                    other.id != candidate.id && other.category == MemoryCategory.PREFERENCE &&
+                        MemoryTextSimilarity.hasExplicitNegation(candidate.content) !=
+                        MemoryTextSimilarity.hasExplicitNegation(other.content) &&
+                        run {
+                            val otherTopics = MemoryTextSimilarity.preferenceTopicTokens(other.content)
+                            val shared = candidateTopics.intersect(otherTopics).size
+                            val union = candidateTopics.union(otherTopics).size
+                            union > 0 && shared.toDouble() / union >= 0.65
+                        }
+                }
+                if (opposing.isEmpty()) null else candidate to (candidate.updatedAtMs >= opposing.maxOf { it.updatedAtMs })
+            }.filter { it.second }.map { it.first.id }.toSet()
+        } else emptySet()
 
         val scored = allMemories.mapNotNull { item ->
             var score = item.importance * 0.45
@@ -302,6 +337,10 @@ object MemorySelector {
                     else -> memoryAffirmative && !memoryNegated
                 }
                 if (memoryPolarityMatches) score += 1.8 else score -= 3.5
+            } else if (item.category == MemoryCategory.PREFERENCE && item.id in preferenceConflicts) {
+                // In a neutral recall question, a newer explicit preference supersedes
+                // its older opposite without deleting history or globally favoring recency.
+                score += 2.6
             }
             val normalizedQuery = MemoryTextSimilarity.normalize(query)
             val normalizedMemory = MemoryTextSimilarity.normalize(item.content)
