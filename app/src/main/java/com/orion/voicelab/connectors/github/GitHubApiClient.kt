@@ -351,8 +351,14 @@ class GitHubApiClient(
                     .put("sha", baseSha)
                 val created = requestObject("/repos/$repository/git/refs", "POST", payload)
                 val objectSha = created.optJSONObject("object")?.optString("sha").orEmpty()
-                require(objectSha.isNotBlank()) { "GitHub no confirmó la creación de la rama." }
-                GitHubBranchSummary(created.optString("ref").removePrefix("refs/heads/"), objectSha)
+                require(objectSha.matches(Regex("[a-fA-F0-9]{40}"))) { "GitHub no confirmó la creación de la rama." }
+                val observed = getBranchHead(repository, branch).getOrElse {
+                    throw GitHubPostconditionUnverifiedException()
+                }
+                if (observed.name != branch || observed.sha != objectSha) {
+                    throw GitHubPostconditionUnverifiedException()
+                }
+                GitHubBranchSummary(observed.name, observed.sha)
             }
         }
 
@@ -470,6 +476,10 @@ class GitHubApiClient(
                 "PATCH",
                 JSONObject().put("sha", newCommitSha).put("force", false)
             )
+            val observed = getBranchHead(proposal.repository, proposal.workBranch).getOrElse {
+                throw GitHubPostconditionUnverifiedException()
+            }
+            if (observed.sha != newCommitSha) throw GitHubPostconditionUnverifiedException()
             GitHubCommitResult(newCommitSha, proposal.workBranch)
         }
     }
@@ -499,7 +509,17 @@ class GitHubApiClient(
             require(number > 0 && url.startsWith("https://github.com/")) {
                 "GitHub no confirmó la creación del pull request."
             }
-            GitHubPullRequestSummary(number, result.optString("title"), url, result.optBoolean("draft", draft))
+            val observed = runCatching { requestObject("/repos/$repository/pulls/$number") }
+                .getOrElse { throw GitHubPostconditionUnverifiedException() }
+            val observedHead = observed.optJSONObject("head")?.optString("ref").orEmpty()
+            val observedBase = observed.optJSONObject("base")?.optString("ref").orEmpty()
+            if (observed.optInt("number") != number ||
+                observed.optString("title") != title ||
+                observed.optString("state") != "open" ||
+                observedHead != head || observedBase != base ||
+                observed.optBoolean("draft", !draft) != draft
+            ) throw GitHubPostconditionUnverifiedException()
+            GitHubPullRequestSummary(number, observed.optString("title"), url, observed.optBoolean("draft"))
         }
     }
 
@@ -572,6 +592,9 @@ class GitHubApiClient(
     }
 
     class ReauthorizationRequiredException : IllegalStateException("La autorización de GitHub ha caducado. Vuelve a conectar la cuenta.")
+    class GitHubPostconditionUnverifiedException : IllegalStateException(
+        "GitHub aceptó una escritura, pero ORION no pudo verificar su estado final mediante lectura independiente."
+    )
     class GitHubApiException(status: Int, detail: String = "") : IllegalStateException(
         "GitHub no pudo completar la operación (HTTP $status)." +
             if (detail.isBlank()) "" else " ${detail.take(300)}"
