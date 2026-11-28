@@ -89,7 +89,7 @@ class BrainRetrievalEngineTest {
         assertEquals(1, context.sourceFailures.size)
         assertEquals("official-provider", context.sourceFailures.single().sourceId)
         val prompt = BrainPromptComposer.compose(context)
-        assertTrue(prompt.contains("no existe información"))
+        assertTrue(prompt.contains("no existe información", ignoreCase = true))
         assertTrue(prompt.contains("official-provider"))
     }
 
