@@ -15,7 +15,7 @@ Fecha de auditoría: 2026-11-28. Alcance: revisión estática del repositorio y 
 - Rechazo de fechas de publicación nulas cuando el dominio exige fecha, fechas no positivas y fechas futuras fuera de tolerancia.
 - DraftCoverageGuard: cada afirmación del evaluador debe incluir draftQuote, una subcadena literal de la respuesta original. El guard divide el texto en frases y cláusulas delimitadas por puntuación, saltos de línea y conectores comunes, y exige cobertura factual de cada fragmento sustantivo.
 - Si falta cobertura, la respuesta se rechaza antes del auditor semántico.
-- La afirmación extraída debe conservar números y marcadores semánticos críticos de la cita, y cubrir al menos el 65 % de sus tokens significativos; una cita de frase completa no puede ocultar una segunda afirmación omitida.
+- El conjunto de afirmaciones extraídas debe conservar números y marcadores semánticos críticos de las citas y cubrir al menos el 65 % de los tokens significativos de cada fragmento; varias afirmaciones atómicas pueden cubrir conjuntamente una frase coordinada, pero una cita extensa con una única afirmación parcial no pasa.
 - Las referencias bibliográficas [n] no se confunden con cantidades factuales. Los offsets de citas inválidos fallan de forma cerrada sin provocar excepciones.
 - Pruebas adversariales para omisión de frases/cláusulas, citas extensas con afirmación parcial, referencias [n], offsets inválidos y preservación de calificadores.
 
