@@ -81,6 +81,39 @@ class DraftCoverageGuardTest {
         assertEquals(1, report.issues.size)
     }
 
+
+    @Test
+    fun extractedClaimMustPreserveNumbersFromItsQuotedClause() {
+        val draft = "The maximum batch size is 8."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length, "The maximum batch size is 10."))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun extractedClaimMustPreserveNegationFromItsQuotedClause() {
+        val draft = "The feature is not available."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length, "The feature is available."))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun extractedClaimPreservingNumberAndNegationPassesQualifierCheck() {
+        val draft = "The feature is not available for 8 devices."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length, "The feature is not available for 8 devices."))
+        )
+        assertTrue(report.complete)
+    }
+
     @Test
     fun aGreetingDoesNotRequireAFactualClaim() {
         val report = DraftCoverageGuard.inspect("Hola, ¿en qué puedo ayudarte?", emptyList())
