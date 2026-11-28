@@ -473,6 +473,94 @@ class MemorySelectorRetrievalQualityTest {
     }
 
     @Test
+    fun interrogativePreferenceQueryDoesNotActivatePositivePolarity() {
+        assertTrue(!MemoryTextSimilarity.hasExplicitAffirmation("¿Qué prefiero?"))
+        assertTrue(!MemoryTextSimilarity.hasExplicitNegation("¿Qué no quiero?"))
+        assertTrue(MemoryTextSimilarity.hasExplicitAffirmation("Prefiero llamadas por la noche"))
+    }
+
+    @Test
+    fun neutralPreferenceRecallRanksLatestContradictoryPreferenceFirst() {
+        val oldPositive = MemoryItem(
+            id = 41,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario prefiere llamadas por la noche",
+            importance = 5,
+            updatedAtMs = 100
+        )
+        val currentNegative = MemoryItem(
+            id = 42,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no quiere llamadas por la noche",
+            importance = 2,
+            updatedAtMs = 200
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué prefiero sobre las llamadas por la noche?",
+            recentHistory = emptyList(),
+            allMemories = listOf(oldPositive, currentNegative),
+            maxItems = 2
+        )
+
+        assertEquals(42L, selected.first().id)
+    }
+
+    @Test
+    fun explicitPreferenceStatementStillOverridesRecencyConflictRanking() {
+        val oldPositive = MemoryItem(
+            id = 43,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario prefiere llamadas por la noche",
+            importance = 5,
+            updatedAtMs = 200
+        )
+        val currentNegative = MemoryItem(
+            id = 44,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no quiere llamadas por la noche",
+            importance = 3,
+            updatedAtMs = 300
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "Prefiero llamadas por la noche",
+            recentHistory = emptyList(),
+            allMemories = listOf(currentNegative, oldPositive),
+            maxItems = 1
+        )
+
+        assertEquals(43L, selected.single().id)
+    }
+
+    @Test
+    fun recencyDoesNotOverrideUnrelatedPreferenceTopics() {
+        val olderCommunicationPreference = MemoryItem(
+            id = 45,
+            category = MemoryCategory.PREFERENCE,
+            content = "Preferencia de comunicación: respuestas breves y directas",
+            importance = 5,
+            updatedAtMs = 100
+        )
+        val newerCallPreference = MemoryItem(
+            id = 46,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no quiere llamadas por la noche",
+            importance = 2,
+            updatedAtMs = 500
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué prefiero?",
+            recentHistory = emptyList(),
+            allMemories = listOf(newerCallPreference, olderCommunicationPreference),
+            maxItems = 1
+        )
+
+        assertEquals(45L, selected.single().id)
+    }
+
+    @Test
     fun charBudgetStillBoundsSelectedContext() {
         val memories = (1..5).map { index ->
             MemoryItem(
