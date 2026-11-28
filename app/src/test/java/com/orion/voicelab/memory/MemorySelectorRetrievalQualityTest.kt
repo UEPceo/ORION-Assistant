@@ -289,7 +289,8 @@ class MemorySelectorRetrievalQualityTest {
             maxItems = 6
         )
 
-        assertTrue(selected.isEmpty())
+        assertEquals(13L, selected.first().id)
+        assertTrue(selected.none { it.id == 14L })
     }
 
     @Test
