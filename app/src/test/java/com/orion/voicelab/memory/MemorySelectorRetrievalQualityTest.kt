@@ -293,6 +293,44 @@ class MemorySelectorRetrievalQualityTest {
     }
 
     @Test
+    fun curatedConceptMatchRecallsMemoryWithoutSharedSurfaceWords() {
+        val memory = MemoryItem(
+            id = 20,
+            category = MemoryCategory.PROJECT,
+            content = "Proyecto de software y desarrollo móvil",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "Kotlin",
+            recentHistory = emptyList(),
+            allMemories = listOf(memory),
+            maxItems = 1
+        )
+
+        assertEquals(20L, selected.single().id)
+    }
+
+    @Test
+    fun fishingAliasConceptConnectsSurfcastingAndPescaMemory() {
+        val memory = MemoryItem(
+            id = 21,
+            category = MemoryCategory.GENERAL,
+            content = "Pesca recreativa en la costa",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "surfcasting",
+            recentHistory = emptyList(),
+            allMemories = listOf(memory),
+            maxItems = 1
+        )
+
+        assertEquals(21L, selected.single().id)
+    }
+
+    @Test
     fun charBudgetStillBoundsSelectedContext() {
         val memories = (1..5).map { index ->
             MemoryItem(
