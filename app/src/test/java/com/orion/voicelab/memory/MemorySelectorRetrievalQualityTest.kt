@@ -417,6 +417,55 @@ class MemorySelectorRetrievalQualityTest {
         )
     }
 
+
+    @Test
+    fun genericFirstPersonPronounDoesNotTriggerIdentityRecall() {
+        val identity = MemoryItem(
+            id = 33,
+            category = MemoryCategory.IDENTITY,
+            content = "El usuario prefiere que le llamen Eduardo",
+            importance = 5
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué me recomiendas para empezar?",
+            recentHistory = emptyList(),
+            allMemories = listOf(identity),
+            maxItems = 3
+        )
+
+        assertTrue(selected.isEmpty())
+    }
+
+    @Test
+    fun assistantParaphraseCannotOverrideUserPolarityOnShortFollowUp() {
+        val positive = MemoryItem(
+            id = 34,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario quiere llamadas por la noche",
+            importance = 3
+        )
+        val negative = MemoryItem(
+            id = 35,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no quiere llamadas por la noche",
+            importance = 4
+        )
+        val history = listOf(
+            ChatMessage(role = ChatRole.USER, content = "Quiero llamadas por la noche"),
+            ChatMessage(role = ChatRole.ASSISTANT, content = "No quieres llamadas por la noche")
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "continúa",
+            recentHistory = history,
+            allMemories = listOf(negative, positive),
+            maxItems = 1
+        )
+
+        assertEquals(34L, selected.single().id)
+    }
+
     @Test
     fun charBudgetStillBoundsSelectedContext() {
         val memories = (1..5).map { index ->
