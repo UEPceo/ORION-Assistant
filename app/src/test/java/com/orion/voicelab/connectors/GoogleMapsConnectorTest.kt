@@ -9,7 +9,7 @@ import org.robolectric.annotation.Config
 import org.junit.Test
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], targetSdk = 35)
+@Config(sdk = [35])
 class GoogleMapsConnectorTest {
     @Test
     fun transitUsesDocumentedMapsDirectionsUrl() {
