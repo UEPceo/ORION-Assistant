@@ -436,7 +436,367 @@ fun PhoneSectionScreen(
                             Text(text = stringResource(R.string.phone_pick_native))
                         }
 
-                        if (!state.hasCallPhonePermission) {
+                        OutlinedButton(
+                                onClick = onRequestContactsPermission,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("request_contacts_permission_button"),
+                                shape = MaterialTheme.shapes.small
+                            ) {
+                                Text(text = stringResource(R.string.phone_allow_contacts))
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = { showManualForm = !showManualForm },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("toggle_manual_call_form_button"),
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.EventNote,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = stringResource(R.string.phone_manual_title))
+                        }
+                    }
+
+                    AnimatedVisibility(visible = showManualForm) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                            OutlinedTextField(
+                                value = manualName,
+                                onValueChange = { manualName = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("phone_manual_name_input"),
+                                singleLine = true,
+                                label = { Text(stringResource(R.string.phone_manual_name_label)) }
+                            )
+                            OutlinedTextField(
+                                value = manualNumber,
+                                onValueChange = { manualNumber = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("phone_manual_number_input"),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                label = { Text(stringResource(R.string.phone_manual_number_label)) }
+                            )
+                            OutlinedTextField(
+                                value = manualReason,
+                                onValueChange = { manualReason = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("phone_manual_reason_input"),
+                                singleLine = true,
+                                label = { Text(stringResource(R.string.phone_manual_reason_label)) }
+                            )
+                            OutlinedTextField(
+                                value = manualSchedule,
+                                onValueChange = { manualSchedule = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("phone_manual_schedule_input"),
+                                singleLine = true,
+                                label = { Text(stringResource(R.string.phone_manual_schedule_label)) }
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        onSavePreparedCallOnly(manualName, manualNumber, manualReason, manualSchedule)
+                                        manualReason = ""
+                                        manualSchedule = ""
+                                    },
+                                    enabled = manualNumber.any { it.isDigit() },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("save_prepared_call_button"),
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.phone_action_prepare),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        onPrepareManualCall(manualName, manualNumber, manualReason, manualSchedule)
+                                    },
+                                    enabled = manualNumber.any { it.isDigit() },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("request_manual_call_button"),
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.phone_action_request_call),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (state.favoritePhoneContacts.isNotEmpty()) {
+            item(key = "phone_favorites_header") {
+                Text(
+                    text = stringResource(R.string.phone_favorites_header, state.favoritePhoneContacts.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            item(key = "phone_favorites_strip") {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(
+                        items = state.favoritePhoneContacts,
+                        key = { it.contactKey }
+                    ) { fav ->
+                        FavoriteContactChipCard(
+                            entry = fav,
+                            onCallClick = { onRequestCallContact(fav) },
+                            onRemoveFavorite = { onToggleFavorite(fav) }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (state.phoneContactMatches.isNotEmpty()) {
+            item(key = "phone_matches_header") {
+                Text(
+                    text = stringResource(R.string.phone_results_header, state.phoneContactMatches.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            items(
+                items = state.phoneContactMatches.take(15),
+                key = { "match_${it.contactKey}" }
+            ) { contact ->
+                PhoneContactResultRow(
+                    entry = contact,
+                    onToggleFavorite = { onToggleFavorite(contact) },
+                    onPrepareForm = {
+                        manualName = contact.displayName
+                        manualNumber = contact.phoneNumber
+                        showManualForm = true
+                    },
+                    onRequestCall = { onRequestCallContact(contact) }
+                )
+            }
+        }
+
+        item(key = "phone_records_header") {
+            Text(
+                text = stringResource(R.string.phone_records_header, state.phoneCallRecords.size),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        if (state.phoneCallRecords.isEmpty()) {
+            item(key = "phone_records_empty") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Text(
+                        text = stringResource(R.string.phone_records_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(18.dp)
+                    )
+                }
+            }
+        } else {
+            items(
+                items = state.phoneCallRecords,
+                key = { "call_rec_${it.id}" }
+            ) { record ->
+                PhoneCallRecordCard(
+                    record = record,
+                    onRedial = { onRedialRecord(record) },
+                    onEditNotes = { editingRecord = record },
+                    onCreateFollowUp = { followUpTaskRecord = record },
+                    onDelete = { onDeleteRecord(record.id) }
+                )
+            }
+        }
+    }
+
+        editingRecord?.let { target ->
+            EditCallNotesDialog(
+                record = target,
+                onDismiss = { editingRecord = null },
+                onSave = { reason, userNotes, outcome, followUpPending ->
+                    onUpdateRecordNotes(target.id, reason, userNotes, outcome, followUpPending)
+                    editingRecord = null
+                }
+            )
+        }
+
+        followUpTaskRecord?.let { target ->
+            TaskEditorDialog(
+                existingTask = null,
+                favoriteContacts = state.favoritePhoneContacts,
+                hasNotificationsPermission = state.hasNotificationsPermission,
+                onRequestNotificationsPermission = onRequestNotificationsPermission,
+                onDismiss = { followUpTaskRecord = null },
+                onSave = { title, _, day, mins, remMs, _, priority, _, notes, _, _, _, _ ->
+                    onCreateFollowUpTask(target, title, day, mins, remMs, priority, notes)
+                    followUpTaskRecord = null
+                },
+                prefillTitle = if (target.reason.isNotBlank()) {
+                    "Seguimiento con ${target.contactName}: ${target.reason}"
+                } else {
+                    "Seguimiento de llamada con ${target.contactName}"
+                },
+                prefillCategory = "Llamadas",
+                prefillPriority = TaskPriority.HIGH,
+                prefillContactName = target.contactName,
+                prefillContactPhone = target.phoneNumber,
+                prefillCallRecordId = target.id
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PhoneStatusBannerCard(
+    state: VoiceLabUiState,
+    onRequestContactsPermission: () -> Unit,
+    onRequestCallPhonePermission: () -> Unit,
+    onRequestPhoneStatePermission: () -> Unit
+) {
+    val stateColor = when (state.systemTelephonyState) {
+        SystemTelephonyState.OFFHOOK -> MaterialTheme.colorScheme.secondary
+        SystemTelephonyState.RINGING -> MaterialTheme.colorScheme.tertiary
+        SystemTelephonyState.IDLE -> MaterialTheme.colorScheme.primary
+        SystemTelephonyState.UNAVAILABLE -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("phone_status_banner"),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.phone_title),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.phone_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = stateColor.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, stateColor.copy(alpha = 0.5f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(stateColor)
+                        )
+                        Text(
+                            text = state.systemTelephonyState.displayLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = stateColor
+                        )
+                    }
+                }
+            }
+
+            if (state.phoneStatusMessage.isNotBlank()) {
+                Text(
+                    text = state.phoneStatusMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            if (!state.isTelephonySupported) {
+                Text(
+                    text = stringResource(R.string.phone_no_telephony_hw),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = stringResource(R.string.phone_audio_limit_notice),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (!state.hasCallPhonePermission || !state.hasPhoneStatePermission) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (!state.hasCallPhonePermission) {
                         FilterChip(
                             selected = false,
                             onClick = onRequestCallPhonePermission,
