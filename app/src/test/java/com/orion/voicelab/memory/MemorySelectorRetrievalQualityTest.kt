@@ -247,6 +247,25 @@ class MemorySelectorRetrievalQualityTest {
     }
 
     @Test
+    fun routineCueMatchesAccentNormalizedQuery() {
+        val routine = MemoryItem(
+            id = 19,
+            category = MemoryCategory.ROUTINE,
+            content = "Rutina del usuario: caminar por la mañana",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué hago cada mañana?",
+            recentHistory = emptyList(),
+            allMemories = listOf(routine),
+            maxItems = 1
+        )
+
+        assertEquals(19L, selected.single().id)
+    }
+
+    @Test
     fun unrelatedMemoriesAreNotInjectedWithoutEvidence() {
         val memories = listOf(
             MemoryItem(
