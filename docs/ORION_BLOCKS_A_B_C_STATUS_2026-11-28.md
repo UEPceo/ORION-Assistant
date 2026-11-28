@@ -15,11 +15,13 @@ Fecha de auditoría: 2026-11-28. Alcance: revisión estática del repositorio y 
 - Rechazo de fechas de publicación nulas cuando el dominio exige fecha, fechas no positivas y fechas futuras fuera de tolerancia.
 - DraftCoverageGuard: cada afirmación del evaluador debe incluir draftQuote, una subcadena literal de la respuesta original. El guard divide el texto en frases y cláusulas delimitadas por puntuación, saltos de línea y conectores comunes, y exige cobertura factual de cada fragmento sustantivo.
 - Si falta cobertura, la respuesta se rechaza antes del auditor semántico.
-- Pruebas para omisión de frases, omisión de cláusulas, fechas futuras/no positivas y citas exactas.
+- La afirmación extraída debe conservar números y marcadores semánticos críticos de la cita, y cubrir al menos el 65 % de sus tokens significativos; una cita de frase completa no puede ocultar una segunda afirmación omitida.
+- Las referencias bibliográficas [n] no se confunden con cantidades factuales. Los offsets de citas inválidos fallan de forma cerrada sin provocar excepciones.
+- Pruebas adversariales para omisión de frases/cláusulas, citas extensas con afirmación parcial, referencias [n], offsets inválidos y preservación de calificadores.
 
 ### Límites pendientes
-- La segmentación lingüística es heurística: no garantiza cobertura perfecta de construcciones complejas, tablas o listas densas.
-- La cita literal acredita localización textual, no que la afirmación sea verdadera.
+- La segmentación lingüística y el umbral de solapamiento son heurísticos conservadores: pueden rechazar paráfrasis legítimas y no garantizan cobertura perfecta de construcciones complejas, tablas o listas densas.
+- La cita literal acredita localización textual, no que la afirmación sea verdadera; el umbral de tokens solo reduce omisiones, no demuestra equivalencia semántica.
 - Sigue haciendo falta un corpus de respuestas etiquetadas por humanos para medir precisión, recall de afirmaciones, falsos positivos y falsos negativos.
 - Los comandos y efectos externos deben validarse por el resultado real de la operación; no se deben convertir en afirmaciones de conocimiento.
 
@@ -40,8 +42,14 @@ Fecha de auditoría: 2026-11-28. Alcance: revisión estática del repositorio y 
 - No todos los conectores tienen capacidades de escritura; no se debe deducir una operación del catálogo si el provider no la implementa.
 - Los planes interrumpidos necesitan revisión humana; no hay reejecución automática de efectos externos.
 
+### Añadido en esta fase
+- GitHub vuelve a leer la rama tras crearla y el HEAD tras actualizarla; comprueba el SHA esperado.
+- Tras crear un PR, vuelve a leerlo y verifica número, título, estado, rama origen/destino y condición draft.
+- Si la escritura pudo completarse pero no hay lectura posterior verificable, el conector devuelve un estado no reintentable y pide comprobar el repositorio antes de repetir.
+- Los catálogos se alinean con operaciones reales: Gmail solo lectura, Calendario distingue preparación UI de escritura del planificador y GitHub no anuncia COMMENT.
+
 ### Decisión
-No duplicar motor de planes, persistencia, checkpoints, conectores ni ingeniería GitHub. La ampliación futura debe centrarse en postcondiciones específicas por operación, estado verificado frente a aceptado y evidencia de CI ligada al SHA exacto.
+No duplicar motor de planes, persistencia, checkpoints, conectores ni ingeniería GitHub. Ampliar las postcondiciones específicas a otros proveedores solo después de comprobar qué operaciones soportan y cómo se leen de vuelta.
 
 ## C — Automejora supervisada
 
@@ -56,9 +64,11 @@ No duplicar motor de planes, persistencia, checkpoints, conectores ni ingenierí
 - SupervisedImprovementPlanner transforma brechas declaradas y hallazgos diagnósticos tipados en propuestas con prioridad, evidencia, tarea sugerida y criterios de aceptación.
 - Las señales heurísticas se rebajan a prioridad LOW y solo proponen recopilar evidencia; los eventos confirmados por log proponen reproducir y diagnosticar.
 - Ajustes incluye una sección de propuestas y permite copiar la tarea para abrir una sesión de ingeniería supervisada.
+- Los diagnósticos estructurados recientes se leen fuera del hilo principal y se incorporan al planner. Solo se aceptan eventos ERROR con ID OR- registrado; se deduplican, limitan y redactan credenciales comunes.
+- La clasificación distingue ASR y TTS incluso cuando el componente incluye ambos términos; el evento confirma el registro, nunca la causa raíz.
 
 ### Límites pendientes
-- Las propuestas se generan desde el baseline y hallazgos tipados; falta conectar directamente el flujo de logs en vivo con el planner.
+- Las propuestas se generan desde el baseline y eventos ERROR estructurados recientes; no se consideran todas las líneas de log ni señales heurísticas como fallos confirmados.
 - No existe aún un registro persistente de propuestas, aprobaciones, commit, CI, puntuación anterior/posterior y resultado final.
 - No se realizan cambios automáticos. La implementación sigue pasando por la sesión de ingeniería, revisión del diff, aprobación explícita y PR.
 - Falta comparar automáticamente el estado anterior y posterior con el mismo conjunto de pruebas y enlazarlo al commit exacto.
