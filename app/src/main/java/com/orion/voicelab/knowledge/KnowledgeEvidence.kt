@@ -118,9 +118,9 @@ object KnowledgeVerifier {
                 verdict = KnowledgeVerdict.NO_EVIDENCE
                 reason = "No se ha recuperado evidencia identificable para este ámbito."
             }
-            relevant.any { it.retrievedAtMs <= 0L || it.retrievedAtMs > nowMs + 5L * 60L * 1000L } -> {
+            nowMs <= 0L || relevant.any {\n                it.retrievedAtMs <= 0L ||\n                    it.retrievedAtMs > nowMs + TIMESTAMP_FUTURE_TOLERANCE_MS ||\n                    (it.publishedAtMs != null && (\n                        it.publishedAtMs <= 0L ||\n                            it.publishedAtMs > nowMs + TIMESTAMP_FUTURE_TOLERANCE_MS\n                        ))\n            } -> {
                 verdict = KnowledgeVerdict.INVALID_TIMESTAMP
-                reason = "Una o varias fuentes tienen una fecha de recuperación inválida o futura."
+                reason = "La fecha actual o una fecha de publicación/recuperación de las fuentes es inválida o futura."
             }
             conflictDetected -> {
                 verdict = KnowledgeVerdict.CONFLICTING
