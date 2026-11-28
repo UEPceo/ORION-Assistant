@@ -16,6 +16,8 @@ import java.text.Normalizer
 import java.util.Locale
 
 internal object MemoryTextSimilarity {
+    private val polarityMarkers = setOf("no", "sin", "nunca", "jamas", "not", "never", "without")
+
     private val spanishStopWords = setOf(
         "a", "al", "algo", "con", "como", "de", "del", "el", "ella", "ellas", "ellos",
         "en", "es", "esa", "ese", "eso", "esta", "este", "esto", "la", "las", "le",
@@ -206,9 +208,10 @@ object MemorySelector {
         if (allMemories.isEmpty() || maxItems <= 0 || maxTotalChars <= 0) return emptyList()
 
         val queryTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(query)
-        val contextTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(
-            recentHistory.takeLast(2).joinToString(" ") { it.content }
-        )
+        val recentContext = recentHistory.takeLast(2).joinToString(" ") { it.content }
+        val contextTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(recentContext)
+        val queryNegated = MemoryTextSimilarity.hasExplicitNegation(query) ||
+            (query.isBlank() && MemoryTextSimilarity.hasExplicitNegation(recentContext))
 
         val scored = allMemories.map { item ->
             var score = item.importance * 0.45
@@ -232,6 +235,10 @@ object MemorySelector {
             // Recent history helps resolve short follow-ups but must not dilute
             // the current query's coverage denominator or dominate its relevance.
             score += contextualOverlap.coerceAtMost(3) * 0.9
+            val memoryNegated = MemoryTextSimilarity.hasExplicitNegation(item.content)
+            // Preserve explicit polarity. If the current query is a short follow-up,
+            // inherit negation only when it has no meaningful current-query tokens.
+            if (queryNegated == memoryNegated) score += 1.8 else score -= 3.5
             val normalizedQuery = MemoryTextSimilarity.normalize(query)
             val normalizedMemory = MemoryTextSimilarity.normalize(item.content)
             if (normalizedQuery.length >= 8 && normalizedMemory.contains(normalizedQuery)) {
