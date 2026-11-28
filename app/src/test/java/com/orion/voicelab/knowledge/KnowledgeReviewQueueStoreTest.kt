@@ -11,7 +11,7 @@ import org.robolectric.annotation.Config
 import java.security.MessageDigest
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], targetSdk = 35)
+@Config(sdk = [35])
 class KnowledgeReviewQueueStoreTest {
     private class FakeCorpus:KnowledgeRepository {
         val documents=linkedMapOf<String,KnowledgeDocument>()
