@@ -1,0 +1,50 @@
+package com.orion.voicelab.knowledge
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DraftCoverageGuardTest {
+    @Test
+    fun everySubstantiveSentenceMustHaveAnExactClaimSpan() {
+        val draft = "The documented limit is 25. The maximum batch size is 8."
+        val firstEnd = draft.indexOf('.') + 1
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, firstEnd))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+        assertTrue(report.issues.single().segment.contains("maximum batch size"))
+    }
+
+    @Test
+    fun semicolonAndContrastiveClausesAreCheckedSeparately() {
+        val draft = "The documented limit is 25; however, the maximum batch size is 8."
+        val firstEnd = draft.indexOf(';')
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, firstEnd))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun exactSpansCoverSentenceAndCitationNumbersDoNotDistortCoverage() {
+        val draft = "The documented limit is 25. [1]"
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length))
+        )
+        assertTrue(report.complete)
+        assertTrue(report.issues.isEmpty())
+    }
+
+    @Test
+    fun aGreetingDoesNotRequireAFactualClaim() {
+        val report = DraftCoverageGuard.inspect("Hola, ¿en qué puedo ayudarte?", emptyList())
+        assertTrue(report.complete)
+    }
+}
