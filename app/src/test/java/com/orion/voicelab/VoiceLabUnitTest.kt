@@ -61,6 +61,7 @@ import com.orion.voicelab.persistence.AssistantIdentityEntity
 import com.orion.voicelab.persistence.ContactDao
 import com.orion.voicelab.persistence.ContactRepository
 import com.orion.voicelab.persistence.ConversationDao
+import com.orion.voicelab.persistence.ConversationEpisodeRow
 import com.orion.voicelab.persistence.ConversationEntity
 import com.orion.voicelab.persistence.ConversationMessageEntity
 import com.orion.voicelab.persistence.ConversationRepository
