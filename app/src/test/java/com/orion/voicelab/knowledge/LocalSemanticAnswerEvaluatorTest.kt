@@ -150,7 +150,7 @@ class LocalSemanticAnswerEvaluatorTest {
 
     @Test fun omittedClauseAfterSemicolonFailsCoverage() = runBlocking {
         val draft = "The documented limit is 25; the maximum batch size is 8."
-        val result = evaluator(payload()).verify("What is the limit?", draft, context())
+        val result = evaluator(payload(quote = "The documented limit is 25")).verify("What is the limit?", draft, context())
         assertTrue(result.startsWith("No puedo confirmar"))
         assertTrue(result.contains("no cubre toda la respuesta"))
     }
