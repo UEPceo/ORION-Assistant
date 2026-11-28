@@ -14,6 +14,7 @@ import org.robolectric.annotation.Config
 class KnowledgeCorpusRankingTest {
     @Test fun officialEvidenceWinsAnEqualRelevanceTie() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        context.filesDir.resolve("orion-knowledge-corpus.json").delete()
         val store = KnowledgeCorpusStore(context)
         val now = System.currentTimeMillis()
         val unknown = KnowledgeEvidence("unknown", "Lubina y pesca", "https://blog.example.org/lubina", "blog.example.org",
