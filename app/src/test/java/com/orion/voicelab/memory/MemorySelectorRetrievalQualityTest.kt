@@ -1,5 +1,7 @@
 package com.orion.voicelab.memory
 
+import com.orion.voicelab.data.ChatMessage
+import com.orion.voicelab.data.ChatRole
 import com.orion.voicelab.data.MemoryCategory
 import com.orion.voicelab.data.MemoryItem
 import org.junit.Assert.assertEquals
@@ -58,6 +60,54 @@ class MemorySelectorRetrievalQualityTest {
 
         assertTrue(selected.isNotEmpty())
         assertEquals(4L, selected.first().id)
+    }
+
+    @Test
+    fun singularAndPluralQueryFormsMatchMemory() {
+        val memory = MemoryItem(
+            id = 5,
+            category = MemoryCategory.PROJECT,
+            content = "Proyecto ORION: descarga automática del modelo al iniciar",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "descargas automáticas de modelos al iniciar ORION",
+            recentHistory = emptyList(),
+            allMemories = listOf(memory),
+            maxItems = 1
+        )
+
+        assertEquals(5L, selected.single().id)
+    }
+
+    @Test
+    fun shortFollowUpUsesHistoryWithoutDilutingCurrentQueryCoverage() {
+        val relevant = MemoryItem(
+            id = 6,
+            category = MemoryCategory.PROJECT,
+            content = "ORION trabaja en recuperación de memoria textual",
+            importance = 3
+        )
+        val unrelated = MemoryItem(
+            id = 7,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario prefiere respuestas breves",
+            importance = 5
+        )
+        val history = listOf(
+            ChatMessage(role = ChatRole.USER, content = "Estamos revisando la recuperación de memoria en ORION"),
+            ChatMessage(role = ChatRole.ASSISTANT, content = "Ya hemos identificado el problema de relevancia")
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "continúa",
+            recentHistory = history,
+            allMemories = listOf(unrelated, relevant),
+            maxItems = 1
+        )
+
+        assertEquals(6L, selected.single().id)
     }
 
     @Test
