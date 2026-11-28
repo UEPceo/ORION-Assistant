@@ -2482,7 +2482,10 @@ class VoiceLabUnitTest {
 
         engine.attachCallbacks(object : ConversationEngine.Callbacks {
             override fun onStateChanged(state: ConversationState, statusText: String) {
-                if (state == ConversationState.LISTENING) listeningLatch.countDown()
+                if (state == ConversationState.LISTENING) {
+                    if (listeningStateCount.incrementAndGet() == 1) listeningLatch.countDown()
+                    else secondListening.complete(Unit)
+                }
             }
             override fun onSpeechDetectedChanged(detected: Boolean) {}
             override fun onAudioLevel(level: Float) {}
@@ -2597,10 +2600,7 @@ class VoiceLabUnitTest {
         val assistantCommitted = CompletableDeferred<String>()
         engine.attachCallbacks(object : ConversationEngine.Callbacks {
             override fun onStateChanged(state: ConversationState, statusText: String) {
-                if (state == ConversationState.LISTENING) {
-                    if (listeningStateCount.incrementAndGet() == 1) listeningLatch.countDown()
-                    else secondListening.complete(Unit)
-                }
+                if (state == ConversationState.LISTENING) listeningLatch.countDown()
             }
             override fun onSpeechDetectedChanged(detected: Boolean) {}
             override fun onAudioLevel(level: Float) {}
