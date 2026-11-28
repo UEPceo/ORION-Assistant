@@ -35,7 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.connectors.AndroidKeystoreConnectorCredentialStore
-import com.orion.voicelab.connectors.ConnectorCatalog
 import com.orion.voicelab.connectors.ConnectorDescriptor
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
@@ -164,7 +163,7 @@ fun ConnectorsSectionScreen(
                 )
             }
         }
-        items(ConnectorCatalog.planned, key = { it.id.name }) { connector ->
+        items(viewModel.connectorDescriptors, key = { it.id.name }) { connector ->
             if (connector.id.name == "GMAIL") {
                 GmailConnectorCard(
                     connector = connector,
