@@ -9,7 +9,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], targetSdk = 35)
+@Config(sdk = [35])
 class OrionSelfDiagnosticRuntimeTest {
 
     @Test
