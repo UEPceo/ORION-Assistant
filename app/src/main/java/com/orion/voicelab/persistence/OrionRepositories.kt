@@ -85,7 +85,7 @@ class ConversationRepository(
             excludedConversationId = excludedConversationId,
             limit = limit.coerceIn(1, 800)
         )
-        return EpisodicMemorySelector.select(query, rows.map { row ->
+        val messages = rows.map { row ->
             EpisodeEvidence(
                 conversationId = row.conversationId,
                 conversationTitle = row.conversationTitle,
@@ -93,7 +93,9 @@ class ConversationRepository(
                 text = row.text,
                 timestampMs = row.createdAtMs
             )
-        })
+        }
+        val episodes = EpisodicMemorySelector.groupIntoEpisodes(messages)
+        return EpisodicMemorySelector.select(query, episodes)
     }
 
     suspend fun appendUserMessage(
