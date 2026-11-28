@@ -38,7 +38,7 @@ data class ConversationEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["conversationId"])]
+    indices = [Index(value = ["conversationId"]), Index(value = ["createdAtMs", "id"])]
 )
 data class ConversationMessageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
@@ -151,6 +151,14 @@ data class TaskEntity(
     val completedAtMs: Long? = null
 )
 
+data class ConversationEpisodeRow(
+    val conversationId: Long,
+    val conversationTitle: String,
+    val role: String,
+    val text: String,
+    val createdAtMs: Long
+)
+
 data class ConversationRowTuple(
     val id: Long,
     val title: String,
@@ -194,6 +202,21 @@ interface ConversationDao {
 
     @Query("SELECT * FROM conversation_messages WHERE conversationId = :conversationId ORDER BY createdAtMs ASC, id ASC")
     suspend fun getMessagesForConversation(conversationId: Long): List<ConversationMessageEntity>
+
+    @Query("""
+        SELECT m.conversationId AS conversationId, c.title AS conversationTitle,
+            m.role AS role, m.text AS text, m.createdAtMs AS createdAtMs
+        FROM conversation_messages m
+        INNER JOIN conversations c ON c.id = m.conversationId
+        WHERE m.conversationId != :excludedConversationId
+          AND length(trim(m.text)) >= 12
+        ORDER BY m.createdAtMs DESC, m.id DESC
+        LIMIT :limit
+    """)
+    suspend fun getHistoricalEpisodeMessages(
+        excludedConversationId: Long,
+        limit: Int
+    ): List<ConversationEpisodeRow>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMessage(entity: ConversationMessageEntity): Long
@@ -424,7 +447,7 @@ interface TaskDao {
         TaskEntity::class,
         PlanExecutionEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class OrionDatabase : RoomDatabase() {
@@ -549,6 +572,14 @@ abstract class OrionDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_conversation_messages_createdAtMs_id ON conversation_messages(createdAtMs, id)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: OrionDatabase? = null
 
@@ -561,7 +592,7 @@ abstract class OrionDatabase : RoomDatabase() {
                     OrionDatabaseEncryption.encryptLegacyDatabaseIfNeeded(appContext, passphrase)
                     Room.databaseBuilder(appContext, OrionDatabase::class.java, DB_NAME)
                         .openHelperFactory(SupportOpenHelperFactory(passphrase))
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                         .build()
                         .also { instance = it }
                 }
