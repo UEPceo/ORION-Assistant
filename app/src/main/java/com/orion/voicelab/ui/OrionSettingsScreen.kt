@@ -67,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.brain.CapabilityBaseline
+import com.orion.voicelab.brain.SupervisedImprovementPlanner
 import com.orion.voicelab.knowledge.KnowledgeReviewItem
 import com.orion.voicelab.knowledge.LearningDecision
 import com.orion.voicelab.brain.PlanExecutionEntity
@@ -110,6 +111,7 @@ fun OrionSettingsScreen(
 ) {
     val identity = state.assistantIdentity
     val capabilityEvaluation = remember { CapabilityBaseline.current() }
+    val improvementProposals = remember(capabilityEvaluation) { SupervisedImprovementPlanner.propose(capabilityEvaluation, limit = 6) }
     val context = LocalContext.current
     val embeddingManager = remember(context) { NeuralEmbeddingModelManager(context) }
     val scope = rememberCoroutineScope()
@@ -182,6 +184,28 @@ fun OrionSettingsScreen(
             )
         }
 
+
+        SettingsSection(title = "Mejora supervisada", subtitle = "Propuestas derivadas de brechas verificadas del baseline. ORION no modifica código ni ejecuta cambios automáticamente.") {
+            if (improvementProposals.isEmpty()) {
+                Text("No hay propuestas pendientes a partir del baseline actual.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                improvementProposals.forEach { proposal ->
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(proposal.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text("Prioridad: " + proposal.priority + " · Evidencia: " + proposal.evidenceKind, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                        Text(proposal.rationale, style = MaterialTheme.typography.bodySmall)
+                        Text("Brecha: " + proposal.evidence, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Tarea propuesta: " + proposal.recommendedTask, style = MaterialTheme.typography.bodySmall)
+                        Text("Validación: " + proposal.acceptanceCriteria.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Tarea de mejora ORION", proposal.recommendedTask))
+                        }) { Text("Copiar tarea para ingeniería supervisada") }
+                    }
+                }
+            }
+            Text("Cada propuesta requiere revisión humana. Los fallos heurísticos se etiquetan como hipótesis; una tarea solo se considera completada tras diff revisado, pruebas y CI del commit exacto.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
 
         val remoteSettings = remember(context) { com.orion.voicelab.llm.RemoteInferenceSettings.read(context) }
         var remoteEnabled by remember { mutableStateOf(remoteSettings.enabled) }
