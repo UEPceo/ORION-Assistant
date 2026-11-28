@@ -84,9 +84,21 @@ object DraftCoverageGuard {
             val claimTextProvided = claimTexts.any(String::isNotBlank)
             val claimTokenCoverage = if (!claimTextProvided || requiredTokens.isEmpty()) 1.0
                 else requiredTokens.count { it in claimTokens }.toDouble() / requiredTokens.size
+            // Validate each quote against its own atomic claim. A model must not repeat
+            // the whole sentence as several spans and distribute partial claim texts over it.
+            val everySpanMatchesItsClaim = segmentSpans.all { span ->
+                val quote = draft.substring(span.start, span.endExclusive)
+                val quoteTokens = meaningfulTokens(quote).toSet()
+                val claimTokensForSpan = meaningfulTokens(span.claimText).toSet()
+                val quoteCoverage = if (quoteTokens.isEmpty() || claimTokensForSpan.isEmpty()) 0.0
+                    else quoteTokens.count { it in claimTokensForSpan }.toDouble() / quoteTokens.size
+                quoteCoverage >= MINIMUM_CLAIM_TOKEN_COVERAGE &&
+                    criticalTokens(quote).all { it in criticalTokens(span.claimText) }
+            }
             val covered = requiredTokens.isNotEmpty() &&
                 requiredTokens.all { it in quotedTokens } &&
                 claimTokenCoverage >= MINIMUM_CLAIM_TOKEN_COVERAGE &&
+                everySpanMatchesItsClaim &&
                 (!claimTextProvided || criticalInQuote.all { it in criticalInClaim })
             if (!covered) {
                 issues += DraftCoverageIssue(
