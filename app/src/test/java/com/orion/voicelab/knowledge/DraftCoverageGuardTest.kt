@@ -36,7 +36,7 @@ class DraftCoverageGuardTest {
         val draft = "The documented limit is 25. [1]"
         val report = DraftCoverageGuard.inspect(
             draft,
-            listOf(DraftClaimSpan("claim-1", 0, draft.length))
+            listOf(DraftClaimSpan("claim-1", 0, draft.indexOf('.') + 1))
         )
         assertTrue(report.complete)
         assertTrue(report.issues.isEmpty())
@@ -52,6 +52,18 @@ class DraftCoverageGuardTest {
         )
         assertFalse(report.complete)
         assertEquals(1, report.issues.size)
+    }
+
+
+    @Test
+    fun oneBroadQuoteCannotCoverSeveralClauses() {
+        val draft = "The documented limit is 25; the maximum batch size is 8."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length))
+        )
+        assertFalse(report.complete)
+        assertEquals(2, report.issues.size)
     }
 
     @Test
