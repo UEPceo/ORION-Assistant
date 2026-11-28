@@ -125,7 +125,7 @@ object KnowledgeVerifier {
                         it.publishedAtMs <= 0L ||
                             it.publishedAtMs > nowMs + TIMESTAMP_FUTURE_TOLERANCE_MS
                         ))
-            }{
+            } -> {
                 verdict = KnowledgeVerdict.INVALID_TIMESTAMP
                 reason = "La fecha actual o una fecha de publicación/recuperación de las fuentes es inválida o futura."
             }
