@@ -48,8 +48,10 @@ object DraftCoverageGuard {
         // Logical, conditional, range and quantifier terms can reverse or narrow a claim
         // while leaving most of its content words unchanged.
         "or", "either", "neither", "unless", "until", "if", "when",
-        "over", "under", "above", "below", "between", "up", "at",
-        "approximately", "around", "each", "both", "any", "all", "none", "some"
+        "over", "under", "above", "below", "between", "up",
+        "approximately", "around", "each", "both", "any", "all", "none", "some",
+        "o", "si", "hasta", "sobre", "bajo", "entre", "aproximadamente", "alrededor",
+        "cada", "ambos", "ambas", "cualquier", "todos", "todas", "ninguno", "ninguna", "algunos", "algunas"
     )
     private val nonFactualShortPhrases = setOf(
         "hola", "buenos dias", "buenas tardes", "buenas noches", "gracias",
