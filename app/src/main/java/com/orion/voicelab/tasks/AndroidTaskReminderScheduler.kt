@@ -90,7 +90,8 @@ class AndroidTaskReminderScheduler(
                 putExtra(TaskReminderReceiver.EXTRA_TASK_ID, taskId)
             }
             val reqCode = (taskId.coerceAtLeast(1L) % Int.MAX_VALUE).toInt()
-            return try {\n                PendingIntent.getBroadcast(context.applicationContext, reqCode, intent, flags)\n            } catch (_: NullPointerException) {\n                // Robolectric and Android's FLAG_NO_CREATE contract can return null for an absent alarm.\n                null\n            }
+            return try {
+                PendingIntent.getBroadcast(context.applicationContext, reqCode, intent, flags)\n            } catch (_: NullPointerException) {\n                // Robolectric and Android's FLAG_NO_CREATE contract can return null for an absent alarm.\n                null\n            }
         }
 
         fun showReminderNotification(
