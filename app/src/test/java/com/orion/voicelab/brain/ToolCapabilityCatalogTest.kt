@@ -1,4 +1,8 @@
 package com.orion.voicelab.brain
+
+import com.orion.voicelab.connectors.ConnectorCatalog
+import com.orion.voicelab.connectors.ConnectorCapability
+import com.orion.voicelab.connectors.ConnectorId
 import org.junit.Assert.*
 import org.junit.Test
 class ToolCapabilityCatalogTest {
@@ -32,6 +36,14 @@ class ToolCapabilityCatalogTest {
   assertEquals(setOf("read_events"),calendar.operations)
   assertTrue(calendar.limitation.contains("ACTION_INSERT"))
   assertFalse(calendar.operations.contains("create_event"))
+ }
+ @Test fun providerDescriptorsMatchRegisteredOperations() {
+  val gmail=ConnectorCatalog.planned.single { it.id == ConnectorId.GMAIL }
+  assertEquals(setOf(ConnectorCapability.SEARCH,ConnectorCapability.READ),gmail.capabilities)
+  val github=ConnectorCatalog.planned.single { it.id == ConnectorId.GITHUB }
+  assertFalse(github.capabilities.contains(ConnectorCapability.COMMENT))
+  val calendar=ConnectorCatalog.planned.single { it.id == ConnectorId.ANDROID_CALENDAR }
+  assertTrue(calendar.capabilities.containsAll(setOf(ConnectorCapability.READ,ConnectorCapability.CREATE)))
  }
  @Test fun multimediaIsNotReportedOperationalWithoutAValidatedProvider() {
   val media=ToolCapabilityCatalog.find("media-generation")!!
