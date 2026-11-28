@@ -180,6 +180,44 @@ class MemorySelectorRetrievalQualityTest {
     }
 
     @Test
+    fun identityCueRecallsNameMemoryWithoutExactTokenOverlap() {
+        val identity = MemoryItem(
+            id = 15,
+            category = MemoryCategory.IDENTITY,
+            content = "El usuario prefiere que le llamen Eduardo",
+            importance = 5
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Cómo me llamo?",
+            recentHistory = emptyList(),
+            allMemories = listOf(identity),
+            maxItems = 1
+        )
+
+        assertEquals(15L, selected.single().id)
+    }
+
+    @Test
+    fun preferenceCueRecallsPreferenceWithoutExactWordForm() {
+        val preference = MemoryItem(
+            id = 16,
+            category = MemoryCategory.PREFERENCE,
+            content = "Preferencia de comunicación: respuestas breves y directas",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué prefiero?",
+            recentHistory = emptyList(),
+            allMemories = listOf(preference),
+            maxItems = 1
+        )
+
+        assertEquals(16L, selected.single().id)
+    }
+
+    @Test
     fun unrelatedMemoriesAreNotInjectedWithoutEvidence() {
         val memories = listOf(
             MemoryItem(
