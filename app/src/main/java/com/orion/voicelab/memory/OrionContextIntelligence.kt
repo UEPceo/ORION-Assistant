@@ -46,7 +46,14 @@ internal object MemoryTextSimilarity {
     fun tokenizeForMemoryRetrieval(text: String): Set<String> =
         tokenizeSignificant(text).map { token ->
             when {
-                token.length > 4 && token.endsWith("es") -> token.dropLast(2)
+                token.endsWith("ces") && token.length > 4 -> token.dropLast(3) + "z"
+                token.endsWith("iones") && token.length > 6 -> token.dropLast(2)
+                token.endsWith("ales") || token.endsWith("eles") ||
+                    token.endsWith("iles") || token.endsWith("oles") ||
+                    token.endsWith("ores") || token.endsWith("ares") ||
+                    token.endsWith("eres") -> token.dropLast(2)
+                token == "meses" -> token.dropLast(2)
+                token.length > 4 && token.endsWith("ses") -> token.dropLast(1)
                 token.length > 3 && token.endsWith("s") -> token.dropLast(1)
                 else -> token
             }
