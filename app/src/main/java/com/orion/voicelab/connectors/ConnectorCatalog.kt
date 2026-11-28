@@ -54,4 +54,25 @@ object ConnectorCatalog {
             isImplemented = true
         )
     )
+
+    /**
+     * Reconciles provider-backed catalog entries with the live registry so a planned
+     * descriptor cannot claim capabilities that the registered adapter does not expose.
+     * Android Notes and Android Calendar are app-native flows, not registry adapters.
+     */
+    fun synchronizedWith(registry: ConnectorRegistry): List<ConnectorDescriptor> =
+        planned.map { catalogEntry ->
+            val registered = registry.get(catalogEntry.id)?.descriptor
+            when {
+                registered != null -> catalogEntry.copy(
+                    displayName = registered.displayName,
+                    description = registered.description,
+                    capabilities = registered.capabilities,
+                    isImplemented = true
+                )
+                catalogEntry.id == ConnectorId.ANDROID_NOTES ||
+                    catalogEntry.id == ConnectorId.ANDROID_CALENDAR -> catalogEntry
+                else -> catalogEntry.copy(isImplemented = false)
+            }
+        }
 }
