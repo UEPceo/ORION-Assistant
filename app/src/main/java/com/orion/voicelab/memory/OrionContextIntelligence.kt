@@ -210,8 +210,11 @@ object MemorySelector {
         val queryTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(query)
         val recentContext = recentHistory.takeLast(2).joinToString(" ") { it.content }
         val contextTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(recentContext)
-        val queryNegated = MemoryTextSimilarity.hasExplicitNegation(query) ||
-            (query.isBlank() && MemoryTextSimilarity.hasExplicitNegation(recentContext))
+        val explicitQueryNegation = MemoryTextSimilarity.hasExplicitNegation(query)
+        val inheritedContextNegation = queryTokens.size <= 2 &&
+            MemoryTextSimilarity.hasExplicitNegation(recentContext)
+        val polaritySignalActive = explicitQueryNegation || inheritedContextNegation
+        val queryNegated = explicitQueryNegation || inheritedContextNegation
 
         val scored = allMemories.map { item ->
             var score = item.importance * 0.45
@@ -238,7 +241,9 @@ object MemorySelector {
             val memoryNegated = MemoryTextSimilarity.hasExplicitNegation(item.content)
             // Preserve explicit polarity. If the current query is a short follow-up,
             // inherit negation only when it has no meaningful current-query tokens.
-            if (queryNegated == memoryNegated) score += 1.8 else score -= 3.5
+            if (polaritySignalActive) {
+                if (queryNegated == memoryNegated) score += 1.8 else score -= 3.5
+            }
             val normalizedQuery = MemoryTextSimilarity.normalize(query)
             val normalizedMemory = MemoryTextSimilarity.normalize(item.content)
             if (normalizedQuery.length >= 8 && normalizedMemory.contains(normalizedQuery)) {
