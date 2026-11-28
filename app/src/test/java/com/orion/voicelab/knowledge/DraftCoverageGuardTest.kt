@@ -209,6 +209,21 @@ class DraftCoverageGuardTest {
         assertEquals(1, report.issues.size)
     }
 
+
+    @Test
+    fun repeatedWholeSentenceQuotesCannotDistributePartialClaimsAcrossOneSentence() {
+        val draft = "The service supports Android and the client supports iOS."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(
+                DraftClaimSpan("claim-1", 0, draft.length, "The service supports Android."),
+                DraftClaimSpan("claim-2", 0, draft.length, "The client supports iOS.")
+            )
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
     @Test
     fun malformedClaimOffsetsFailClosedWithoutCrashing() {
         val draft = "The service is available."
