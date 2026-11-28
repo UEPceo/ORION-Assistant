@@ -241,15 +241,6 @@ fun OrionVoiceLabScreen(
         }
     }
 
-    val contactsPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        viewModel.refreshPhonePermissions()
-        if (!granted) {
-            showToast("Permiso de agenda no concedido; puedes usar el selector de contacto.")
-        }
-    }
-
     val callPhonePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -465,9 +456,6 @@ fun OrionVoiceLabScreen(
                             PhoneSectionScreen(
                                 state = state,
                                 onSearchQueryChanged = viewModel::onPhoneSearchQueryChanged,
-                                onRequestContactsPermission = {
-                                    contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-                                },
                                 onRequestCallPhonePermission = {
                                     executePendingAfterCallPerm = false
                                     callPhonePermissionLauncher.launch(Manifest.permission.CALL_PHONE)
