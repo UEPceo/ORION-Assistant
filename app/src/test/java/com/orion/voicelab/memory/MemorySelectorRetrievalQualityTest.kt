@@ -332,6 +332,25 @@ class MemorySelectorRetrievalQualityTest {
 
 
     @Test
+    fun weakOneHopConceptAssociationsDoNotTriggerMemoryRecall() {
+        val fishingMemory = MemoryItem(
+            id = 32,
+            category = MemoryCategory.GENERAL,
+            content = "Pesca recreativa con surfcasting",
+            importance = 5
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "meteorología",
+            recentHistory = emptyList(),
+            allMemories = listOf(fishingMemory),
+            maxItems = 1
+        )
+
+        assertTrue(selected.isEmpty())
+    }
+
+    @Test
     fun smallRetrievalBenchmarkMeetsPrecisionAtOneTarget() {
         data class RetrievalCase(
             val query: String,
