@@ -205,13 +205,6 @@ object MemorySelector {
     ): List<MemoryItem> {
         if (allMemories.isEmpty() || maxItems <= 0 || maxTotalChars <= 0) return emptyList()
 
-        val combinedQueryText = buildString {
-            append(query)
-            recentHistory.takeLast(2).forEach { msg ->
-                append(' ')
-                append(msg.content)
-            }
-        }
         val queryTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(query)
         val contextTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(
             recentHistory.takeLast(2).joinToString(" ") { it.content }
