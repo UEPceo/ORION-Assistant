@@ -46,7 +46,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = Application::class, targetSdk = 35)
 class TaskSystemTest {
 
     private lateinit var app: Application
