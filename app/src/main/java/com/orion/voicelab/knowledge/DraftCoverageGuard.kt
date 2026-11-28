@@ -48,7 +48,9 @@ object DraftCoverageGuard {
     )
     private val nonFactualShortPhrases = setOf(
         "hola", "buenos dias", "buenas tardes", "buenas noches", "gracias",
-        "de acuerdo", "entendido", "claro", "vale", "perfecto", "en que puedo ayudarte", "si", "no", "ok", "correcto"
+        "de acuerdo", "entendido", "claro", "vale", "perfecto", "en que puedo ayudarte", "si", "no", "ok", "correcto",
+        // Punctuation can isolate discourse markers (e.g. "however,") as their own segment.
+        "pero", "aunque", "ademas", "sin embargo", "mientras que", "but", "however", "and also"
     )
 
     fun inspect(draft: String, spans: List<DraftClaimSpan>): DraftCoverageReport {
