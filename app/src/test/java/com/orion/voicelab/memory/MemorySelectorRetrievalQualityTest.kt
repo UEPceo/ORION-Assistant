@@ -534,6 +534,33 @@ class MemorySelectorRetrievalQualityTest {
     }
 
     @Test
+    fun recencyDoesNotOverrideUnrelatedPreferenceTopics() {
+        val olderCommunicationPreference = MemoryItem(
+            id = 45,
+            category = MemoryCategory.PREFERENCE,
+            content = "Preferencia de comunicación: respuestas breves y directas",
+            importance = 5,
+            updatedAtMs = 100
+        )
+        val newerCallPreference = MemoryItem(
+            id = 46,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no quiere llamadas por la noche",
+            importance = 2,
+            updatedAtMs = 500
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué prefiero?",
+            recentHistory = emptyList(),
+            allMemories = listOf(newerCallPreference, olderCommunicationPreference),
+            maxItems = 1
+        )
+
+        assertEquals(45L, selected.single().id)
+    }
+
+    @Test
     fun charBudgetStillBoundsSelectedContext() {
         val memories = (1..5).map { index ->
             MemoryItem(
