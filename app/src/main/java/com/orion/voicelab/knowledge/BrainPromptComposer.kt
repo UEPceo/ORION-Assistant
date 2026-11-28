@@ -109,7 +109,7 @@ object BrainPromptComposer {
         val visiblePresentation = if (visibleEvidenceSufficient) context.presentation else BrainPresentation.UNVERIFIED
         val builder = StringBuilder(prefix(visiblePresentation, visibleVerification.reason))
         if (included.isEmpty()) {
-            builder.append("No se han podido incluir evidencias completas dentro del presupuesto de contexto. No inventes fuentes ni presentes conocimiento interno como dato comprobado.")
+            builder.append(if (context.presentation == BrainPresentation.SOURCE_FAILURE) "No existe información recuperada porque las fuentes fallaron al consultarse. No inventes datos ni presentes conocimiento interno como verificado." else "No se han podido incluir evidencias completas dentro del presupuesto de contexto. No inventes fuentes ni presentes conocimiento interno como dato comprobado.")
         } else {
             blocks.take(included.size).forEach(builder::append)
             builder.append(footer)
