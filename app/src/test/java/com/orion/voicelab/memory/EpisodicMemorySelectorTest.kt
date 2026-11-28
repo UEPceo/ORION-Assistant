@@ -68,6 +68,25 @@ class EpisodicMemorySelectorTest {
     }
 
     @Test
+    fun negationRemainsPartOfTheMatchedEpisodeEvidence() {
+        val episode = EpisodeEvidence(
+            conversationId = 21L,
+            conversationTitle = "Privacidad",
+            role = ChatRole.USER,
+            text = "Decidimos no enviar conversaciones privadas a servicios externos.",
+            timestampMs = 900L
+        )
+
+        val selected = EpisodicMemorySelector.select(
+            "¿Qué decidimos no enviar a servicios externos?",
+            listOf(episode)
+        )
+
+        assertEquals(21L, selected.single().conversationId)
+        assertTrue("no" in selected.single().matchedTerms)
+    }
+
+    @Test
     fun returnsEmptyForGenericQueriesWithoutDiscriminativeTerms() {
         val episode = EpisodeEvidence(
             conversationId = 5L,
