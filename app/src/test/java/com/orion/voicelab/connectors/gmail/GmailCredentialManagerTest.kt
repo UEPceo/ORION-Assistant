@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], targetSdk = 35)
+@Config(sdk = [35])
 class GmailCredentialManagerTest {
     @Test
     fun expiresAccessTokenAndDisconnects() = runBlocking {
