@@ -32,7 +32,7 @@ internal object EpisodicMemorySelector {
         val value = text.lowercase(Locale.ROOT)
         return when {
             listOf("prefiero", "me gusta", "no me gusta", "quiero", "me interesa").any(value::contains) -> EpisodicType.PREFERENCE
-            listOf("hemos decidido", "queda decidido", "acordamos", "elegimos", "decido").any(value::contains) -> EpisodicType.DECISION
+            listOf("hemos decidido", "queda decidido", "acordamos", "elegimos", "decido", "decidimos").any(value::contains) -> EpisodicType.DECISION
             listOf("propongo", "podriamos", "sugiero", "propuesta", "seria buena idea").any(value::contains) -> EpisodicType.PROPOSAL
             listOf("tengo que", "debo", "pendiente", "recordar", "tarea", "hacer", "preparar", "revisar").any(value::contains) -> EpisodicType.TASK
             listOf("he completado", "ya esta hecho", "lo he enviado", "finalizado", "terminado", "fusionado").any(value::contains) -> EpisodicType.COMPLETED_ACTION
@@ -74,12 +74,12 @@ internal object EpisodicMemorySelector {
             if (matched.size < minimumOverlap || coverage < 0.34) return@mapNotNull null
             val precision = matched.size.toDouble() / evidenceTokens.size.coerceAtLeast(1)
             val score = coverage * 0.78 + precision * 0.12 +
-                if (episode.role.name == "USER") 0.06 else 0.0
+                if (messages.any { it.role.name == "USER" }) 0.06 else 0.0
             Triple(messages.map { it.copy(matchedTerms = matched, queryCoverage = coverage) }, score, episode.timestampMs)
         }.sortedWith(
             compareByDescending<Triple<List<EpisodeEvidence>, Double, Long>> { it.second }
                 .thenByDescending { it.third }
-                .thenByDescending { it.first.conversationId }
+                .thenByDescending { it.first.firstOrNull()?.conversationId ?: 0L }
         ).take(maxResults.coerceIn(1, 8))
             .flatMap { it.first }
     }
