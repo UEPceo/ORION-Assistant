@@ -7,9 +7,11 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.security.MessageDigest
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class KnowledgeReviewQueueStoreTest {
     private class FakeCorpus:KnowledgeRepository {
         val documents=linkedMapOf<String,KnowledgeDocument>()

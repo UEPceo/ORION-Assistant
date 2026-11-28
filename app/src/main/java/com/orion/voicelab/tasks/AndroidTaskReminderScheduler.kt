@@ -83,14 +83,19 @@ class AndroidTaskReminderScheduler(
             context: Context,
             taskId: Long,
             flags: Int = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        ): PendingIntent {
+        ): PendingIntent? {
             val intent = Intent(context.applicationContext, TaskReminderReceiver::class.java).apply {
                 action = TaskReminderReceiver.ACTION_TRIGGER_REMINDER
                 data = Uri.parse("orion://task/$taskId")
                 putExtra(TaskReminderReceiver.EXTRA_TASK_ID, taskId)
             }
             val reqCode = (taskId.coerceAtLeast(1L) % Int.MAX_VALUE).toInt()
-            return PendingIntent.getBroadcast(context.applicationContext, reqCode, intent, flags)
+            return try {
+                PendingIntent.getBroadcast(context.applicationContext, reqCode, intent, flags)
+            } catch (_: NullPointerException) {
+                // Robolectric and Android's FLAG_NO_CREATE contract can return null for an absent alarm.
+                null
+            }
         }
 
         fun showReminderNotification(
@@ -236,7 +241,7 @@ class AndroidTaskReminderScheduler(
 
     private fun scheduleAlarm(taskId: Long, triggerAtMs: Long) {
         val manager = alarmManager ?: return
-        val pendingIntent = buildAlarmPendingIntent(appContext, taskId)
+        val pendingIntent = buildAlarmPendingIntent(appContext, taskId) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canScheduleExactAlarms(appContext)) {
             try {
                 manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pendingIntent)

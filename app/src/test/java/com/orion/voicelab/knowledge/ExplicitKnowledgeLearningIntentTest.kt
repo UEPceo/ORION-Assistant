@@ -16,7 +16,7 @@ class ExplicitKnowledgeLearningIntentTest {
         )
         assertNotNull(request)
         assertEquals("https://kotlinlang.org/docs/coroutines.html", request!!.url)
-        assertEquals("sobre Kotlin:", request.topic)
+        assertEquals("Kotlin", request.topic)
     }
 
     @Test fun rejectsOverlongUrls() {

@@ -197,7 +197,7 @@ internal fun buildSearchQuery(query: BrainQuery, terms: String): String {
                 (query.jurisdiction == "ES-AN" && seed.id == "junta-andalucia")
         }
         .take(3)
-        .mapNotNull { runCatching { URL(it.url).host }.getOrNull() }
+        .mapNotNull { runCatching { URL(it.url).host.removePrefix("www.") }.getOrNull() }
     if (hosts.isEmpty()) return terms.take(240)
     val restriction = hosts.joinToString(" OR ") { "site:$it" }
     val termsBudget = (220 - restriction.length).coerceAtLeast(40)

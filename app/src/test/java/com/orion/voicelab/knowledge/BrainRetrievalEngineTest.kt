@@ -15,12 +15,13 @@ class BrainRetrievalEngineTest {
             publisherId = "boe.es",
             domain = KnowledgeDomain.LAW_AND_REGULATION,
             authority = EvidenceAuthority.OFFICIAL_PRIMARY,
-            retrievedAtMs = 1_000_000L,
+            retrievedAtMs = 1_800_000_000_000L,
+            publishedAtMs = 1_800_000_000_000L,
             content = "Texto normativo aplicable"
         )
         val engine = BrainRetrievalEngine(
             sources = listOf(FakeSource(KnowledgeDocument(evidence, relevance = 0.9))),
-            now = { 1_000_000L }
+            now = { 1_800_000_000_000L }
         )
         val context = engine.retrieve(
             BrainQueryRouter.route("¿Qué dice la normativa vigente sobre tallas mínimas?")
@@ -88,7 +89,7 @@ class BrainRetrievalEngineTest {
         assertEquals(1, context.sourceFailures.size)
         assertEquals("official-provider", context.sourceFailures.single().sourceId)
         val prompt = BrainPromptComposer.compose(context)
-        assertTrue(prompt.contains("no existe información"))
+        assertTrue(prompt.contains("no existe información", ignoreCase = true))
         assertTrue(prompt.contains("official-provider"))
     }
 

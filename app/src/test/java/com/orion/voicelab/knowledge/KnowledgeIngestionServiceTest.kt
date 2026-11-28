@@ -23,7 +23,7 @@ class KnowledgeIngestionServiceTest {
         val queue = FakeQueue()
         val service = KnowledgeIngestionService(queue, now = { 10_000L })
         assertEquals(LearningDecision.REJECT_AS_EVIDENCE, service.ingest(candidate("http://example.org", 9_000L)))
-        assertEquals(LearningDecision.REJECT_AS_EVIDENCE, service.ingest(candidate("https://example.org", 50_000L)))
+        assertEquals(LearningDecision.REJECT_AS_EVIDENCE, service.ingest(candidate("https://example.org", 600_000L)))
         assertTrue(queue.items.isEmpty())
     }
 

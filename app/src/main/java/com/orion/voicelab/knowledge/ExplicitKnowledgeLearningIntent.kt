@@ -26,6 +26,8 @@ object ExplicitKnowledgeLearningIntent {
             .replace(Regex(Regex.escape(command), RegexOption.IGNORE_CASE), " ")
             .replace(Regex("\\s+"), " ")
             .trim(' ', ':', '-', ',')
+            .replace(Regex("(?i)^sobre\\s+"), "")
+            .trim()
             .take(240)
         return ExplicitKnowledgeLearningRequest(url, topic)
     }

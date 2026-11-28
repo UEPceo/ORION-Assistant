@@ -58,7 +58,7 @@ object TaskIntentRouter {
     )
 
     private val queryOverdueRegex = Regex(
-        """(?:que\s+(?:tareas\s+)?(?:tengo\s+)?(?:atrasad[oa]s|vencid[oa]s|pasad[oa]s)|tareas\s+atrasadas|recordatorios\s+vencidos)"""
+        """(?:que\s+(?:tareas\s+)?(?:tengo\s+)?(?:atrasad[oa]s?|vencid[oa]s?|pasad[oa]s?)|tareas\s+atrasadas|recordatorios\s+vencidos)"""
     )
 
     private val queryRemindersRegex = Regex(
@@ -105,7 +105,10 @@ object TaskIntentRouter {
                         }
                     }
                     if (norm.split(' ').size <= 6) {
-                        return TaskIntentAction.SelectTaskCandidateByTitle(raw)
+                        val candidateQuery = raw
+                            .replace(Regex("""(?i)^(?:(?:la|el|las|los)\s+)?(?:de\s+)?(?:(?:la|el|las|los)\s+)?"""), "")
+                            .trim()
+                        return TaskIntentAction.SelectTaskCandidateByTitle(candidateQuery.ifBlank { raw })
                     }
                 }
 

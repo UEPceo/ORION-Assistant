@@ -195,6 +195,7 @@ class LlamaCppLanguageModel internal constructor(
     private val mutex = Mutex()
 
     private val contextIdRef = AtomicReference<Int?>(null)
+    private val shutdownReleaseContext = AtomicReference<Int?>(null)
     private val cancelled = AtomicBoolean(false)
     private val generating = AtomicBoolean(false)
     private val unloadRequested = AtomicBoolean(false)
@@ -390,6 +391,21 @@ class LlamaCppLanguageModel internal constructor(
                 } finally {
                     generating.set(false)
                     activeTokenSink = null
+                    // Keep the single-thread executor alive until an in-flight completion
+                    // resumes and releases its native context. Shutting it down earlier can
+                    // strand the coroutine continuation and leak the context.
+                    if (destroyed.get()) {
+                        val releaseId = shutdownReleaseContext.getAndSet(null)
+                        if (releaseId != null) {
+                            try {
+                                bridge.releaseContext(releaseId)
+                            } catch (_: Exception) {
+                            } finally {
+                                controlScope.cancel()
+                                llamaExecutor.shutdown()
+                            }
+                        }
+                    }
                 }
                 }
             } catch (_: RejectedExecutionException) {
@@ -454,12 +470,16 @@ class LlamaCppLanguageModel internal constructor(
         val idToRelease = contextIdRef.getAndSet(null)
 
         if (idToRelease != null && wasGenerating) {
+            shutdownReleaseContext.set(idToRelease)
             controlScope.launch {
                 try {
                     bridge.stopCompletion(idToRelease)
                 } catch (_: Exception) {
                 }
             }
+            // generateReply's finally block releases the context after the native
+            // completion returns. Do not enqueue shutdown behind a suspended completion.
+            return
         }
 
         if (!llamaExecutor.isShutdown) {

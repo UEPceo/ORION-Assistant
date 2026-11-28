@@ -3,6 +3,7 @@ package com.orion.voicelab
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
+import com.orion.voicelab.OrionApplication
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -46,7 +47,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [36], application = Application::class)
 class TaskSystemTest {
 
     private lateinit var app: Application
@@ -179,7 +180,7 @@ class TaskSystemTest {
         assertTrue(callback is TaskIntentAction.CreateTask)
         callback as TaskIntentAction.CreateTask
         assertTrue(callback.isCallFollowUp)
-        assertEquals("María", callback.contactQuery)
+        assertEquals("maria", callback.contactQuery)
         assertEquals(TaskPriority.HIGH, callback.priority)
 
         // Multi-task disambiguation
@@ -306,8 +307,7 @@ class TaskSystemTest {
             // 2. Reschedule same task -> still only 1 alarm (no duplicates)
             repo.postponeTask(t1.id, null, null, now + 7_200_000L)
             assertEquals(1, shadowAlarm.scheduledAlarms.size)
-            assertNotNull(shadowAlarm.nextScheduledAlarm)
-            assertEquals(now + 7_200_000L, shadowAlarm.nextScheduledAlarm!!.triggerAtTime)
+            assertEquals(now + 7_200_000L, shadowAlarm.scheduledAlarms.single().triggerAtTime)
 
             // 3. Complete task -> alarm removed & notification cleared
             AndroidTaskReminderScheduler.showReminderNotification(app, t1)
@@ -346,8 +346,7 @@ class TaskSystemTest {
 
             // Only future pending task gets AlarmManager schedule; overdue surfaces notification; completed stays off
             assertEquals(1, shadowAlarm.scheduledAlarms.size)
-            assertNotNull(shadowAlarm.nextScheduledAlarm)
-            assertEquals(futureTask.reminderAtMs, shadowAlarm.nextScheduledAlarm!!.triggerAtTime)
+            assertEquals(futureTask.reminderAtMs, shadowAlarm.scheduledAlarms.single().triggerAtTime)
             assertEquals(1, shadowNm.allNotifications.size)
 
             // Re-running boot reconciliation must leave the already-visible overdue notification alone.

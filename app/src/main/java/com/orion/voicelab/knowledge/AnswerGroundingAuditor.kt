@@ -106,6 +106,8 @@ class AnswerGroundingAuditor(
             unsupportedCitations += invalidJudgeIds
             val confidence = assessment.confidence.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0) ?: 0.0
             val status = when {
+                invalidJudgeIds.isNotEmpty() || (claim.citedEvidenceIds - suppliedIds).isNotEmpty() ->
+                    ClaimSupportStatus.INSUFFICIENT
                 validContradictions.isNotEmpty() ->
                     ClaimSupportStatus.CONTRADICTED
                 assessment.status == ClaimSupportStatus.SUPPORTED &&
@@ -124,6 +126,7 @@ class AnswerGroundingAuditor(
         val factualCount = claimResults.size
         val supportedCount = claimResults.count { it.status == ClaimSupportStatus.SUPPORTED }
         val status = when {
+            unsupportedCitations.isNotEmpty() -> AnswerGroundingStatus.ABSTAIN
             factualCount == 0 -> AnswerGroundingStatus.VERIFIED
             supportedCount == 0 -> AnswerGroundingStatus.ABSTAIN
             supportedCount == factualCount && unsupportedCitations.isEmpty() -> AnswerGroundingStatus.VERIFIED

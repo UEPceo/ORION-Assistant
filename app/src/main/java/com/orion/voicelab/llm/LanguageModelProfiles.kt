@@ -76,7 +76,7 @@ object LanguageModelProfileCatalog {
         totalRamMb: Long,
         installedProfileIds: Set<String> = setOf("lite")
     ): LanguageModelProfile {
-        val requested = byId(requestedId) ?: recommendForDevice(totalRamMb)
+        val requested = byId(requestedId) ?: profiles.first()
         if (requested.operational && requested.id in installedProfileIds &&
             totalRamMb >= requested.minimumDeviceRamGb * DEVICE_RAM_MB_PER_GB
         ) return requested

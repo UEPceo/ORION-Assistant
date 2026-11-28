@@ -150,9 +150,11 @@ object OrionSelfDiagnosticRegistry {
         val evidence = (component + " " + cause + " " + log.takeLast(2_000)).lowercase()
         val inferred = inferFailure(evidence)
 
+        val abiSummary = Build.SUPPORTED_ABIS?.take(3)?.joinToString().orEmpty().ifBlank { "desconocida" }
         return buildString {
             appendLine("REGISTRO TÉCNICO DE AUTODIAGNÓSTICO v$REGISTRY_VERSION:")
-            appendLine("Entorno: ORION=${BuildConfig.VERSION_NAME} (code=${BuildConfig.VERSION_CODE}); Android API=${Build.VERSION.SDK_INT}; dispositivo=${Build.MANUFACTURER} ${Build.MODEL}; ABI=${Build.SUPPORTED_ABIS.take(3).joinToString()}.")
+            appendLine("Entorno: ORION=${BuildConfig.VERSION_NAME} (code=${BuildConfig.VERSION_CODE}); Android API=${Build.VERSION.SDK_INT}; dispositivo=${Build.MANUFACTURER} ${Build.MODEL}; ABI=$abiSummary.")
+            if (context != null) append(appendRuntimeHealth(context.applicationContext, state))
             appendLine("Mapa de módulos (rutas de propiedad conocidas; la línea exacta solo se afirma si aparece en la traza):")
             modules.forEach { module ->
                 appendLine("- ${module.id}: ${module.owner}; código=${module.entryPoints}; deps=${module.dependencies}.")
@@ -169,7 +171,6 @@ object OrionSelfDiagnosticRegistry {
                 appendLine("Detalle del módulo ${matchedModule.id}: comprobar ${matchedModule.checks}. Recuperación segura: ${matchedModule.recovery}.")
             }
             appendLine("Estado vivo: ASR=${state.asrLoaded}, LLM=${state.llmLoaded}, TTS=${state.ttsLoaded}, conversación=${state.conversationState}, escucha=${state.listeningState}.")
-            if (context != null) appendRuntimeHealth(context.applicationContext, state)
             if (latestEvent != null) {
                 appendLine("Último error operativo correlacionado: id=${latestEvent.groupValues[1]}, componente=${component}, causa registrada=${cause.take(400)}.")
             } else {
