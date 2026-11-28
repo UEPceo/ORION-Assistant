@@ -102,7 +102,7 @@ object ConnectorVoiceIntentRouter {
             ))
         }
 
-        val repoAfterContext = Regex("""(?i)\\b(?:en|de|del|para|repositorio)\\s+([A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99})""")
+        val repoAfterContext = Regex("""(?i)\b(?:en|de|del|para|repositorio)\s+([A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99})""")
             .find(text)?.groupValues?.get(1)
         val codeRepository = repoAfterContext ?: lastRepository
         if (containsAny(normalized, "crea una rama", "crear una rama", "crea rama", "crear rama")) {
