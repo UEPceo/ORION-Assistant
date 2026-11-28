@@ -236,7 +236,7 @@ object MemorySelector {
             inheritedContextNegation || inheritedContextAffirmation
         val queryNegated = explicitQueryNegation || (!explicitQueryAffirmation && inheritedContextNegation)
 
-        val scored = allMemories.map { item ->
+        val scored = allMemories.mapNotNull { item ->
             var score = item.importance * 0.45
             if (item.category == MemoryCategory.IDENTITY) {
                 score += 2.6
@@ -245,6 +245,8 @@ object MemorySelector {
             val overlapTokens = queryTokens.intersect(itemTokens)
             val overlap = overlapTokens.size
             val contextualOverlap = contextTokens.intersect(itemTokens).size
+            // Do not inject high-priority memories with no evidence of topical fit.
+            if (overlap == 0 && contextualOverlap == 0) return@mapNotNull null
             if (overlap > 0) {
                 // Raw overlap alone favors long queries and long memories. Reward coverage
                 // of the query and precision of the memory match, but keep category/importance
