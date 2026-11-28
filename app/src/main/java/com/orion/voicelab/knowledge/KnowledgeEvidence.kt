@@ -79,6 +79,8 @@ data class KnowledgeVerification(
  * the available sources are sufficient to present a claim as verified.
  */
 object KnowledgeVerifier {
+    private const val TIMESTAMP_FUTURE_TOLERANCE_MS = 5L * 60L * 1000L
+
     fun assess(
         evidence: List<KnowledgeEvidence>,
         domain: KnowledgeDomain,
