@@ -29,7 +29,7 @@ data class DraftCoverageReport(
  */
 object DraftCoverageGuard {
     private val separators = Regex(
-        "(?<=[.!?])\\s+|[;\\n]+|\\s+(?:pero|aunque|adem[aá]s|sin embargo|mientras que|but|however|and also)\\s+",
+        "(?<=[.!?])\\s+|[;,\\n]+|\\s+(?:pero|aunque|adem[aá]s|sin embargo|mientras que|but|however|and also)\\s+",
         RegexOption.IGNORE_CASE
     )
     private val stopWords = setOf(
