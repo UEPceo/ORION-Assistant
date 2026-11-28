@@ -2,6 +2,7 @@ package com.orion.voicelab.memory
 
 import com.orion.voicelab.data.ChatRole
 import com.orion.voicelab.data.EpisodeEvidence
+import com.orion.voicelab.data.EpisodicType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,4 +99,37 @@ class EpisodicMemorySelectorTest {
 
         assertTrue(EpisodicMemorySelector.select("¿Qué pasó?", listOf(episode)).isEmpty())
     }
+
+    @Test
+    fun groupsNearbyMessagesAndClassifiesTheEpisodeWithoutChangingTheirSource() {
+        val messages = listOf(
+            EpisodeEvidence(44L, "Proyecto", ChatRole.USER, "Hemos decidido mantener el almacenamiento local.", 1_000L),
+            EpisodeEvidence(44L, "Proyecto", ChatRole.ASSISTANT, "De acuerdo, mantendremos el almacenamiento local cifrado.", 2_000L),
+            EpisodeEvidence(44L, "Proyecto", ChatRole.USER, "También debemos revisar la migración.", 3_000L),
+            EpisodeEvidence(45L, "Otro tema", ChatRole.USER, "Prefiero respuestas breves y directas.", 4_000L)
+        )
+
+        val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
+
+        assertEquals(2, grouped.map { it.episodeId }.distinct().size)
+        val projectEpisode = grouped.filter { it.conversationId == 44L }
+        assertEquals(3, projectEpisode.size)
+        assertTrue(projectEpisode.all { it.episodeType == EpisodicType.DECISION })
+        assertTrue(projectEpisode.all { it.episodeMessageCount == 3 })
+        assertEquals(setOf(ChatRole.USER, ChatRole.ASSISTANT), projectEpisode.map { it.role }.toSet())
+        assertEquals(EpisodicType.PREFERENCE, grouped.single { it.conversationId == 45L }.episodeType)
+    }
+
+    @Test
+    fun startsANewEpisodeAfterThirtyMinutes() {
+        val messages = listOf(
+            EpisodeEvidence(8L, "Conversación", ChatRole.USER, "Prefiero el modo sin conexión.", 1_000L),
+            EpisodeEvidence(8L, "Conversación", ChatRole.USER, "Prefiero el modo con conexión.", 1_900_001L)
+        )
+
+        val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
+
+        assertEquals(2, grouped.map { it.episodeId }.distinct().size)
+    }
+
 }
