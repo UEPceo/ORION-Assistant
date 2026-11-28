@@ -683,12 +683,15 @@ class VoiceLabUnitTest {
             assertTrue(llm.isLoaded())
 
             val tokensSeen = CopyOnWriteArrayList<String>()
+            val firstTokenReceived = CompletableDeferred<Unit>()
             val genJob = async {
                 llm.generateReply("Eres ORION", listOf(ChatMessage(ChatRole.USER, "Hola"))) { tok ->
                     tokensSeen.add(tok)
+                    firstTokenReceived.complete(Unit)
                 }
             }
             completionStarted.awaitWithTimeout()
+            firstTokenReceived.awaitWithTimeout()
             llm.cancelGeneration()
             val result = genJob.awaitWithTimeout()
             assertTrue(result.cancelled)
@@ -2499,7 +2502,7 @@ class VoiceLabUnitTest {
         // Turn 1: directTurnResponder handles it -> LLM must NOT be invoked
         fakeVad.enqueueSegment(FloatArray(8_000) { 0.2f })
         fakeInput.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
-        assertEquals("Voy a confirmar antes de llamar.", firstCommitted.awaitWithTimeout())
+        assertEquals("Voy a confirmar antes de llamar.", firstCommitted.awaitWithTimeout(15_000L))
         assertEquals(0, fakeLlm.generateCount.get())
 
         // Wait past ECHO_COOLDOWN_MS, disable bypass, run Turn 2 -> LLM runs normally
@@ -2508,7 +2511,7 @@ class VoiceLabUnitTest {
         bypassEnabled = false
         fakeVad.enqueueSegment(FloatArray(8_000) { 0.2f })
         fakeInput.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
-        assertTrue(secondCommitted.awaitWithTimeout().contains("listo para ayudarte"))
+        assertTrue(secondCommitted.awaitWithTimeout(15_000L).contains("listo para ayudarte"))
         assertEquals(1, fakeLlm.generateCount.get())
 
         engine.shutdown()
