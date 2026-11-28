@@ -155,6 +155,35 @@ class MemorySelectorRetrievalQualityTest {
     }
 
     @Test
+    fun shortFollowUpInheritsNegationFromRecentContext() {
+        val positive = MemoryItem(
+            id = 17,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario quiere llamadas por la noche",
+            importance = 4
+        )
+        val negative = MemoryItem(
+            id = 18,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no quiere llamadas por la noche",
+            importance = 3
+        )
+        val history = listOf(
+            ChatMessage(role = ChatRole.USER, content = "No quiero llamadas por la noche"),
+            ChatMessage(role = ChatRole.ASSISTANT, content = "Entendido, respetaré esa preferencia")
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "continúa",
+            recentHistory = history,
+            allMemories = listOf(positive, negative),
+            maxItems = 1
+        )
+
+        assertEquals(18L, selected.single().id)
+    }
+
+    @Test
     fun explicitAffirmativePreferenceAvoidsNegativeMemory() {
         val positive = MemoryItem(
             id = 10,
