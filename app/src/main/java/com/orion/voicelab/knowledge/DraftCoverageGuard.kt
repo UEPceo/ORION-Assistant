@@ -44,7 +44,12 @@ object DraftCoverageGuard {
         "except", "excepto", "salvo", "only", "solo", "solamente",
         "minimum", "maximum", "minimo", "maximo", "least", "most",
         "before", "after", "antes", "despues", "greater", "less",
-        "mayor", "menor", "mas", "menos", "exactly", "exactamente"
+        "mayor", "menor", "mas", "menos", "exactly", "exactamente",
+        // Logical, conditional, range and quantifier terms can reverse or narrow a claim
+        // while leaving most of its content words unchanged.
+        "or", "either", "neither", "unless", "until", "if", "when",
+        "over", "under", "above", "below", "between", "up", "at",
+        "approximately", "around", "each", "both", "any", "all", "none", "some"
     )
     private val nonFactualShortPhrases = setOf(
         "hola", "buenos dias", "buenas tardes", "buenas noches", "gracias",
