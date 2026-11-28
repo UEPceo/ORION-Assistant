@@ -2002,7 +2002,10 @@ class VoiceLabUnitTest {
 
         engine.attachCallbacks(object : ConversationEngine.Callbacks {
             override fun onStateChanged(state: ConversationState, statusText: String) {
-                if (state == ConversationState.LISTENING) listeningLatch.countDown()
+                if (state == ConversationState.LISTENING) {
+                    listeningLatch.countDown()
+                    if (listeningStateCount.incrementAndGet() >= 2) secondListening.complete(Unit)
+                }
             }
             override fun onSpeechDetectedChanged(detected: Boolean) {}
             override fun onAudioLevel(level: Float) {}
@@ -2472,6 +2475,8 @@ class VoiceLabUnitTest {
         )
 
         val listeningLatch = CountDownLatch(1)
+        val listeningStateCount = AtomicInteger(0)
+        val secondListening = CompletableDeferred<Unit>()
         val firstCommitted = CompletableDeferred<String>()
         val secondCommitted = CompletableDeferred<String>()
         val committedCount = AtomicInteger(0)
@@ -2505,8 +2510,8 @@ class VoiceLabUnitTest {
         assertEquals("Voy a confirmar antes de llamar.", firstCommitted.awaitWithTimeout(15_000L))
         assertEquals(0, fakeLlm.generateCount.get())
 
-        // Wait past ECHO_COOLDOWN_MS, disable bypass, run Turn 2 -> LLM runs normally
-        delay(50L)
+        // Wait until the engine has finished echo suppression and returned to LISTENING.
+        secondListening.awaitWithTimeout(15_000L)
         nowMs.addAndGet(500L)
         bypassEnabled = false
         fakeVad.enqueueSegment(FloatArray(8_000) { 0.2f })
