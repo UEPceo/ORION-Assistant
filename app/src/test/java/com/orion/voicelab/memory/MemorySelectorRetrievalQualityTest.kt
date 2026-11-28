@@ -180,6 +180,33 @@ class MemorySelectorRetrievalQualityTest {
     }
 
     @Test
+    fun unrelatedMemoriesAreNotInjectedWithoutEvidence() {
+        val memories = listOf(
+            MemoryItem(
+                id = 13,
+                category = MemoryCategory.IDENTITY,
+                content = "El usuario prefiere que le llamen Eduardo",
+                importance = 5
+            ),
+            MemoryItem(
+                id = 14,
+                category = MemoryCategory.PROJECT,
+                content = "Proyecto ORION de desarrollo de asistente",
+                importance = 5
+            )
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué opinas de esta situación?",
+            recentHistory = emptyList(),
+            allMemories = memories,
+            maxItems = 6
+        )
+
+        assertTrue(selected.isEmpty())
+    }
+
+    @Test
     fun charBudgetStillBoundsSelectedContext() {
         val memories = (1..5).map { index ->
             MemoryItem(
