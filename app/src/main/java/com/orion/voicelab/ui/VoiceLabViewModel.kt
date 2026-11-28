@@ -306,6 +306,21 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         speechSynthesizer = speechSynthesizer,
         audioRoutingController = audioRoutingController,
         turnContextResolver = { userText, recentHistory ->
+            val episodicEvidence = if (latestIdentity.memoryEnabled) {
+                withContext(Dispatchers.IO) {
+                    try {
+                        conversationRepository.retrieveHistoricalEpisodes(
+                            query = userText,
+                            excludedConversationId = activeConversationIdSnapshot,
+                            limit = 400
+                        )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
+            } else emptyList()
             val baseContext = ContextPromptBuilder.buildTurnContext(
                 identity = latestIdentity,
                 allMemories = latestMemories,
@@ -314,7 +329,8 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 currentQuery = userText,
                 activeCoworker = latestSelectedCoworker,
                 recentPhoneCalls = latestPhoneCallRecords,
-                activeTasks = latestTasks
+                activeTasks = latestTasks,
+                episodicEvidence = episodicEvidence
             )
             latestTurnBrainContext = null
             val turnBrainContext = withContext(Dispatchers.IO) {
