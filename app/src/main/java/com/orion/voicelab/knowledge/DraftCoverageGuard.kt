@@ -44,7 +44,14 @@ object DraftCoverageGuard {
         "except", "excepto", "salvo", "only", "solo", "solamente",
         "minimum", "maximum", "minimo", "maximo", "least", "most",
         "before", "after", "antes", "despues", "greater", "less",
-        "mayor", "menor", "mas", "menos", "exactly", "exactamente"
+        "mayor", "menor", "mas", "menos", "exactly", "exactamente",
+        // Logical, conditional, range and quantifier terms can reverse or narrow a claim
+        // while leaving most of its content words unchanged.
+        "or", "either", "neither", "unless", "until", "if", "when",
+        "over", "under", "above", "below", "between", "up",
+        "approximately", "around", "each", "both", "any", "all", "none", "some",
+        "o", "si", "hasta", "sobre", "bajo", "entre", "aproximadamente", "alrededor",
+        "cada", "ambos", "ambas", "cualquier", "todos", "todas", "ninguno", "ninguna", "algunos", "algunas"
     )
     private val nonFactualShortPhrases = setOf(
         "hola", "buenos dias", "buenas tardes", "buenas noches", "gracias",
@@ -79,9 +86,27 @@ object DraftCoverageGuard {
             val claimTextProvided = claimTexts.any(String::isNotBlank)
             val claimTokenCoverage = if (!claimTextProvided || requiredTokens.isEmpty()) 1.0
                 else requiredTokens.count { it in claimTokens }.toDouble() / requiredTokens.size
+            // Validate each quote against its own atomic claim. A model must not repeat
+            // the whole sentence as several spans and distribute partial claim texts over it.
+            val everySpanMatchesItsClaim = segmentSpans.all { span ->
+                if (span.claimText.isBlank()) {
+                    // Preserve the guard's public span-only mode for deterministic callers.
+                    // The semantic evaluator always supplies claimText and gets the stricter check.
+                    true
+                } else {
+                    val quote = draft.substring(span.start, span.endExclusive)
+                    val quoteTokens = meaningfulTokens(quote).toSet()
+                    val claimTokensForSpan = meaningfulTokens(span.claimText).toSet()
+                    val quoteCoverage = if (quoteTokens.isEmpty() || claimTokensForSpan.isEmpty()) 0.0
+                        else quoteTokens.count { it in claimTokensForSpan }.toDouble() / quoteTokens.size
+                    quoteCoverage >= MINIMUM_CLAIM_TOKEN_COVERAGE &&
+                        criticalTokens(quote).all { it in criticalTokens(span.claimText) }
+                }
+            }
             val covered = requiredTokens.isNotEmpty() &&
                 requiredTokens.all { it in quotedTokens } &&
                 claimTokenCoverage >= MINIMUM_CLAIM_TOKEN_COVERAGE &&
+                everySpanMatchesItsClaim &&
                 (!claimTextProvided || criticalInQuote.all { it in criticalInClaim })
             if (!covered) {
                 issues += DraftCoverageIssue(
