@@ -2,6 +2,7 @@ package com.orion.voicelab
 
 import android.Manifest
 import android.app.Application
+import com.orion.voicelab.OrionApplication
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
