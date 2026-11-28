@@ -330,6 +330,73 @@ class MemorySelectorRetrievalQualityTest {
         assertEquals(21L, selected.single().id)
     }
 
+
+    @Test
+    fun smallRetrievalBenchmarkMeetsPrecisionAtOneTarget() {
+        data class RetrievalCase(
+            val query: String,
+            val expectedId: Long,
+            val memories: List<MemoryItem>
+        )
+
+        val cases = listOf(
+            RetrievalCase(
+                query = "¿Cómo va ORION?",
+                expectedId = 22,
+                memories = listOf(
+                    MemoryItem(22, MemoryCategory.PROJECT, "Proyecto ORION: descarga de modelos", importance = 3),
+                    MemoryItem(23, MemoryCategory.IDENTITY, "El usuario prefiere que le llamen Eduardo", importance = 5)
+                )
+            ),
+            RetrievalCase(
+                query = "Kotlin",
+                expectedId = 24,
+                memories = listOf(
+                    MemoryItem(24, MemoryCategory.PROJECT, "Desarrollo de software móvil", importance = 3),
+                    MemoryItem(25, MemoryCategory.GENERAL, "Receta de cocina con verduras", importance = 4)
+                )
+            ),
+            RetrievalCase(
+                query = "No quiero llamadas por la noche",
+                expectedId = 26,
+                memories = listOf(
+                    MemoryItem(26, MemoryCategory.PREFERENCE, "El usuario no quiere llamadas por la noche", importance = 3),
+                    MemoryItem(27, MemoryCategory.PREFERENCE, "El usuario quiere llamadas por la noche", importance = 5)
+                )
+            ),
+            RetrievalCase(
+                query = "¿Qué prefiero?",
+                expectedId = 28,
+                memories = listOf(
+                    MemoryItem(28, MemoryCategory.PREFERENCE, "Preferencia de comunicación: respuestas breves", importance = 3),
+                    MemoryItem(29, MemoryCategory.IDENTITY, "El usuario prefiere que le llamen Eduardo", importance = 5)
+                )
+            ),
+            RetrievalCase(
+                query = "surfcasting",
+                expectedId = 30,
+                memories = listOf(
+                    MemoryItem(30, MemoryCategory.GENERAL, "Pesca recreativa en la costa", importance = 3),
+                    MemoryItem(31, MemoryCategory.GENERAL, "Gestión de presupuestos empresariales", importance = 4)
+                )
+            )
+        )
+
+        val hits = cases.count { testCase ->
+            MemorySelector.selectRelevantMemories(
+                query = testCase.query,
+                recentHistory = emptyList(),
+                allMemories = testCase.memories,
+                maxItems = 1
+            ).firstOrNull()?.id == testCase.expectedId
+        }
+
+        assertTrue(
+            "Precision@1 debe ser al menos 80%; aciertos=$hits/${cases.size}",
+            hits.toDouble() / cases.size >= 0.8
+        )
+    }
+
     @Test
     fun charBudgetStillBoundsSelectedContext() {
         val memories = (1..5).map { index ->
