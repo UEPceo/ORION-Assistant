@@ -133,6 +133,31 @@ class DraftCoverageGuardTest {
     }
 
     @Test
+    fun separateAtomicClaimsCanJointlyCoverOneCoordinatedSentence() {
+        val draft = "The service supports Android and the client supports iOS."
+        val conjunctionStart = draft.indexOf(" and ")
+        val secondStart = conjunctionStart + " and ".length
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(
+                DraftClaimSpan(
+                    "claim-1",
+                    0,
+                    conjunctionStart,
+                    "The service supports Android."
+                ),
+                DraftClaimSpan(
+                    "claim-2",
+                    secondStart,
+                    draft.length,
+                    "The client supports iOS."
+                )
+            )
+        )
+        assertTrue(report.complete)
+    }
+
+    @Test
     fun citationNumbersAreNotMistakenForClaimNumbers() {
         val draft = "The documented limit is 25. [1]"
         val quoteEnd = draft.indexOf('.') + 1
