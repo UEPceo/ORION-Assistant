@@ -120,6 +120,9 @@ data class CallTelemetry(
     }
 }
 
+/** Heuristic label for an episode's apparent function; it is not a truth assessment. */
+enum class EpisodicType { FACT, PREFERENCE, DECISION, PROPOSAL, TASK, COMPLETED_ACTION, GENERAL }
+
 /**
  * A verbatim historical message with a durable conversation reference.
  * It is evidence of what was said, not proof that the described event occurred.
@@ -131,5 +134,8 @@ data class EpisodeEvidence(
     val text: String,
     val timestampMs: Long,
     val matchedTerms: Set<String> = emptySet(),
-    val queryCoverage: Double = 0.0
+    val queryCoverage: Double = 0.0,
+    val episodeId: String = "",
+    val episodeType: EpisodicType = EpisodicType.GENERAL,
+    val episodeMessageCount: Int = 1
 )
