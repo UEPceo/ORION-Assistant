@@ -293,10 +293,18 @@ class GitHubOrionConnector(
     }.getOrNull()
 
     private fun githubFailure(error: Throwable): ConnectorResult.Failure =
-        ConnectorResult.Failure(
-            if (error is GitHubApiClient.ReauthorizationRequiredException)
-                "La conexión de GitHub ha caducado. Vuelve a conectar la cuenta."
-            else "No se pudo consultar GitHub. Comprueba la conexión e inténtalo de nuevo.",
-            true
-        )
+        when (error) {
+            is GitHubApiClient.ReauthorizationRequiredException -> ConnectorResult.Failure(
+                "La conexión de GitHub ha caducado. Vuelve a conectar la cuenta.",
+                true
+            )
+            is GitHubApiClient.GitHubPostconditionUnverifiedException -> ConnectorResult.Failure(
+                "GitHub pudo aceptar la escritura, pero ORION no pudo verificar el estado final. No repitas la operación automáticamente; comprueba primero el repositorio en GitHub.",
+                false
+            )
+            else -> ConnectorResult.Failure(
+                "No se pudo completar o verificar la operación en GitHub. Comprueba la conexión y el estado remoto antes de volver a intentarlo.",
+                true
+            )
+        }
 }
