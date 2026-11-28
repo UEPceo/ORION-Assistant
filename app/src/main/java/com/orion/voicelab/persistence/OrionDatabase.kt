@@ -38,7 +38,7 @@ data class ConversationEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["conversationId"])]
+    indices = [Index(value = ["conversationId"]), Index(value = ["createdAtMs", "id"])]
 )
 data class ConversationMessageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
@@ -447,7 +447,7 @@ interface TaskDao {
         TaskEntity::class,
         PlanExecutionEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class OrionDatabase : RoomDatabase() {
@@ -572,6 +572,14 @@ abstract class OrionDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_conversation_messages_createdAtMs_id ON conversation_messages(createdAtMs, id)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: OrionDatabase? = null
 
@@ -584,7 +592,7 @@ abstract class OrionDatabase : RoomDatabase() {
                     OrionDatabaseEncryption.encryptLegacyDatabaseIfNeeded(appContext, passphrase)
                     Room.databaseBuilder(appContext, OrionDatabase::class.java, DB_NAME)
                         .openHelperFactory(SupportOpenHelperFactory(passphrase))
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                         .build()
                         .also { instance = it }
                 }
