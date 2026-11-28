@@ -1,0 +1,108 @@
+package com.orion.voicelab.knowledge
+
+import java.text.Normalizer
+
+/** A model-provided exact quotation mapped back to the original draft. */
+data class DraftClaimSpan(
+    val claimId: String,
+    val start: Int,
+    val endExclusive: Int
+)
+
+data class DraftCoverageIssue(
+    val segment: String,
+    val reason: String
+)
+
+data class DraftCoverageReport(
+    val complete: Boolean,
+    val checkedSegmentCount: Int,
+    val issues: List<DraftCoverageIssue>
+)
+
+/**
+ * Deterministic completeness check for the semantic critic's claim extraction.
+ *
+ * It does not decide truth. It checks that every substantive sentence/clause in the
+ * visible draft is represented by at least one factual claim span. The spans must be
+ * exact substrings of the original draft; a missing/invalid span fails closed.
+ */
+object DraftCoverageGuard {
+    private val separators = Regex(
+        "(?<=[.!?])\\s+|[;\\n]+|\\s+(?:pero|aunque|adem[aá]s|sin embargo|mientras que|but|however|and also)\\s+",
+        RegexOption.IGNORE_CASE
+    )
+    private val stopWords = setOf(
+        "a", "al", "de", "del", "el", "la", "las", "los", "un", "una", "unos", "unas",
+        "y", "o", "u", "en", "por", "para", "con", "sin", "que", "se", "es", "son",
+        "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "is", "are",
+        "this", "that", "it", "as", "by", "from"
+    )
+    private val nonFactualShortPhrases = setOf(
+        "hola", "buenos dias", "buenas tardes", "buenas noches", "gracias",
+        "de acuerdo", "entendido", "claro", "vale", "perfecto", "en que puedo ayudarte"
+    )
+
+    fun inspect(draft: String, spans: List<DraftClaimSpan>): DraftCoverageReport {
+        val segments = splitSegments(draft)
+        val issues = mutableListOf<DraftCoverageIssue>()
+        for (segment in segments) {
+            val normalized = normalize(segment.text)
+            val tokens = meaningfulTokens(segment.text)
+            if (tokens.size < 3 || normalized in nonFactualShortPhrases) continue
+            val covered = spans.any { span ->
+                val start = maxOf(segment.start, span.start)
+                val end = minOf(segment.endExclusive, span.endExclusive)
+                if (start >= end) false else {
+                    val quotedTokens = meaningfulTokens(draft.substring(start, end)).toSet()
+                    val denominator = tokens.toSet().size.coerceAtLeast(1)
+                    tokens.toSet().count { it in quotedTokens }.toDouble() / denominator >= 0.70
+                }
+            }
+            if (!covered) {
+                issues += DraftCoverageIssue(
+                    segment.text.trim().take(240),
+                    "La frase o cláusula no está cubierta por ninguna afirmación factual extraída."
+                )
+            }
+        }
+        return DraftCoverageReport(issues.isEmpty(), segments.size, issues)
+    }
+
+    private data class Segment(val start: Int, val endExclusive: Int, val text: String)
+
+    private fun splitSegments(text: String): List<Segment> {
+        val result = mutableListOf<Segment>()
+        var cursor = 0
+        for (match in separators.findAll(text)) {
+            addSegment(text, cursor, match.range.first, result)
+            cursor = match.range.last + 1
+        }
+        addSegment(text, cursor, text.length, result)
+        return result
+    }
+
+    private fun addSegment(text: String, rawStart: Int, rawEnd: Int, target: MutableList<Segment>) {
+        var start = rawStart.coerceIn(0, text.length)
+        var end = rawEnd.coerceIn(start, text.length)
+        while (start < end && text[start].isWhitespace()) start++
+        while (end > start && text[end - 1].isWhitespace()) end--
+        while (start < end && text[start] in "•*-–—") start++
+        while (start < end && text[start].isWhitespace()) start++
+        if (start < end) target += Segment(start, end, text.substring(start, end))
+    }
+
+    private fun meaningfulTokens(value: String): List<String> =
+        Regex("[\\p{L}\\p{N}]+").findAll(normalize(value))
+            .map { it.value }
+            .filter { it !in stopWords && it.length > 1 }
+            .toList()
+
+    private fun normalize(value: String): String =
+        Normalizer.normalize(value.lowercase(), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("\\[(?:\\d{1,2})]"), " ")
+            .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+}
