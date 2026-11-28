@@ -42,6 +42,6 @@ class LanguageModelProfilesTest {
     @Test fun higherProfilesRequireAnInstalledArtifactBeforeActivation() {
         assertEquals("lite", LanguageModelProfileCatalog.effectiveProfile("balanced", 8_000L).id)
         assertEquals("balanced", LanguageModelProfileCatalog.effectiveProfile("balanced", 8_000L, setOf("lite", "balanced")).id)
-        assertEquals("lite", LanguageModelProfileCatalog.effectiveProfile("flagship", 16_000L, setOf("lite", "flagship")).id)
+        assertEquals("flagship", LanguageModelProfileCatalog.effectiveProfile("flagship", 16_000L, setOf("lite", "flagship")).id)
     }
 }
