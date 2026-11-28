@@ -125,4 +125,30 @@ class KnowledgeVerifierTest {
         assertEquals(KnowledgeVerdict.PRIMARY_SOURCE_REQUIRED, result.verdict)
     }
 
+    @Test
+    fun futurePublicationTimestampIsRejectedEvenWhenRetrievalIsRecent() {
+        val future = evidence("official", EvidenceAuthority.OFFICIAL_PRIMARY)
+            .copy(retrievedAtMs = 9_000L, publishedAtMs = 20_000L)
+        val result = KnowledgeVerifier.assess(
+            listOf(future),
+            KnowledgeDomain.PROGRAMMING,
+            nowMs = 10_000L,
+            maxAgeMs = 60_000L
+        )
+        assertEquals(KnowledgeVerdict.INVALID_TIMESTAMP, result.verdict)
+    }
+
+    @Test
+    fun nonPositivePublicationTimestampIsRejected() {
+        val invalid = evidence("official", EvidenceAuthority.OFFICIAL_PRIMARY)
+            .copy(publishedAtMs = 0L)
+        val result = KnowledgeVerifier.assess(
+            listOf(invalid),
+            KnowledgeDomain.PROGRAMMING,
+            nowMs = 10_000L,
+            maxAgeMs = 60_000L
+        )
+        assertEquals(KnowledgeVerdict.INVALID_TIMESTAMP, result.verdict)
+    }
+
 }
