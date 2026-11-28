@@ -212,7 +212,7 @@ object MemoryCandidateExtractor {
 object MemorySelector {
 
     private val projectCues = setOf("proyecto", "codigo", "app", "orion", "modelo", "trabajo", "desarrollo", "tarea")
-    private val routineCues = setOf("rutina", "habito", "mañana", "noche", "horario", "desayuno", "entreno", "dia", "siempre")
+    private val routineCues = setOf("rutina", "habito", "manana", "noche", "horario", "desayuno", "entreno", "dia", "siempre")
     private val preferenceCues = setOf("prefiero", "preferencia", "preferir", "gusto", "quiero", "quiere", "tono", "breve", "largo", "formal", "estilo", "respuesta", "voz")
     private val identityCues = setOf("nombre", "llamo", "llaman", "llamar", "quien", "sabes", "conoces", "perfil", "personal", "me", "mi", "mio", "usuario")
 
