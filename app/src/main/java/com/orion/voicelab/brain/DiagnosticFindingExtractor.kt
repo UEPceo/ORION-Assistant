@@ -44,8 +44,8 @@ object DiagnosticFindingExtractor {
     private fun moduleFor(component: String): String {
         val value = component.lowercase()
         return when {
-            "asr" in value || "speech" in value || "moonshine" in value || "voice" in value -> "VOICE_ASR"
             "tts" in value || "synth" in value || "piper" in value -> "VOICE_TTS"
+            "asr" in value || "speech" in value || "moonshine" in value || "voice" in value -> "VOICE_ASR"
             "llm" in value || "model" in value || "inference" in value -> "LLM"
             "embed" in value || "onnx" in value || "knowledge" in value || "retriev" in value -> "KNOWLEDGE"
             "connector" in value || "github" in value || "gmail" in value -> "CONNECTORS"
