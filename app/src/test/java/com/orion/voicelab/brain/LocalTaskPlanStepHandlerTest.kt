@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], targetSdk = 35)
+@Config(sdk = [35])
 class LocalTaskPlanStepHandlerTest {
     private lateinit var database: OrionDatabase
     private lateinit var tasks: TaskRepository
