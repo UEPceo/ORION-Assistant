@@ -21,8 +21,7 @@ object ConnectorCatalog {
                 ConnectorCapability.SEARCH,
                 ConnectorCapability.READ,
                 ConnectorCapability.CREATE,
-                ConnectorCapability.UPDATE,
-                ConnectorCapability.COMMENT
+                ConnectorCapability.UPDATE
             ),
             isImplemented = true
         ),
