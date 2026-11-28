@@ -224,6 +224,29 @@ class DraftCoverageGuardTest {
         assertEquals(1, report.issues.size)
     }
 
+
+    @Test
+    fun omittedSpanishDisjunctionFailsCoverage() {
+        val draft = "La función está disponible en España o Portugal."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length, "La función está disponible en España."))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun omittedSpanishUpperBoundFailsCoverage() {
+        val draft = "El sistema admite hasta 10 usuarios."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length, "El sistema admite 10 usuarios."))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
     @Test
     fun malformedClaimOffsetsFailClosedWithoutCrashing() {
         val draft = "The service is available."
