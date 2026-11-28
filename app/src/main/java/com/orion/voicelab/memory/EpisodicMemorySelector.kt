@@ -75,14 +75,13 @@ internal object EpisodicMemorySelector {
             val precision = matched.size.toDouble() / evidenceTokens.size.coerceAtLeast(1)
             val score = coverage * 0.78 + precision * 0.12 +
                 if (episode.role.name == "USER") 0.06 else 0.0
-            Triple(evidence.copy(matchedTerms = matched, queryCoverage = coverage), score, episode.timestampMs)
+            Triple(messages.map { it.copy(matchedTerms = matched, queryCoverage = coverage) }, score, episode.timestampMs)
         }.sortedWith(
-            compareByDescending<Triple<EpisodeEvidence, Double, Long>> { it.second }
+            compareByDescending<Triple<List<EpisodeEvidence>, Double, Long>> { it.second }
                 .thenByDescending { it.third }
                 .thenByDescending { it.first.conversationId }
-        ).map { it.first }
-            .distinctBy { it.episodeId.ifBlank { it.conversationId.toString() } }
-            .take(maxResults.coerceIn(1, 8))
+        ).take(maxResults.coerceIn(1, 8))
+            .flatMap { it.first }
     }
 
 }
