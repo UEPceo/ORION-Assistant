@@ -104,7 +104,7 @@ class GitHubOrionConnector(
         description = "Inspección y programación de repositorios: ramas, cambios atómicos y pull requests.",
         capabilities = setOf(
             ConnectorCapability.SEARCH, ConnectorCapability.READ,
-            ConnectorCapability.CREATE, ConnectorCapability.UPDATE, ConnectorCapability.COMMENT
+            ConnectorCapability.CREATE, ConnectorCapability.UPDATE
         ),
         isImplemented = true
     )
