@@ -111,6 +111,31 @@ class MemorySelectorRetrievalQualityTest {
     }
 
     @Test
+    fun explicitNegationPrefersMatchingMemoryPolarity() {
+        val positive = MemoryItem(
+            id = 8,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario quiere llamadas por la noche",
+            importance = 4
+        )
+        val negative = MemoryItem(
+            id = 9,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no quiere llamadas por la noche",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "No quiero llamadas por la noche",
+            recentHistory = emptyList(),
+            allMemories = listOf(positive, negative),
+            maxItems = 1
+        )
+
+        assertEquals(9L, selected.single().id)
+    }
+
+    @Test
     fun charBudgetStillBoundsSelectedContext() {
         val memories = (1..5).map { index ->
             MemoryItem(
