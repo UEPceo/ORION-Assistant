@@ -122,7 +122,7 @@ fun OrionSettingsScreen(
         diagnosticFindings = DiagnosticFindingExtractor.extract(log, limit = 5)
     }
     val improvementProposals = remember(capabilityEvaluation, diagnosticFindings) {
-        SupervisedImprovementPlanner.propose(capabilityEvaluation, diagnosticFindings, limit = 10)
+        SupervisedImprovementPlanner.propose(capabilityEvaluation, diagnosticFindings, limit = 20)
     }
     val embeddingManager = remember(context) { NeuralEmbeddingModelManager(context) }
     val scope = rememberCoroutineScope()
