@@ -35,7 +35,7 @@ class LocalSemanticAnswerEvaluator(
         }.map { it.id }.toSet()
         val turnAuditor = AnswerGroundingAuditor(
             judge = SemanticEntailmentJudge { claim, _ ->
-                parsed.second[claim.id] ?: SemanticJudgeAssessment(
+                parsed.judgements[claim.id] ?: SemanticJudgeAssessment(
                     ClaimSupportStatus.UNVERIFIABLE, 0.0,
                     explanation = "El evaluador no produjo un dictamen para esta afirmación."
                 )
@@ -43,7 +43,7 @@ class LocalSemanticAnswerEvaluator(
             minimumConfidence = minimumConfidence
         )
         val report = try {
-            turnAuditor.audit(parsed.first, evidence, instructionRiskIds)
+            turnAuditor.audit(parsed.claims, evidence, instructionRiskIds)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -58,7 +58,7 @@ class LocalSemanticAnswerEvaluator(
             AnswerGroundingStatus.PARTIALLY_SUPPORTED -> {
                 val supported = report.claims.filter { it.status == ClaimSupportStatus.SUPPORTED }
                     .mapNotNull { result ->
-                        val claim = parsed.first.firstOrNull { it.id == result.claimId } ?: return@mapNotNull null
+                        val claim = parsed.claims.firstOrNull { it.id == result.claimId } ?: return@mapNotNull null
                         val sourceNumbers = context.documents.mapIndexedNotNull { index, document ->
                             if (document.evidence.id in result.supportingEvidenceIds) index + 1 else null
                         }
@@ -87,7 +87,7 @@ class LocalSemanticAnswerEvaluator(
         raw: String,
         draft: String,
         evidence: List<KnowledgeEvidence>
-    ): Triple<List<AtomicAnswerClaim>, Map<String, SemanticJudgeAssessment>, Boolean>? {
+    ): ParsedSemanticAssessment? {
         val start = raw.indexOf('{')
         val end = raw.lastIndexOf('}')
         if (start < 0 || end <= start) return null
@@ -134,7 +134,7 @@ class LocalSemanticAnswerEvaluator(
                 explanation = item.optString("explanation").take(500)
             )
         }
-        return Triple(claims, judgements, !containsFactualClaims)
+        val coverage = DraftCoverageGuard.inspect(draft, spans.filter { span ->\n            claims.firstOrNull { it.id == span.claimId }?.isFactual == true\n        })\n        if (!containsFactualClaims && claims.any { it.isFactual }) return null\n        return ParsedSemanticAssessment(claims, judgements, !containsFactualClaims, coverage)
     }
 
     private fun JSONArray?.toIntSet(): Set<Int> {
@@ -176,8 +176,8 @@ class LocalSemanticAnswerEvaluator(
         appendLine("supportingSourceNumbers y contradictingSourceNumbers deben ser números de evidencias anteriores.")
         appendLine("No confundas coincidencia de palabras con implicación semántica. Comprueba sujeto, predicado, cantidades, negación, fechas, ámbito y jurisdicción.")
         appendLine("Si la evidencia no implica la afirmación, usa INSUFFICIENT. Si una evidencia la contradice, usa CONTRADICTED.")
-        appendLine("Indica containsFactualClaims=false solo si la respuesta no contiene ninguna afirmación factual; no omitas afirmaciones para evitar verificarlas.")
-        appendLine("Devuelve exclusivamente JSON con esta forma: {\"containsFactualClaims\":true,\"claims\":[{\"id\":\"c1\",\"text\":\"afirmación atómica\",\"factual\":true,\"citationNumbers\":[1],\"status\":\"SUPPORTED|CONTRADICTED|INSUFFICIENT|UNVERIFIABLE\",\"confidence\":0.0,\"supportingSourceNumbers\":[1],\"contradictingSourceNumbers\":[],\"explanation\":\"motivo breve\"}]}")
+        appendLine("Para CADA afirmación incluye draftQuote: una subcadena literal, exacta y contigua copiada de la respuesta original, conservando mayúsculas, acentos y puntuación. La suma de esas citas debe cubrir todas las frases y cláusulas sustantivas de la respuesta.")\n        appendLine("Divide afirmaciones compuestas en varias afirmaciones atómicas; no uses una cita de una cláusula para representar otra cláusula distinta.")\n        appendLine("Indica containsFactualClaims=false solo si la respuesta no contiene ninguna afirmación factual; no omitas afirmaciones para evitar verificarlas.")
+        appendLine("Devuelve exclusivamente JSON con esta forma: {\"containsFactualClaims\":true,\"claims\":[{\"id\":\"c1\",\"text\":\"afirmación atómica\",\"draftQuote\":\"subcadena literal de la respuesta\",\"factual\":true,\"citationNumbers\":[1],\"status\":\"SUPPORTED|CONTRADICTED|INSUFFICIENT|UNVERIFIABLE\",\"confidence\":0.0,\"supportingSourceNumbers\":[1],\"contradictingSourceNumbers\":[],\"explanation\":\"motivo breve\"}]}")
     }
 
     private fun isClearlyNonFactual(text: String): Boolean {
