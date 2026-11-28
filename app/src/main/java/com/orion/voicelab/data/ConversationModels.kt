@@ -129,5 +129,7 @@ data class EpisodeEvidence(
     val conversationTitle: String,
     val role: ChatRole,
     val text: String,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val matchedTerms: Set<String> = emptySet(),
+    val queryCoverage: Double = 0.0
 )
