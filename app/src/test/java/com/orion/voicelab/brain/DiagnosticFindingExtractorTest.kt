@@ -24,6 +24,15 @@ class DiagnosticFindingExtractorTest {
     }
 
     @Test
+    fun voiceTtsComponentIsNotMisclassifiedAsAsr() {
+        val log = "[2026-11-28 10:00:00.000] ERROR: eventId=OR-301 component=voice_tts cause=synthesis failed"
+
+        val finding = DiagnosticFindingExtractor.extract(log).single()
+
+        assertEquals("VOICE_TTS", finding.module)
+    }
+
+    @Test
     fun deduplicatesByEventIdAndUsesNewestOccurrence() {
         val log = """
             [2026-11-28 10:00:00.000] ERROR: eventId=OR-201 component=LLM cause=old failure

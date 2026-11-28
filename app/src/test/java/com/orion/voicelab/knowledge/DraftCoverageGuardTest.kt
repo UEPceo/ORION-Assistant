@@ -115,6 +115,78 @@ class DraftCoverageGuardTest {
     }
 
     @Test
+    fun wholeSentenceQuoteCannotHideAnUnextractedSecondFact() {
+        val draft = "The service supports Android and the client supports iOS."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(
+                DraftClaimSpan(
+                    "claim-1",
+                    0,
+                    draft.length,
+                    "The service supports Android."
+                )
+            )
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun separateAtomicClaimsCanJointlyCoverOneCoordinatedSentence() {
+        val draft = "The service supports Android and the client supports iOS."
+        val conjunctionStart = draft.indexOf(" and ")
+        val secondStart = conjunctionStart + " and ".length
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(
+                DraftClaimSpan(
+                    "claim-1",
+                    0,
+                    conjunctionStart,
+                    "The service supports Android."
+                ),
+                DraftClaimSpan(
+                    "claim-2",
+                    secondStart,
+                    draft.length,
+                    "The client supports iOS."
+                )
+            )
+        )
+        assertTrue(report.complete)
+    }
+
+    @Test
+    fun citationNumbersAreNotMistakenForClaimNumbers() {
+        val draft = "The documented limit is 25. [1]"
+        val quoteEnd = draft.indexOf('.') + 1
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(
+                DraftClaimSpan(
+                    "claim-1",
+                    0,
+                    quoteEnd,
+                    "The documented limit is 25."
+                )
+            )
+        )
+        assertTrue(report.complete)
+    }
+
+    @Test
+    fun malformedClaimOffsetsFailClosedWithoutCrashing() {
+        val draft = "The service is available."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 2, -1, "The service is available."))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
     fun aGreetingDoesNotRequireAFactualClaim() {
         val report = DraftCoverageGuard.inspect("Hola, ¿en qué puedo ayudarte?", emptyList())
         assertTrue(report.complete)
