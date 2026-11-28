@@ -106,7 +106,7 @@ object TaskIntentRouter {
                     }
                     if (norm.split(' ').size <= 6) {
                         val candidateQuery = raw
-                            .replace(Regex("""(?i)^(?:(?:la|el|las|los)\\s+)?(?:de\\s+)?(?:(?:la|el|las|los)\\s+)?"""), "")
+                            .replace(Regex("""(?i)^(?:(?:la|el|las|los)\s+)?(?:de\s+)?(?:(?:la|el|las|los)\s+)?"""), "")
                             .trim()
                         return TaskIntentAction.SelectTaskCandidateByTitle(candidateQuery.ifBlank { raw })
                     }
