@@ -82,6 +82,25 @@ class MemorySelectorRetrievalQualityTest {
     }
 
     @Test
+    fun regularAndConsonantEndingPluralFormsMatch() {
+        val memory = MemoryItem(
+            id = 12,
+            category = MemoryCategory.DECISION,
+            content = "Decisión tomada: revisar las clases y decisiones de recuperación",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "revisar clase y decision recuperación",
+            recentHistory = emptyList(),
+            allMemories = listOf(memory),
+            maxItems = 1
+        )
+
+        assertEquals(12L, selected.single().id)
+    }
+
+    @Test
     fun shortFollowUpUsesHistoryWithoutDilutingCurrentQueryCoverage() {
         val relevant = MemoryItem(
             id = 6,
