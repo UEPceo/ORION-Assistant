@@ -21,14 +21,14 @@ class BundledKnowledgePackInstallerTest {
 
         val first = installer.installIfNeeded()
         assertTrue("Fallos de instalación: ${first.failedPackIds}", first.failedPackIds.isEmpty())
-        assertEquals(6, first.installedPackIds.size)
+        assertEquals(KnowledgePackCatalog.packs.size, first.installedPackIds.size)
         assertTrue(first.installedDocuments >= 10)
-        assertEquals(6, installer.installedPackIds().size)
+        assertEquals(KnowledgePackCatalog.packs.size, installer.installedPackIds().size)
 
         val second = installer.installIfNeeded()
         assertTrue(second.failedPackIds.isEmpty())
         assertEquals(0, second.installedDocuments)
-        assertEquals(6, second.skippedPackIds.size)
+        assertEquals(KnowledgePackCatalog.packs.size, second.skippedPackIds.size)
 
         val query = BrainQueryRouter.route("Kotlin coroutine dispatcher", null)
         val results = store.search(query, 10)
