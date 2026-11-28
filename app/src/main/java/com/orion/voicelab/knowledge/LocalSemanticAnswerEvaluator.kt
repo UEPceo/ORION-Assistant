@@ -124,7 +124,7 @@ class LocalSemanticAnswerEvaluator(
                 ?: draft.indexOf(draftQuote).takeIf { it >= 0 }
                 ?: return null
             val quoteEnd = quoteStart + draftQuote.length
-            spans += DraftClaimSpan(id, quoteStart, quoteEnd)
+            spans += DraftClaimSpan(id, quoteStart, quoteEnd, text)
             quoteSearchFrom = quoteEnd
             val citedNumbers = item.optJSONArray("citationNumbers").toIntSet()
                 .filter { it in visibleCitationNumbers }
