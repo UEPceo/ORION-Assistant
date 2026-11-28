@@ -223,7 +223,8 @@ object MemorySelector {
     private val projectCues = setOf("proyecto", "codigo", "app", "orion", "modelo", "trabajo", "desarrollo", "tarea")
     private val routineCues = setOf("rutina", "habito", "manana", "noche", "horario", "desayuno", "entreno", "dia", "siempre")
     private val preferenceCues = setOf("prefiero", "preferencia", "preferir", "gusto", "quiero", "quiere", "tono", "breve", "largo", "formal", "estilo", "respuesta", "voz")
-    private val identityCues = setOf("nombre", "llamo", "llaman", "llamar", "quien", "sabes", "conoces", "perfil", "personal", "me", "mi", "mio", "usuario")
+    // Avoid generic pronouns ("me", "mi") triggering identity recall in unrelated requests.
+    private val identityCues = setOf("nombre", "llamo", "llaman", "llamar", "quien", "sabes", "conoces", "perfil", "personal", "usuario")
 
     fun selectRelevantMemories(
         query: String,
@@ -243,10 +244,13 @@ object MemorySelector {
         val contextConcepts = MemoryTextSimilarity.semanticConcepts(recentContext)
         val explicitQueryNegation = MemoryTextSimilarity.hasExplicitNegation(query)
         val explicitQueryAffirmation = MemoryTextSimilarity.hasExplicitAffirmation(query)
+        // Polarity is inherited only from the most recent USER turn; assistant
+        // paraphrases must not override or manufacture the user's preference.
+        val recentUserContext = recentHistory.lastOrNull { it.role == ChatRole.USER }?.content.orEmpty()
         val inheritedContextNegation = queryTokens.size <= 2 &&
-            MemoryTextSimilarity.hasExplicitNegation(recentContext)
+            MemoryTextSimilarity.hasExplicitNegation(recentUserContext)
         val inheritedContextAffirmation = queryTokens.size <= 2 &&
-            MemoryTextSimilarity.hasExplicitAffirmation(recentContext)
+            MemoryTextSimilarity.hasExplicitAffirmation(recentUserContext)
         val polaritySignalActive = explicitQueryNegation || explicitQueryAffirmation ||
             inheritedContextNegation || inheritedContextAffirmation
         val queryNegated = explicitQueryNegation || (!explicitQueryAffirmation && inheritedContextNegation)
