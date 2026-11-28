@@ -1,7 +1,6 @@
 package com.orion.voicelab.memory
 
 import com.orion.voicelab.data.EpisodeEvidence
-import com.orion.voicelab.persistence.ConversationEpisodeRow
 import java.text.Normalizer
 import java.util.Locale
 
@@ -24,7 +23,7 @@ internal object EpisodicMemorySelector {
             .replace(Regex("[^a-z0-9\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
-        return normalized.split(' ').filter { it.length >= 3 && it !in stopWords }.toSet()
+        return normalized.split(' ').filter { (it.length >= 3 || it == "no") && it !in stopWords }.toSet()
     }
 
     fun select(query: String, episodes: List<EpisodeEvidence>, maxResults: Int = 4): List<EpisodeEvidence> {
@@ -49,15 +48,4 @@ internal object EpisodicMemorySelector {
             .take(maxResults.coerceIn(1, 8))
     }
 
-    fun select(query: String, rows: List<ConversationEpisodeRow>): List<EpisodeEvidence> =
-        select(query, rows.map { row ->
-            EpisodeEvidence(
-                conversationId = row.conversationId,
-                conversationTitle = row.conversationTitle,
-                role = if (row.role == "USER") com.orion.voicelab.data.ChatRole.USER
-                    else com.orion.voicelab.data.ChatRole.ASSISTANT,
-                text = row.text,
-                timestampMs = row.createdAtMs
-            )
-        })
 }
