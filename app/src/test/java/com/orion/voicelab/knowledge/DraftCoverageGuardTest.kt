@@ -1,0 +1,122 @@
+package com.orion.voicelab.knowledge
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DraftCoverageGuardTest {
+    @Test
+    fun everySubstantiveSentenceMustHaveAnExactClaimSpan() {
+        val draft = "The documented limit is 25. The maximum batch size is 8."
+        val firstEnd = draft.indexOf('.') + 1
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, firstEnd))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+        assertTrue(report.issues.single().segment.contains("maximum batch size"))
+    }
+
+    @Test
+    fun semicolonAndContrastiveClausesAreCheckedSeparately() {
+        val draft = "The documented limit is 25; however, the maximum batch size is 8."
+        val firstEnd = draft.indexOf(';')
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, firstEnd))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun exactSpansCoverSentenceAndCitationNumbersDoNotDistortCoverage() {
+        val draft = "The documented limit is 25. [1]"
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.indexOf('.') + 1))
+        )
+        assertTrue(report.complete)
+        assertTrue(report.issues.isEmpty())
+    }
+
+    @Test
+    fun partialQuoteCannotHideAnUncoveredQualifier() {
+        val draft = "Kotlin supports safe null handling."
+        val partial = draft.indexOf("Kotlin supports") + "Kotlin supports".length
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, partial))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+
+    @Test
+    fun oneBroadQuoteCannotCoverSeveralClauses() {
+        val draft = "The documented limit is 25; the maximum batch size is 8."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length))
+        )
+        assertFalse(report.complete)
+        assertEquals(2, report.issues.size)
+    }
+
+
+    @Test
+    fun shortFactualAnswerCannotBypassCoverage() {
+        val report = DraftCoverageGuard.inspect("Mars is red.", emptyList())
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun numericAnswerCannotBypassCoverage() {
+        val report = DraftCoverageGuard.inspect("42", emptyList())
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+
+    @Test
+    fun extractedClaimMustPreserveNumbersFromItsQuotedClause() {
+        val draft = "The maximum batch size is 8."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length, "The maximum batch size is 10."))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun extractedClaimMustPreserveNegationFromItsQuotedClause() {
+        val draft = "The feature is not available."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length, "The feature is available."))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun extractedClaimPreservingNumberAndNegationPassesQualifierCheck() {
+        val draft = "The feature is not available for 8 devices."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length, "The feature is not available for 8 devices."))
+        )
+        assertTrue(report.complete)
+    }
+
+    @Test
+    fun aGreetingDoesNotRequireAFactualClaim() {
+        val report = DraftCoverageGuard.inspect("Hola, ¿en qué puedo ayudarte?", emptyList())
+        assertTrue(report.complete)
+    }
+}

@@ -79,6 +79,8 @@ data class KnowledgeVerification(
  * the available sources are sufficient to present a claim as verified.
  */
 object KnowledgeVerifier {
+    private const val TIMESTAMP_FUTURE_TOLERANCE_MS = 5L * 60L * 1000L
+
     fun assess(
         evidence: List<KnowledgeEvidence>,
         domain: KnowledgeDomain,
@@ -118,9 +120,16 @@ object KnowledgeVerifier {
                 verdict = KnowledgeVerdict.NO_EVIDENCE
                 reason = "No se ha recuperado evidencia identificable para este ámbito."
             }
-            relevant.any { it.retrievedAtMs <= 0L || it.retrievedAtMs > nowMs + 5L * 60L * 1000L } -> {
+            nowMs <= 0L || relevant.any {
+                it.retrievedAtMs <= 0L ||
+                    it.retrievedAtMs > nowMs + TIMESTAMP_FUTURE_TOLERANCE_MS ||
+                    (it.publishedAtMs != null && (
+                        it.publishedAtMs <= 0L ||
+                            it.publishedAtMs > nowMs + TIMESTAMP_FUTURE_TOLERANCE_MS
+                        ))
+            } -> {
                 verdict = KnowledgeVerdict.INVALID_TIMESTAMP
-                reason = "Una o varias fuentes tienen una fecha de recuperación inválida o futura."
+                reason = "La fecha actual o una fecha de publicación/recuperación de las fuentes es inválida o futura."
             }
             conflictDetected -> {
                 verdict = KnowledgeVerdict.CONFLICTING
