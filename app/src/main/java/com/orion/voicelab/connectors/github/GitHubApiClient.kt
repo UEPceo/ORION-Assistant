@@ -264,7 +264,7 @@ class GitHubApiClient(
             runCatching {
                 require(isValidRepository(repository)) { "Repositorio no válido." }
                 require(isSafeBranch(branch)) { "Nombre de rama no válido." }
-                val item = requestObject("/repos/$repository/branches/${encodeBranchPath(branch)}")
+                val item = requestObject("/repos/$repository/branches/${encodeBranchName(branch)}")
                 val sha = item.optJSONObject("commit")?.optString("sha").orEmpty()
                 require(sha.matches(Regex("[a-fA-F0-9]{40}"))) { "GitHub no devolvió el SHA de la rama." }
                 GitHubBranchSummary(item.optString("name", branch), sha)
@@ -343,7 +343,7 @@ class GitHubApiClient(
                 require(!branch.equals("main", true) && !branch.equals("master", true)) {
                     "ORION no puede crear cambios directamente en main/master."
                 }
-                val base = requestObject("/repos/$repository/branches/${encodeBranchPath(baseBranch)}")
+                val base = requestObject("/repos/$repository/branches/${encodeBranchName(baseBranch)}")
                 val baseSha = base.optJSONObject("commit")?.optString("sha").orEmpty()
                 require(baseSha.matches(Regex("[a-fA-F0-9]{40}"))) { "GitHub no devolvió el SHA de la rama base." }
                 val payload = JSONObject()
@@ -351,8 +351,14 @@ class GitHubApiClient(
                     .put("sha", baseSha)
                 val created = requestObject("/repos/$repository/git/refs", "POST", payload)
                 val objectSha = created.optJSONObject("object")?.optString("sha").orEmpty()
-                require(objectSha.isNotBlank()) { "GitHub no confirmó la creación de la rama." }
-                GitHubBranchSummary(created.optString("ref").removePrefix("refs/heads/"), objectSha)
+                require(objectSha.matches(Regex("[a-fA-F0-9]{40}"))) { "GitHub no confirmó la creación de la rama." }
+                val observed = getBranchHead(repository, branch).getOrElse {
+                    throw GitHubPostconditionUnverifiedException()
+                }
+                if (observed.name != branch || observed.sha != objectSha) {
+                    throw GitHubPostconditionUnverifiedException()
+                }
+                GitHubBranchSummary(observed.name, observed.sha)
             }
         }
 
@@ -470,6 +476,10 @@ class GitHubApiClient(
                 "PATCH",
                 JSONObject().put("sha", newCommitSha).put("force", false)
             )
+            val observed = getBranchHead(proposal.repository, proposal.workBranch).getOrElse {
+                throw GitHubPostconditionUnverifiedException()
+            }
+            if (observed.sha != newCommitSha) throw GitHubPostconditionUnverifiedException()
             GitHubCommitResult(newCommitSha, proposal.workBranch)
         }
     }
@@ -499,7 +509,17 @@ class GitHubApiClient(
             require(number > 0 && url.startsWith("https://github.com/")) {
                 "GitHub no confirmó la creación del pull request."
             }
-            GitHubPullRequestSummary(number, result.optString("title"), url, result.optBoolean("draft", draft))
+            val observed = runCatching { requestObject("/repos/$repository/pulls/$number") }
+                .getOrElse { throw GitHubPostconditionUnverifiedException() }
+            val observedHead = observed.optJSONObject("head")?.optString("ref").orEmpty()
+            val observedBase = observed.optJSONObject("base")?.optString("ref").orEmpty()
+            if (observed.optInt("number") != number ||
+                observed.optString("title") != title ||
+                observed.optString("state") != "open" ||
+                observedHead != head || observedBase != base ||
+                observed.optBoolean("draft", !draft) != draft
+            ) throw GitHubPostconditionUnverifiedException()
+            GitHubPullRequestSummary(number, observed.optString("title"), url, observed.optBoolean("draft"))
         }
     }
 
@@ -516,6 +536,10 @@ class GitHubApiClient(
     private fun encodePathSegment(value: String): String =
         java.net.URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
 
+    /** Branches API takes the full branch name as one path parameter; encode its slashes. */
+    private fun encodeBranchName(value: String): String = encodePathSegment(value)
+
+    /** Git refs API expects `heads/` and the branch path to remain path segments. */
     private fun encodeBranchPath(value: String): String =
         value.split('/').joinToString("/") { encodePathSegment(it) }
 
@@ -572,6 +596,9 @@ class GitHubApiClient(
     }
 
     class ReauthorizationRequiredException : IllegalStateException("La autorización de GitHub ha caducado. Vuelve a conectar la cuenta.")
+    class GitHubPostconditionUnverifiedException : IllegalStateException(
+        "GitHub aceptó una escritura, pero ORION no pudo verificar su estado final mediante lectura independiente."
+    )
     class GitHubApiException(status: Int, detail: String = "") : IllegalStateException(
         "GitHub no pudo completar la operación (HTTP $status)." +
             if (detail.isBlank()) "" else " ${detail.take(300)}"

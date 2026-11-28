@@ -53,21 +53,45 @@ class GitHubApiClientWriteTest {
         val api = client { method, path, body ->
             calls += method to path
             when (method to path) {
-                "GET" to "/repos/owner/repo/branches/main" ->
+                "GET" to "/repos/owner/repo/branches/release%2Fstable" ->
                     JSONObject().put("commit", JSONObject().put("sha", head))
                 "POST" to "/repos/owner/repo/git/refs" -> {
                     assertEquals("refs/heads/orion/task", body?.optString("ref"))
                     JSONObject().put("ref", "refs/heads/orion/task")
                         .put("object", JSONObject().put("sha", head))
                 }
+                "GET" to "/repos/owner/repo/branches/orion%2Ftask" ->
+                    JSONObject().put("name", "orion/task").put("commit", JSONObject().put("sha", head))
                 else -> error("Unexpected request: $method $path")
             }
         }
 
-        val result = api.createBranch("owner/repo", "orion/task", "main").getOrThrow()
+        val result = api.createBranch("owner/repo", "orion/task", "release/stable").getOrThrow()
         assertEquals("orion/task", result.name)
         assertEquals(head, result.sha)
-        assertEquals(2, calls.size)
+        assertEquals(3, calls.size)
+        assertEquals("GET" to "/repos/owner/repo/branches/orion%2Ftask", calls.last())
+    }
+
+    @Test
+    fun branchWriteWithMismatchedReadbackFailsAsUnverified() = runBlocking {
+        val api = client { method, path, body ->
+            when (method to path) {
+                "GET" to "/repos/owner/repo/branches/main" ->
+                    JSONObject().put("commit", JSONObject().put("sha", head))
+                "POST" to "/repos/owner/repo/git/refs" -> JSONObject()
+                    .put("ref", "refs/heads/orion/task")
+                    .put("object", JSONObject().put("sha", head))
+                "GET" to "/repos/owner/repo/branches/orion%2Ftask" ->
+                    JSONObject().put("name", "orion/task")
+                        .put("commit", JSONObject().put("sha", "f".repeat(40)))
+                else -> error("Unexpected request: $method $path")
+            }
+        }
+
+        val result = api.createBranch("owner/repo", "orion/task", "main")
+        assertFalse(result.isSuccess)
+        assertTrue(result.exceptionOrNull() is GitHubApiClient.GitHubPostconditionUnverifiedException)
     }
 
     @Test
@@ -98,6 +122,8 @@ class GitHubApiClientWriteTest {
                 }
                 method == "PATCH" && path.endsWith("/git/refs/heads/orion/task") ->
                     JSONObject().put("object", JSONObject().put("sha", newCommit))
+                method == "GET" && path == "/repos/owner/repo/branches/orion%2Ftask" ->
+                    JSONObject().put("name", "orion/task").put("commit", JSONObject().put("sha", newCommit))
                 else -> error("Unexpected request: $method $path")
             }
         }
@@ -115,9 +141,38 @@ class GitHubApiClientWriteTest {
         val result = api.commitChanges(proposal, head).getOrThrow()
         assertEquals(newCommit, result.commitSha)
         assertEquals("orion/task", result.branch)
-        assertTrue(calls.last().startsWith("PATCH "))
+        assertTrue(calls.any { it.startsWith("PATCH ") })
+        assertEquals("GET /repos/owner/repo/branches/orion%2Ftask", calls.last())
         assertTrue(calls.any { it.contains("/git/trees") })
         assertTrue(calls.any { it.contains("/git/commits") })
+    }
+
+    @Test
+    fun createsPullRequestOnlyAfterExactRemoteReadback() = runBlocking {
+        val calls = mutableListOf<Pair<String, String>>()
+        val api = client { method, path, body ->
+            calls += method to path
+            when (method to path) {
+                "POST" to "/repos/owner/repo/pulls" -> {
+                    assertEquals("orion/task", body?.optString("head"))
+                    assertEquals("main", body?.optString("base"))
+                    JSONObject().put("number", 17).put("title", "Reviewed change")
+                        .put("html_url", "https://github.com/owner/repo/pull/17").put("draft", true)
+                }
+                "GET" to "/repos/owner/repo/pulls/17" -> JSONObject()
+                    .put("number", 17).put("title", "Reviewed change").put("state", "open").put("draft", true)
+                    .put("head", JSONObject().put("ref", "orion/task"))
+                    .put("base", JSONObject().put("ref", "main"))
+                else -> error("Unexpected request: $method $path")
+            }
+        }
+
+        val result = api.createPullRequest(
+            "owner/repo", "Reviewed change", "Body", "orion/task", "main", true
+        ).getOrThrow()
+        assertEquals(17, result.number)
+        assertTrue(result.draft)
+        assertEquals("GET" to "/repos/owner/repo/pulls/17", calls.last())
     }
 
     @Test

@@ -68,6 +68,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.brain.CapabilityBaseline
 import com.orion.voicelab.brain.SupervisedImprovementPlanner
+import com.orion.voicelab.brain.DiagnosticFindingExtractor
+import com.orion.voicelab.OrionCrashDiagnostics
 import com.orion.voicelab.knowledge.KnowledgeReviewItem
 import com.orion.voicelab.knowledge.LearningDecision
 import com.orion.voicelab.brain.PlanExecutionEntity
@@ -111,8 +113,17 @@ fun OrionSettingsScreen(
 ) {
     val identity = state.assistantIdentity
     val capabilityEvaluation = remember { CapabilityBaseline.current() }
-    val improvementProposals = remember(capabilityEvaluation) { SupervisedImprovementPlanner.propose(capabilityEvaluation, limit = 6) }
     val context = LocalContext.current
+    var diagnosticFindings by remember { mutableStateOf(emptyList<com.orion.voicelab.brain.DiagnosticFinding>()) }
+    LaunchedEffect(context) {
+        val log = withContext(Dispatchers.IO) {
+            OrionCrashDiagnostics.readRecentDiagnostics(context.applicationContext, maxChars = 24_000)
+        }
+        diagnosticFindings = DiagnosticFindingExtractor.extract(log, limit = 5)
+    }
+    val improvementProposals = remember(capabilityEvaluation, diagnosticFindings) {
+        SupervisedImprovementPlanner.propose(capabilityEvaluation, diagnosticFindings, limit = 20)
+    }
     val embeddingManager = remember(context) { NeuralEmbeddingModelManager(context) }
     val scope = rememberCoroutineScope()
     var embeddingInstalled by remember { mutableStateOf(false) }
@@ -185,7 +196,13 @@ fun OrionSettingsScreen(
         }
 
 
-        SettingsSection(title = "Mejora supervisada", subtitle = "Propuestas derivadas de brechas verificadas del baseline. ORION no modifica código ni ejecuta cambios automáticamente.") {
+        SettingsSection(title = "Mejora supervisada", subtitle = "Propuestas derivadas del baseline y de errores registrados. Un evento confirma que el error se registró, no su causa raíz. ORION no modifica código ni ejecuta cambios automáticamente.") {
+            Text(
+                if (diagnosticFindings.isEmpty()) "Diagnósticos registrados: no hay eventos ERROR estructurados recientes."
+                else "Diagnósticos registrados: ${diagnosticFindings.size} eventos ERROR únicos analizados.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (improvementProposals.isEmpty()) {
                 Text("No hay propuestas pendientes a partir del baseline actual.", style = MaterialTheme.typography.bodySmall)
             } else {

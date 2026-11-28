@@ -1,4 +1,8 @@
 package com.orion.voicelab.brain
+
+import com.orion.voicelab.connectors.ConnectorCatalog
+import com.orion.voicelab.connectors.ConnectorCapability
+import com.orion.voicelab.connectors.ConnectorId
 import org.junit.Assert.*
 import org.junit.Test
 class ToolCapabilityCatalogTest {
@@ -19,6 +23,28 @@ class ToolCapabilityCatalogTest {
   )))
   assertFalse(github.operations.contains("get_repository"))
   assertEquals(ToolAvailability.PARTIAL,github.availability)
+  assertEquals(ToolRisk.EXTERNAL_SIDE_EFFECT,github.risk)
+ }
+ @Test fun gmailDoesNotAdvertiseDraftCreationWithoutAWriteProvider() {
+  val gmail=ToolCapabilityCatalog.find("gmail")!!
+  assertEquals(ToolRisk.READ_ONLY,gmail.risk)
+  assertEquals(setOf("search_messages","get_message"),gmail.operations)
+  assertTrue(gmail.limitation.contains("gmail.readonly"))
+ }
+ @Test fun calendarSeparatesPlannerOperationsFromReviewedUiHandoff() {
+  val calendar=ToolCapabilityCatalog.find("calendar")!!
+  assertEquals(ToolRisk.READ_ONLY,calendar.risk)
+  assertEquals(setOf("read_events"),calendar.operations)
+  assertTrue(calendar.limitation.contains("ACTION_INSERT"))
+  assertFalse(calendar.operations.contains("create_event"))
+ }
+ @Test fun providerDescriptorsMatchRegisteredOperations() {
+  val gmail=ConnectorCatalog.planned.single { it.id == ConnectorId.GMAIL }
+  assertEquals(setOf(ConnectorCapability.SEARCH,ConnectorCapability.READ),gmail.capabilities)
+  val github=ConnectorCatalog.planned.single { it.id == ConnectorId.GITHUB }
+  assertFalse(github.capabilities.contains(ConnectorCapability.COMMENT))
+  val calendar=ConnectorCatalog.planned.single { it.id == ConnectorId.ANDROID_CALENDAR }
+  assertTrue(calendar.capabilities.containsAll(setOf(ConnectorCapability.READ,ConnectorCapability.CREATE)))
  }
  @Test fun multimediaIsNotReportedOperationalWithoutAValidatedProvider() {
   val media=ToolCapabilityCatalog.find("media-generation")!!
