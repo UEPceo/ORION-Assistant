@@ -60,7 +60,7 @@ object ConnectorCatalog {
      * descriptor cannot claim capabilities that the registered adapter does not expose.
      * Android Notes and Android Calendar are app-native flows, not registry adapters.
      */
-    fun synchronizedWith(registry: ConnectorRegistry): List<ConnectorDescriptor> =
+    fun synchronizedWith(registry: ConnectorRegistry): List<ConnectorDescriptor> {
         val plannedIds = planned.map { it.id }.toSet()
         val synchronizedPlanned = planned.map { catalogEntry ->
             val registered = registry.get(catalogEntry.id)?.descriptor
@@ -79,5 +79,6 @@ object ConnectorCatalog {
         val registeredNotCatalogued = registry.all()
             .map { it.descriptor }
             .filter { it.id !in plannedIds }
-        synchronizedPlanned + registeredNotCatalogued
+        return synchronizedPlanned + registeredNotCatalogued
+    }
 }
