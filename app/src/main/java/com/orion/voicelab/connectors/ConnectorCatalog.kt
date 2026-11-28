@@ -36,7 +36,7 @@ object ConnectorCatalog {
             id = ConnectorId.ANDROID_CALENDAR,
             displayName = "Calendario",
             description = "Consultar próximos eventos con permiso explícito y preparar eventos para revisión y guardado en la app de calendario.",
-            capabilities = setOf(ConnectorCapability.CREATE),
+            capabilities = setOf(ConnectorCapability.READ, ConnectorCapability.CREATE),
             isImplemented = true
         ),
         ConnectorDescriptor(
