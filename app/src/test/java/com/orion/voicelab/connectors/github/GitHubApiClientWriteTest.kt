@@ -53,24 +53,24 @@ class GitHubApiClientWriteTest {
         val api = client { method, path, body ->
             calls += method to path
             when (method to path) {
-                "GET" to "/repos/owner/repo/branches/main" ->
+                "GET" to "/repos/owner/repo/branches/release%2Fstable" ->
                     JSONObject().put("commit", JSONObject().put("sha", head))
                 "POST" to "/repos/owner/repo/git/refs" -> {
                     assertEquals("refs/heads/orion/task", body?.optString("ref"))
                     JSONObject().put("ref", "refs/heads/orion/task")
                         .put("object", JSONObject().put("sha", head))
                 }
-                "GET" to "/repos/owner/repo/branches/orion/task" ->
+                "GET" to "/repos/owner/repo/branches/orion%2Ftask" ->
                     JSONObject().put("name", "orion/task").put("commit", JSONObject().put("sha", head))
                 else -> error("Unexpected request: $method $path")
             }
         }
 
-        val result = api.createBranch("owner/repo", "orion/task", "main").getOrThrow()
+        val result = api.createBranch("owner/repo", "orion/task", "release/stable").getOrThrow()
         assertEquals("orion/task", result.name)
         assertEquals(head, result.sha)
         assertEquals(3, calls.size)
-        assertEquals("GET" to "/repos/owner/repo/branches/orion/task", calls.last())
+        assertEquals("GET" to "/repos/owner/repo/branches/orion%2Ftask", calls.last())
     }
 
     @Test
@@ -82,7 +82,7 @@ class GitHubApiClientWriteTest {
                 "POST" to "/repos/owner/repo/git/refs" -> JSONObject()
                     .put("ref", "refs/heads/orion/task")
                     .put("object", JSONObject().put("sha", head))
-                "GET" to "/repos/owner/repo/branches/orion/task" ->
+                "GET" to "/repos/owner/repo/branches/orion%2Ftask" ->
                     JSONObject().put("name", "orion/task")
                         .put("commit", JSONObject().put("sha", "f".repeat(40)))
                 else -> error("Unexpected request: $method $path")
@@ -122,7 +122,7 @@ class GitHubApiClientWriteTest {
                 }
                 method == "PATCH" && path.endsWith("/git/refs/heads/orion/task") ->
                     JSONObject().put("object", JSONObject().put("sha", newCommit))
-                method == "GET" && path == "/repos/owner/repo/branches/orion/task" ->
+                method == "GET" && path == "/repos/owner/repo/branches/orion%2Ftask" ->
                     JSONObject().put("name", "orion/task").put("commit", JSONObject().put("sha", newCommit))
                 else -> error("Unexpected request: $method $path")
             }
@@ -142,7 +142,7 @@ class GitHubApiClientWriteTest {
         assertEquals(newCommit, result.commitSha)
         assertEquals("orion/task", result.branch)
         assertTrue(calls.any { it.startsWith("PATCH ") })
-        assertEquals("GET /repos/owner/repo/branches/orion/task", calls.last())
+        assertEquals("GET /repos/owner/repo/branches/orion%2Ftask", calls.last())
         assertTrue(calls.any { it.contains("/git/trees") })
         assertTrue(calls.any { it.contains("/git/commits") })
     }
