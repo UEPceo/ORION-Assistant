@@ -6,7 +6,8 @@ import java.text.Normalizer
 data class DraftClaimSpan(
     val claimId: String,
     val start: Int,
-    val endExclusive: Int
+    val endExclusive: Int,
+    val claimText: String = ""
 )
 
 data class DraftCoverageIssue(
@@ -38,6 +39,13 @@ object DraftCoverageGuard {
         "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "is", "are",
         "this", "that", "it", "as", "by", "from"
     )
+    private val criticalSemanticMarkers = setOf(
+        "no", "not", "never", "without", "sin", "nunca", "jamas",
+        "except", "excepto", "salvo", "only", "solo", "solamente",
+        "minimum", "maximum", "minimo", "maximo", "least", "most",
+        "before", "after", "antes", "despues", "greater", "less",
+        "mayor", "menor", "mas", "menos", "exactly", "exactamente"
+    )
     private val nonFactualShortPhrases = setOf(
         "hola", "buenos dias", "buenas tardes", "buenas noches", "gracias",
         "de acuerdo", "entendido", "claro", "vale", "perfecto", "en que puedo ayudarte", "si", "no", "ok", "correcto"
@@ -56,9 +64,14 @@ object DraftCoverageGuard {
                 if (span.start < segment.start || span.endExclusive > segment.endExclusive) {
                     false
                 } else {
-                    val quotedTokens = meaningfulTokens(draft.substring(span.start, span.endExclusive)).toSet()
+                    val quotedText = draft.substring(span.start, span.endExclusive)
+                    val quotedTokens = meaningfulTokens(quotedText).toSet()
                     val requiredTokens = tokens.toSet()
-                    requiredTokens.isNotEmpty() && requiredTokens.all { it in quotedTokens }
+                    val criticalInQuote = criticalTokens(quotedText)
+                    val criticalInClaim = criticalTokens(span.claimText)
+                    requiredTokens.isNotEmpty() &&
+                        requiredTokens.all { it in quotedTokens } &&
+                        criticalInQuote.all { it in criticalInClaim }
                 }
             }
             if (!covered) {
@@ -92,6 +105,16 @@ object DraftCoverageGuard {
         while (start < end && text[start] in "•*-–—") start++
         while (start < end && text[start].isWhitespace()) start++
         if (start < end) target += Segment(start, end, text.substring(start, end))
+    }
+
+    private fun criticalTokens(value: String): Set<String> {
+        val normalized = normalize(value)
+        val numbers = Regex("\\d+(?:[.,]\\d+)?").findAll(value).map { it.value.replace(',', '.') }.toSet()
+        val markers = Regex("[\\p{L}\\p{N}]+").findAll(normalized)
+            .map { it.value }
+            .filter { it in criticalSemanticMarkers }
+            .toSet()
+        return numbers + markers
     }
 
     private fun meaningfulTokens(value: String): List<String> =
