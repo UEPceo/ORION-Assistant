@@ -11,7 +11,7 @@ import org.robolectric.annotation.Config
 import java.security.MessageDigest
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [36])
 class KnowledgePackUpdateManifestTest {
     @Test fun updateManifestMatchesEveryBundledUpdatePayloadAndDigest() {
         val context = ApplicationProvider.getApplicationContext<Context>()
