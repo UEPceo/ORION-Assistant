@@ -7,8 +7,10 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], targetSdk = 35)
 class BundledKnowledgePackInstallerTest {
     @Test fun installsAllBundledPacksIntoPrivateCorpusAndIsIdempotent() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
