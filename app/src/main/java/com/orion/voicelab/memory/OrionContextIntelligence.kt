@@ -40,6 +40,7 @@ internal object MemoryTextSimilarity {
             .toSet()
 
     private val polarityMarkers = setOf("no", "sin", "nunca", "jamas", "not", "never", "without")
+    private val affirmativeMarkers = setOf("quiero", "quiere", "prefiero", "prefiere", "gusta", "acepto", "acepta")
 
     fun tokenizeForMemoryRetrieval(text: String): Set<String> =
         tokenizeSignificant(text).map { token ->
@@ -61,7 +62,7 @@ internal object MemoryTextSimilarity {
         normalize(text).split(' ').any { it in polarityMarkers }
 
     fun hasExplicitAffirmation(text: String): Boolean =
-        normalize(text).split(' ').any { it in setOf("quiero", "quiere", "prefiero", "prefiere", "gusta", "acepto", "acepta") }
+        normalize(text).split(' ').any { it in affirmativeMarkers }
 
     fun isNearDuplicate(a: String, b: String): Boolean {
         val normA = normalize(a)
