@@ -20,6 +20,19 @@ class ToolCapabilityCatalogTest {
   assertFalse(github.operations.contains("get_repository"))
   assertEquals(ToolAvailability.PARTIAL,github.availability)
  }
+ @Test fun gmailDoesNotAdvertiseDraftCreationWithoutAWriteProvider() {
+  val gmail=ToolCapabilityCatalog.find("gmail")!!
+  assertEquals(ToolRisk.READ_ONLY,gmail.risk)
+  assertEquals(setOf("search_messages","get_message"),gmail.operations)
+  assertTrue(gmail.limitation.contains("gmail.readonly"))
+ }
+ @Test fun calendarSeparatesPlannerOperationsFromReviewedUiHandoff() {
+  val calendar=ToolCapabilityCatalog.find("calendar")!!
+  assertEquals(ToolRisk.READ_ONLY,calendar.risk)
+  assertEquals(setOf("read_events"),calendar.operations)
+  assertTrue(calendar.limitation.contains("ACTION_INSERT"))
+  assertFalse(calendar.operations.contains("create_event"))
+ }
  @Test fun multimediaIsNotReportedOperationalWithoutAValidatedProvider() {
   val media=ToolCapabilityCatalog.find("media-generation")!!
   assertEquals(ToolAvailability.REQUIRES_CONFIGURATION,media.availability)
