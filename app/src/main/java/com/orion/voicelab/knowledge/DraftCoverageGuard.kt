@@ -60,28 +60,29 @@ object DraftCoverageGuard {
             val normalized = normalize(segment.text)
             val tokens = meaningfulTokens(segment.text)
             if (tokens.isEmpty() || normalized in nonFactualShortPhrases) continue
-            val covered = spans.any { span ->
-                // A single broad quotation must not mask several unextracted clauses.
-                // Each clause needs its own claim span contained wholly inside that clause.
-                if (span.start < segment.start || span.endExclusive > segment.endExclusive) {
-                    false
-                } else if (span.start < 0 || span.endExclusive <= span.start || span.endExclusive > draft.length) {
-                    false
-                } else {
-                    val quotedText = draft.substring(span.start, span.endExclusive)
-                    val quotedTokens = meaningfulTokens(quotedText).toSet()
-                    val requiredTokens = tokens.toSet()
-                    val criticalInQuote = criticalTokens(quotedText)
-                    val criticalInClaim = criticalTokens(span.claimText)
-                    val claimTokens = meaningfulTokens(span.claimText).toSet()
-                    val claimTokenCoverage = if (span.claimText.isBlank() || quotedTokens.isEmpty()) 1.0
-                        else quotedTokens.count { it in claimTokens }.toDouble() / quotedTokens.size
-                    requiredTokens.isNotEmpty() &&
-                        requiredTokens.all { it in quotedTokens } &&
-                        claimTokenCoverage >= MINIMUM_CLAIM_TOKEN_COVERAGE &&
-                        (span.claimText.isBlank() || criticalInQuote.all { it in criticalInClaim })
-                }
+            // Claims may cover one coordinated sentence in several atomic spans. Evaluate
+            // their union, but never let one broad quote paired with a partial claim pass.
+            val segmentSpans = spans.filter { span ->
+                span.start >= segment.start &&
+                    span.endExclusive <= segment.endExclusive &&
+                    span.start >= 0 &&
+                    span.endExclusive > span.start &&
+                    span.endExclusive <= draft.length
             }
+            val quotedTexts = segmentSpans.map { draft.substring(it.start, it.endExclusive) }
+            val quotedTokens = quotedTexts.flatMap(::meaningfulTokens).toSet()
+            val requiredTokens = tokens.toSet()
+            val claimTexts = segmentSpans.map { it.claimText }
+            val claimTokens = claimTexts.flatMap(::meaningfulTokens).toSet()
+            val criticalInQuote = quotedTexts.flatMap { criticalTokens(it) }.toSet()
+            val criticalInClaim = claimTexts.flatMap { criticalTokens(it) }.toSet()
+            val claimTextProvided = claimTexts.any(String::isNotBlank)
+            val claimTokenCoverage = if (!claimTextProvided || requiredTokens.isEmpty()) 1.0
+                else requiredTokens.count { it in claimTokens }.toDouble() / requiredTokens.size
+            val covered = requiredTokens.isNotEmpty() &&
+                requiredTokens.all { it in quotedTokens } &&
+                claimTokenCoverage >= MINIMUM_CLAIM_TOKEN_COVERAGE &&
+                (!claimTextProvided || criticalInQuote.all { it in criticalInClaim })
             if (!covered) {
                 issues += DraftCoverageIssue(
                     segment.text.trim().take(240),
