@@ -119,3 +119,15 @@ data class CallTelemetry(
         )
     }
 }
+
+/**
+ * A verbatim historical message with a durable conversation reference.
+ * It is evidence of what was said, not proof that the described event occurred.
+ */
+data class EpisodeEvidence(
+    val conversationId: Long,
+    val conversationTitle: String,
+    val role: ChatRole,
+    val text: String,
+    val timestampMs: Long
+)
