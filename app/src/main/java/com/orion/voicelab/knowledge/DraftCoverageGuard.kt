@@ -56,7 +56,7 @@ object DraftCoverageGuard {
                 if (start >= end) false else {
                     val quotedTokens = meaningfulTokens(draft.substring(start, end)).toSet()
                     val denominator = tokens.toSet().size.coerceAtLeast(1)
-                    tokens.toSet().count { it in quotedTokens }.toDouble() / denominator >= 0.70
+                    tokens.toSet().count { it in quotedTokens }.toDouble() / denominator >= 1.0
                 }
             }
             if (!covered) {
