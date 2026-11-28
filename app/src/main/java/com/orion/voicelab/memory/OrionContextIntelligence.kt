@@ -460,7 +460,7 @@ object ContextPromptBuilder {
         if (episodicEvidence.isNotEmpty()) {
             append("\n\nEvidencias episódicas recuperadas de conversaciones anteriores (texto original, no resumen inferido):")
             append("\nReglas: el tipo de episodio es una clasificación heurística, no una verificación. Distingue quién habló; una frase del asistente solo demuestra que el asistente la dijo, no que el hecho ocurriera. No completes datos ausentes. Si una evidencia contradice otra, indica la discrepancia y sus fechas. Cita el título/ID de conversación cuando sea útil.")
-            for (episode in episodicEvidence.take(4)) {
+            for (episode in episodicEvidence.take(12)) {
                 val speaker = if (episode.role == ChatRole.USER) "USUARIO" else "ORION"
                 val date = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(java.util.Date(episode.timestampMs))
                 val coverage = (episode.queryCoverage * 100).toInt()
