@@ -135,8 +135,20 @@ object SupervisedImprovementPlanner {
                 acceptanceCriteria = listOf("Reproducción o evidencia adicional registrada", "Causa raíz diferenciada de hipótesis", "Prueba de regresión añadida", "Diff revisado y CI verde antes de integrar")
             )
         }
+        // At equal severity, observed runtime diagnostics must not be hidden behind
+        // capability-gap recommendations when the UI/result is bounded by 'limit'.
+        // Heuristic findings remain last and LOW priority by construction.
+        val evidenceRank = mapOf(
+            ImprovementEvidenceKind.OBSERVED_DIAGNOSTIC to 0,
+            ImprovementEvidenceKind.CAPABILITY_GAP to 1,
+            ImprovementEvidenceKind.HEURISTIC_DIAGNOSTIC to 2
+        )
         return proposals.distinctBy { it.id }
-            .sortedWith(compareBy<SupervisedImprovementProposal> { it.priority.ordinal }.thenBy { it.id })
+            .sortedWith(
+                compareBy<SupervisedImprovementProposal> { it.priority.ordinal }
+                    .thenBy { evidenceRank[it.evidenceKind] ?: Int.MAX_VALUE }
+                    .thenBy { it.id }
+            )
             .take(limit)
     }
 }
