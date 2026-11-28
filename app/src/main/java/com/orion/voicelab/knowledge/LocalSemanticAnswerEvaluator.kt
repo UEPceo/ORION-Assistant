@@ -203,8 +203,6 @@ class LocalSemanticAnswerEvaluator(
         appendLine("Si la evidencia no implica la afirmación, usa INSUFFICIENT. Si una evidencia la contradice, usa CONTRADICTED.")
         appendLine("Para CADA afirmación incluye draftQuote: una subcadena literal, exacta y contigua copiada de la respuesta original, conservando mayúsculas, acentos y puntuación. La suma de esas citas debe cubrir todas las frases y cláusulas sustantivas de la respuesta.")
         appendLine("Divide afirmaciones compuestas en varias afirmaciones atómicas; no uses una cita de una cláusula para representar otra cláusula distinta.")
-        appendLine("Para CADA afirmación incluye draftQuote: una subcadena literal, exacta y contigua copiada de la respuesta original, conservando mayúsculas, acentos y puntuación. La suma de esas citas debe cubrir todas las frases y cláusulas sustantivas de la respuesta.")
-        appendLine("Divide afirmaciones compuestas en varias afirmaciones atómicas; no uses una cita de una cláusula para representar otra cláusula distinta.")
         appendLine("Indica containsFactualClaims=false solo si la respuesta no contiene ninguna afirmación factual; no omitas afirmaciones para evitar verificarlas.")
         appendLine("Devuelve exclusivamente JSON con esta forma: {\"containsFactualClaims\":true,\"claims\":[{\"id\":\"c1\",\"text\":\"afirmación atómica\",\"draftQuote\":\"subcadena literal de la respuesta\",\"factual\":true,\"citationNumbers\":[1],\"status\":\"SUPPORTED|CONTRADICTED|INSUFFICIENT|UNVERIFIABLE\",\"confidence\":0.0,\"supportingSourceNumbers\":[1],\"contradictingSourceNumbers\":[],\"explanation\":\"motivo breve\"}]}")
     }
