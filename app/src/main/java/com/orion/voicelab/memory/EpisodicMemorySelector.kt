@@ -47,7 +47,7 @@ internal object EpisodicMemorySelector {
             val groups = mutableListOf<MutableList<EpisodeEvidence>>()
             conversationMessages.sortedBy { it.timestampMs }.forEach { message ->
                 val current = groups.lastOrNull()
-                if (current == null || message.timestampMs - current.last().timestampMs > 30 * 60 * 1000L || current.size >= 8) {
+                if (current == null || message.timestampMs - current.last().timestampMs > 30 * 60 * 1000L || current.size >= 8 || tokens(current.last().text).intersect(tokens(message.text)).isEmpty()) {
                     groups.add(mutableListOf(message))
                 } else current.add(message)
             }
