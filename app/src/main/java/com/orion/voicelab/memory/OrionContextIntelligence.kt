@@ -211,10 +211,14 @@ object MemorySelector {
         val recentContext = recentHistory.takeLast(2).joinToString(" ") { it.content }
         val contextTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(recentContext)
         val explicitQueryNegation = MemoryTextSimilarity.hasExplicitNegation(query)
+        val explicitQueryAffirmation = MemoryTextSimilarity.hasExplicitAffirmation(query)
         val inheritedContextNegation = queryTokens.size <= 2 &&
             MemoryTextSimilarity.hasExplicitNegation(recentContext)
-        val polaritySignalActive = explicitQueryNegation || inheritedContextNegation
-        val queryNegated = explicitQueryNegation || inheritedContextNegation
+        val inheritedContextAffirmation = queryTokens.size <= 2 &&
+            MemoryTextSimilarity.hasExplicitAffirmation(recentContext)
+        val polaritySignalActive = explicitQueryNegation || explicitQueryAffirmation ||
+            inheritedContextNegation || inheritedContextAffirmation
+        val queryNegated = explicitQueryNegation || (!explicitQueryAffirmation && inheritedContextNegation)
 
         val scored = allMemories.map { item ->
             var score = item.importance * 0.45
@@ -239,10 +243,15 @@ object MemorySelector {
             // the current query's coverage denominator or dominate its relevance.
             score += contextualOverlap.coerceAtMost(3) * 0.9
             val memoryNegated = MemoryTextSimilarity.hasExplicitNegation(item.content)
-            // Preserve explicit polarity. If the current query is a short follow-up,
-            // inherit negation only when it has no meaningful current-query tokens.
+            val memoryAffirmative = MemoryTextSimilarity.hasExplicitAffirmation(item.content)
+            // Preserve explicit preference polarity. Short follow-ups may inherit the
+            // polarity of recent context; ambiguous statements remain neutral.
             if (polaritySignalActive) {
-                if (queryNegated == memoryNegated) score += 1.8 else score -= 3.5
+                val memoryPolarityMatches = when {
+                    queryNegated -> memoryNegated
+                    else -> memoryAffirmative && !memoryNegated
+                }
+                if (memoryPolarityMatches) score += 1.8 else score -= 3.5
             }
             val normalizedQuery = MemoryTextSimilarity.normalize(query)
             val normalizedMemory = MemoryTextSimilarity.normalize(item.content)
