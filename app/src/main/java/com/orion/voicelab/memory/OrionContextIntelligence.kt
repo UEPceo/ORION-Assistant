@@ -212,8 +212,9 @@ object MemoryCandidateExtractor {
 object MemorySelector {
 
     private val projectCues = setOf("proyecto", "codigo", "app", "orion", "modelo", "trabajo", "desarrollo", "tarea")
-    private val routineCues = setOf("rutina", "mañana", "noche", "horario", "desayuno", "entreno", "dia", "siempre")
-    private val preferenceCues = setOf("prefiero", "tono", "breve", "largo", "formal", "estilo", "respuesta", "voz")
+    private val routineCues = setOf("rutina", "habito", "mañana", "noche", "horario", "desayuno", "entreno", "dia", "siempre")
+    private val preferenceCues = setOf("prefiero", "preferencia", "preferir", "gusto", "quiero", "quiere", "tono", "breve", "largo", "formal", "estilo", "respuesta", "voz")
+    private val identityCues = setOf("nombre", "llamo", "llaman", "llamar", "quien", "sabes", "conoces", "perfil", "personal", "me", "mi", "mio", "usuario")
 
     fun selectRelevantMemories(
         query: String,
@@ -224,8 +225,10 @@ object MemorySelector {
     ): List<MemoryItem> {
         if (allMemories.isEmpty() || maxItems <= 0 || maxTotalChars <= 0) return emptyList()
 
+        val normalizedQueryTokens = MemoryTextSimilarity.normalize(query).split(' ').filter(String::isNotBlank).toSet()
         val queryTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(query)
         val recentContext = recentHistory.takeLast(2).joinToString(" ") { it.content }
+        val normalizedContextTokens = MemoryTextSimilarity.normalize(recentContext).split(' ').filter(String::isNotBlank).toSet()
         val contextTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(recentContext)
         val explicitQueryNegation = MemoryTextSimilarity.hasExplicitNegation(query)
         val explicitQueryAffirmation = MemoryTextSimilarity.hasExplicitAffirmation(query)
@@ -246,8 +249,18 @@ object MemorySelector {
             val overlapTokens = queryTokens.intersect(itemTokens)
             val overlap = overlapTokens.size
             val contextualOverlap = contextTokens.intersect(itemTokens).size
+            val projectCueMatch = item.category == MemoryCategory.PROJECT &&
+                (queryTokens + contextTokens).any { it in projectCues }
+            val routineCueMatch = item.category == MemoryCategory.ROUTINE &&
+                (queryTokens + contextTokens).any { it in routineCues }
+            val preferenceCueMatch = item.category == MemoryCategory.PREFERENCE &&
+                (queryTokens + contextTokens).any { it in preferenceCues }
+            val identityCueMatch = item.category == MemoryCategory.IDENTITY &&
+                (normalizedQueryTokens + normalizedContextTokens).any { it in identityCues }
             // Do not inject high-priority memories with no evidence of topical fit.
-            if (overlap == 0 && contextualOverlap == 0) return@mapNotNull null
+            if (overlap == 0 && contextualOverlap == 0 &&
+                !projectCueMatch && !routineCueMatch && !preferenceCueMatch && !identityCueMatch
+            ) return@mapNotNull null
             if (overlap > 0) {
                 // Raw overlap alone favors long queries and long memories. Reward coverage
                 // of the query and precision of the memory match, but keep category/importance
@@ -275,15 +288,10 @@ object MemorySelector {
             } else if (normalizedMemory.length >= 8 && normalizedQuery.contains(normalizedMemory)) {
                 score += 2.0
             }
-            if (item.category == MemoryCategory.PROJECT && (queryTokens + contextTokens).any { it in projectCues }) {
-                score += 2.0
-            }
-            if (item.category == MemoryCategory.ROUTINE && (queryTokens + contextTokens).any { it in routineCues }) {
-                score += 2.0
-            }
-            if (item.category == MemoryCategory.PREFERENCE && (queryTokens + contextTokens).any { it in preferenceCues }) {
-                score += 1.6
-            }
+            if (projectCueMatch) score += 2.0
+            if (routineCueMatch) score += 2.0
+            if (preferenceCueMatch) score += 2.4
+            if (identityCueMatch) score += 3.8
             item to score
         }.sortedWith(
             compareByDescending<Pair<MemoryItem, Double>> { it.second }
