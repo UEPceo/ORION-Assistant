@@ -71,7 +71,7 @@ object DraftCoverageGuard {
                     val criticalInClaim = criticalTokens(span.claimText)
                     requiredTokens.isNotEmpty() &&
                         requiredTokens.all { it in quotedTokens } &&
-                        criticalInQuote.all { it in criticalInClaim }
+                        (span.claimText.isBlank() || criticalInQuote.all { it in criticalInClaim })
                 }
             }
             if (!covered) {
