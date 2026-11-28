@@ -66,6 +66,21 @@ class DraftCoverageGuardTest {
         assertEquals(2, report.issues.size)
     }
 
+
+    @Test
+    fun shortFactualAnswerCannotBypassCoverage() {
+        val report = DraftCoverageGuard.inspect("Mars is red.", emptyList())
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun numericAnswerCannotBypassCoverage() {
+        val report = DraftCoverageGuard.inspect("42", emptyList())
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
     @Test
     fun aGreetingDoesNotRequireAFactualClaim() {
         val report = DraftCoverageGuard.inspect("Hola, ¿en qué puedo ayudarte?", emptyList())
