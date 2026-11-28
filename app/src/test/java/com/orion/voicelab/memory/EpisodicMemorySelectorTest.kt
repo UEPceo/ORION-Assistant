@@ -105,7 +105,7 @@ class EpisodicMemorySelectorTest {
         val messages = listOf(
             EpisodeEvidence(44L, "Proyecto", ChatRole.USER, "Hemos decidido mantener el almacenamiento local.", 1_000L),
             EpisodeEvidence(44L, "Proyecto", ChatRole.ASSISTANT, "De acuerdo, mantendremos el almacenamiento local cifrado.", 2_000L),
-            EpisodeEvidence(44L, "Proyecto", ChatRole.USER, "También debemos revisar la migración.", 3_000L),
+            EpisodeEvidence(44L, "Proyecto", ChatRole.USER, "También debemos revisar la migración del almacenamiento local.", 3_000L),
             EpisodeEvidence(45L, "Otro tema", ChatRole.USER, "Prefiero respuestas breves y directas.", 4_000L)
         )
 
