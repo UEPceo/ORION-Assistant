@@ -151,6 +151,14 @@ data class TaskEntity(
     val completedAtMs: Long? = null
 )
 
+data class ConversationEpisodeRow(
+    val conversationId: Long,
+    val conversationTitle: String,
+    val role: String,
+    val text: String,
+    val createdAtMs: Long
+)
+
 data class ConversationRowTuple(
     val id: Long,
     val title: String,
@@ -194,6 +202,21 @@ interface ConversationDao {
 
     @Query("SELECT * FROM conversation_messages WHERE conversationId = :conversationId ORDER BY createdAtMs ASC, id ASC")
     suspend fun getMessagesForConversation(conversationId: Long): List<ConversationMessageEntity>
+
+    @Query("""
+        SELECT m.conversationId AS conversationId, c.title AS conversationTitle,
+            m.role AS role, m.text AS text, m.createdAtMs AS createdAtMs
+        FROM conversation_messages m
+        INNER JOIN conversations c ON c.id = m.conversationId
+        WHERE m.conversationId != :excludedConversationId
+          AND length(trim(m.text)) >= 12
+        ORDER BY m.createdAtMs DESC, m.id DESC
+        LIMIT :limit
+    """)
+    suspend fun getHistoricalEpisodeMessages(
+        excludedConversationId: Long,
+        limit: Int
+    ): List<ConversationEpisodeRow>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMessage(entity: ConversationMessageEntity): Long
