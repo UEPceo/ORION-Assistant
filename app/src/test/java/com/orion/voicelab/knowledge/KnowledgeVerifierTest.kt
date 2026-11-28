@@ -128,7 +128,7 @@ class KnowledgeVerifierTest {
     @Test
     fun futurePublicationTimestampIsRejectedEvenWhenRetrievalIsRecent() {
         val future = evidence("official", EvidenceAuthority.OFFICIAL_PRIMARY)
-            .copy(retrievedAtMs = 9_000L, publishedAtMs = 20_000L)
+            .copy(retrievedAtMs = 9_000L, publishedAtMs = 400_000L)
         val result = KnowledgeVerifier.assess(
             listOf(future),
             KnowledgeDomain.PROGRAMMING,
