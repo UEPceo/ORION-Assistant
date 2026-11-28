@@ -23,6 +23,7 @@ class ToolCapabilityCatalogTest {
   )))
   assertFalse(github.operations.contains("get_repository"))
   assertEquals(ToolAvailability.PARTIAL,github.availability)
+  assertEquals(ToolRisk.EXTERNAL_SIDE_EFFECT,github.risk)
  }
  @Test fun gmailDoesNotAdvertiseDraftCreationWithoutAWriteProvider() {
   val gmail=ToolCapabilityCatalog.find("gmail")!!
