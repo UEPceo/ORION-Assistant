@@ -2004,7 +2004,6 @@ class VoiceLabUnitTest {
             override fun onStateChanged(state: ConversationState, statusText: String) {
                 if (state == ConversationState.LISTENING) {
                     listeningLatch.countDown()
-                    if (listeningStateCount.incrementAndGet() >= 2) secondListening.complete(Unit)
                 }
             }
             override fun onSpeechDetectedChanged(detected: Boolean) {}
