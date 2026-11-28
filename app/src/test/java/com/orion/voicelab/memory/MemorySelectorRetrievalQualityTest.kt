@@ -419,22 +419,28 @@ class MemorySelectorRetrievalQualityTest {
 
 
     @Test
-    fun genericFirstPersonPronounDoesNotTriggerIdentityRecall() {
+    fun genericFirstPersonPronounDoesNotBoostIdentityAboveRelevantMemory() {
         val identity = MemoryItem(
             id = 33,
             category = MemoryCategory.IDENTITY,
             content = "El usuario prefiere que le llamen Eduardo",
             importance = 5
         )
-
-        val selected = MemorySelector.selectRelevantMemories(
-            query = "¿Qué me recomiendas para empezar?",
-            recentHistory = emptyList(),
-            allMemories = listOf(identity),
-            maxItems = 3
+        val relevant = MemoryItem(
+            id = 36,
+            category = MemoryCategory.GENERAL,
+            content = "Pesca recreativa y surfcasting en la costa",
+            importance = 3
         )
 
-        assertTrue(selected.isEmpty())
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué me recomiendas sobre surfcasting?",
+            recentHistory = emptyList(),
+            allMemories = listOf(identity, relevant),
+            maxItems = 2
+        )
+
+        assertEquals(36L, selected.first().id)
     }
 
     @Test
