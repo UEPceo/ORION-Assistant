@@ -12,6 +12,7 @@ import com.orion.voicelab.data.TaskItem
 import com.orion.voicelab.data.TaskStatus
 import com.orion.voicelab.data.TurnContext
 import com.orion.voicelab.tasks.SpanishDateTimeParser
+import com.orion.voicelab.knowledge.CrossDomainConceptGraph
 import java.text.Normalizer
 import java.util.Locale
 
@@ -40,6 +41,37 @@ internal object MemoryTextSimilarity {
             .toSet()
 
     private val polarityMarkers = setOf("no", "sin", "nunca", "jamas", "not", "never", "without")
+    private val affirmativeMarkers = setOf("quiero", "quiere", "prefiero", "prefiere", "gusta", "acepto", "acepta")
+
+    fun tokenizeForMemoryRetrieval(text: String): Set<String> =
+        tokenizeSignificant(text).map { token ->
+            when {
+                token.endsWith("ces") && token.length > 4 -> token.dropLast(3) + "z"
+                token.endsWith("iones") && token.length > 6 -> token.dropLast(2)
+                token.endsWith("ales") || token.endsWith("eles") ||
+                    token.endsWith("iles") || token.endsWith("oles") ||
+                    token.endsWith("ores") || token.endsWith("ares") ||
+                    token.endsWith("eres") -> token.dropLast(2)
+                token == "meses" -> token.dropLast(2)
+                token.length > 4 && token.endsWith("ses") -> token.dropLast(1)
+                token.length > 3 && token.endsWith("s") -> token.dropLast(1)
+                else -> token
+            }
+        }.toSet()
+
+    // Direct curated concepts provide semantic recall without persisting user
+    // vectors or activating weak one-hop associations.
+    fun semanticConcepts(text: String): Set<String> =
+        normalize(text).split(' ')
+            .filter { it.length >= 2 }
+            .flatMap { CrossDomainConceptGraph.directConcepts(it) }
+            .toSet()
+
+    fun hasExplicitNegation(text: String): Boolean =
+        normalize(text).split(' ').any { it in polarityMarkers }
+
+    fun hasExplicitAffirmation(text: String): Boolean =
+        normalize(text).split(' ').any { it in affirmativeMarkers }
 
     fun isNearDuplicate(a: String, b: String): Boolean {
         val normA = normalize(a)
@@ -189,8 +221,10 @@ object MemoryCandidateExtractor {
 object MemorySelector {
 
     private val projectCues = setOf("proyecto", "codigo", "app", "orion", "modelo", "trabajo", "desarrollo", "tarea")
-    private val routineCues = setOf("rutina", "mañana", "noche", "horario", "desayuno", "entreno", "dia", "siempre")
-    private val preferenceCues = setOf("prefiero", "tono", "breve", "largo", "formal", "estilo", "respuesta", "voz")
+    private val routineCues = setOf("rutina", "habito", "manana", "noche", "horario", "desayuno", "entreno", "dia", "siempre")
+    private val preferenceCues = setOf("prefiero", "preferencia", "preferir", "gusto", "quiero", "quiere", "tono", "breve", "largo", "formal", "estilo", "respuesta", "voz")
+    // Avoid generic pronouns ("me", "mi") triggering identity recall in unrelated requests.
+    private val identityCues = setOf("nombre", "llamo", "llaman", "llamar", "quien", "sabes", "conoces", "perfil", "personal", "usuario")
 
     fun selectRelevantMemories(
         query: String,
@@ -201,23 +235,52 @@ object MemorySelector {
     ): List<MemoryItem> {
         if (allMemories.isEmpty() || maxItems <= 0 || maxTotalChars <= 0) return emptyList()
 
-        val combinedQueryText = buildString {
-            append(query)
-            recentHistory.takeLast(2).forEach { msg ->
-                append(' ')
-                append(msg.content)
-            }
-        }
-        val queryTokens = MemoryTextSimilarity.tokenizeSignificant(combinedQueryText)
+        val normalizedQueryTokens = MemoryTextSimilarity.normalize(query).split(' ').filter(String::isNotBlank).toSet()
+        val queryTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(query)
+        val recentContext = recentHistory.takeLast(2).joinToString(" ") { it.content }
+        val normalizedContextTokens = MemoryTextSimilarity.normalize(recentContext).split(' ').filter(String::isNotBlank).toSet()
+        val contextTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(recentContext)
+        val queryConcepts = MemoryTextSimilarity.semanticConcepts(query)
+        val contextConcepts = MemoryTextSimilarity.semanticConcepts(recentContext)
+        val explicitQueryNegation = MemoryTextSimilarity.hasExplicitNegation(query)
+        val explicitQueryAffirmation = MemoryTextSimilarity.hasExplicitAffirmation(query)
+        // Polarity is inherited only from the most recent USER turn; assistant
+        // paraphrases must not override or manufacture the user's preference.
+        val recentUserContext = recentHistory.lastOrNull { it.role == ChatRole.USER }?.content.orEmpty()
+        val inheritedContextNegation = queryTokens.size <= 2 &&
+            MemoryTextSimilarity.hasExplicitNegation(recentUserContext)
+        val inheritedContextAffirmation = queryTokens.size <= 2 &&
+            MemoryTextSimilarity.hasExplicitAffirmation(recentUserContext)
+        val polaritySignalActive = explicitQueryNegation || explicitQueryAffirmation ||
+            inheritedContextNegation || inheritedContextAffirmation
+        val queryNegated = explicitQueryNegation || (!explicitQueryAffirmation && inheritedContextNegation)
 
-        val scored = allMemories.map { item ->
+        val scored = allMemories.mapNotNull { item ->
             var score = item.importance * 0.45
             if (item.category == MemoryCategory.IDENTITY) {
-                score += 2.6
+                score += 1.2
             }
-            val itemTokens = MemoryTextSimilarity.tokenizeSignificant(item.content)
+            val itemTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(item.content)
             val overlapTokens = queryTokens.intersect(itemTokens)
             val overlap = overlapTokens.size
+            val contextualOverlap = contextTokens.intersect(itemTokens).size
+            val itemConcepts = MemoryTextSimilarity.semanticConcepts(item.content)
+            val semanticOverlap = queryConcepts.intersect(itemConcepts).size
+            val contextualSemanticOverlap = contextConcepts.intersect(itemConcepts).size
+            val projectCueMatch = item.category == MemoryCategory.PROJECT &&
+                (queryTokens + contextTokens).any { it in projectCues }
+            val routineCueMatch = item.category == MemoryCategory.ROUTINE &&
+                (queryTokens + contextTokens).any { it in routineCues }
+            val preferenceCueMatch = item.category == MemoryCategory.PREFERENCE &&
+                (queryTokens + contextTokens).any { it in preferenceCues }
+            val identityCueMatch = item.category == MemoryCategory.IDENTITY &&
+                (normalizedQueryTokens + normalizedContextTokens).any { it in identityCues }
+            // Do not inject high-priority memories with no evidence of topical fit.
+            if (overlap == 0 && contextualOverlap == 0 &&
+                semanticOverlap == 0 && contextualSemanticOverlap == 0 &&
+                !projectCueMatch && !routineCueMatch && !preferenceCueMatch && !identityCueMatch &&
+                item.category != MemoryCategory.IDENTITY
+            ) return@mapNotNull null
             if (overlap > 0) {
                 // Raw overlap alone favors long queries and long memories. Reward coverage
                 // of the query and precision of the memory match, but keep category/importance
@@ -228,22 +291,29 @@ object MemorySelector {
                 score += queryCoverage * 3.2
                 score += memoryPrecision * 1.8
             }
-            val normalizedQuery = MemoryTextSimilarity.normalize(combinedQueryText)
+            score += contextualOverlap.coerceAtMost(3) * 0.9
+            score += semanticOverlap.coerceAtMost(2) * 2.4
+            score += contextualSemanticOverlap.coerceAtMost(2) * 0.9
+            val memoryNegated = MemoryTextSimilarity.hasExplicitNegation(item.content)
+            val memoryAffirmative = MemoryTextSimilarity.hasExplicitAffirmation(item.content)
+            if (polaritySignalActive) {
+                val memoryPolarityMatches = when {
+                    queryNegated -> memoryNegated
+                    else -> memoryAffirmative && !memoryNegated
+                }
+                if (memoryPolarityMatches) score += 1.8 else score -= 3.5
+            }
+            val normalizedQuery = MemoryTextSimilarity.normalize(query)
             val normalizedMemory = MemoryTextSimilarity.normalize(item.content)
             if (normalizedQuery.length >= 8 && normalizedMemory.contains(normalizedQuery)) {
                 score += 4.0
             } else if (normalizedMemory.length >= 8 && normalizedQuery.contains(normalizedMemory)) {
                 score += 2.0
             }
-            if (item.category == MemoryCategory.PROJECT && queryTokens.any { it in projectCues }) {
-                score += 2.0
-            }
-            if (item.category == MemoryCategory.ROUTINE && queryTokens.any { it in routineCues }) {
-                score += 2.0
-            }
-            if (item.category == MemoryCategory.PREFERENCE && queryTokens.any { it in preferenceCues }) {
-                score += 1.6
-            }
+            if (projectCueMatch) score += 2.0
+            if (routineCueMatch) score += 2.0
+            if (preferenceCueMatch) score += 2.4
+            if (identityCueMatch) score += 3.8
             item to score
         }.sortedWith(
             compareByDescending<Pair<MemoryItem, Double>> { it.second }

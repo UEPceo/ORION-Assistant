@@ -1,5 +1,7 @@
 package com.orion.voicelab.memory
 
+import com.orion.voicelab.data.ChatMessage
+import com.orion.voicelab.data.ChatRole
 import com.orion.voicelab.data.MemoryCategory
 import com.orion.voicelab.data.MemoryItem
 import org.junit.Assert.assertEquals
@@ -58,6 +60,416 @@ class MemorySelectorRetrievalQualityTest {
 
         assertTrue(selected.isNotEmpty())
         assertEquals(4L, selected.first().id)
+    }
+
+    @Test
+    fun singularAndPluralQueryFormsMatchMemory() {
+        val memory = MemoryItem(
+            id = 5,
+            category = MemoryCategory.PROJECT,
+            content = "Proyecto ORION: descarga automática del modelo al iniciar",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "descargas automáticas de modelos al iniciar ORION",
+            recentHistory = emptyList(),
+            allMemories = listOf(memory),
+            maxItems = 1
+        )
+
+        assertEquals(5L, selected.single().id)
+    }
+
+    @Test
+    fun regularAndConsonantEndingPluralFormsMatch() {
+        val memory = MemoryItem(
+            id = 12,
+            category = MemoryCategory.DECISION,
+            content = "Decisión tomada: revisar las clases y decisiones de recuperación",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "revisar clase y decision recuperación",
+            recentHistory = emptyList(),
+            allMemories = listOf(memory),
+            maxItems = 1
+        )
+
+        assertEquals(12L, selected.single().id)
+    }
+
+    @Test
+    fun shortFollowUpUsesHistoryWithoutDilutingCurrentQueryCoverage() {
+        val relevant = MemoryItem(
+            id = 6,
+            category = MemoryCategory.PROJECT,
+            content = "ORION trabaja en recuperación de memoria textual",
+            importance = 3
+        )
+        val unrelated = MemoryItem(
+            id = 7,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario prefiere respuestas breves",
+            importance = 5
+        )
+        val history = listOf(
+            ChatMessage(role = ChatRole.USER, content = "Estamos revisando la recuperación de memoria en ORION"),
+            ChatMessage(role = ChatRole.ASSISTANT, content = "Ya hemos identificado el problema de relevancia")
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "continúa",
+            recentHistory = history,
+            allMemories = listOf(unrelated, relevant),
+            maxItems = 1
+        )
+
+        assertEquals(6L, selected.single().id)
+    }
+
+    @Test
+    fun explicitNegationPrefersMatchingMemoryPolarity() {
+        val positive = MemoryItem(
+            id = 8,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario quiere llamadas por la noche",
+            importance = 4
+        )
+        val negative = MemoryItem(
+            id = 9,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no quiere llamadas por la noche",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "No quiero llamadas por la noche",
+            recentHistory = emptyList(),
+            allMemories = listOf(positive, negative),
+            maxItems = 1
+        )
+
+        assertEquals(9L, selected.single().id)
+    }
+
+    @Test
+    fun shortFollowUpInheritsNegationFromRecentContext() {
+        val positive = MemoryItem(
+            id = 17,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario quiere llamadas por la noche",
+            importance = 4
+        )
+        val negative = MemoryItem(
+            id = 18,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no quiere llamadas por la noche",
+            importance = 3
+        )
+        val history = listOf(
+            ChatMessage(role = ChatRole.USER, content = "No quiero llamadas por la noche"),
+            ChatMessage(role = ChatRole.ASSISTANT, content = "Entendido, respetaré esa preferencia")
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "continúa",
+            recentHistory = history,
+            allMemories = listOf(positive, negative),
+            maxItems = 1
+        )
+
+        assertEquals(18L, selected.single().id)
+    }
+
+    @Test
+    fun explicitAffirmativePreferenceAvoidsNegativeMemory() {
+        val positive = MemoryItem(
+            id = 10,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario prefiere llamadas por la noche",
+            importance = 3
+        )
+        val negative = MemoryItem(
+            id = 11,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no prefiere llamadas por la noche",
+            importance = 5
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "Prefiero llamadas por la noche",
+            recentHistory = emptyList(),
+            allMemories = listOf(negative, positive),
+            maxItems = 1
+        )
+
+        assertEquals(10L, selected.single().id)
+    }
+
+    @Test
+    fun identityCueRecallsNameMemoryWithoutExactTokenOverlap() {
+        val identity = MemoryItem(
+            id = 15,
+            category = MemoryCategory.IDENTITY,
+            content = "El usuario prefiere que le llamen Eduardo",
+            importance = 5
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Cómo me llamo?",
+            recentHistory = emptyList(),
+            allMemories = listOf(identity),
+            maxItems = 1
+        )
+
+        assertEquals(15L, selected.single().id)
+    }
+
+    @Test
+    fun preferenceCueRecallsPreferenceWithoutExactWordForm() {
+        val preference = MemoryItem(
+            id = 16,
+            category = MemoryCategory.PREFERENCE,
+            content = "Preferencia de comunicación: respuestas breves y directas",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué prefiero?",
+            recentHistory = emptyList(),
+            allMemories = listOf(preference),
+            maxItems = 1
+        )
+
+        assertEquals(16L, selected.single().id)
+    }
+
+    @Test
+    fun routineCueMatchesAccentNormalizedQuery() {
+        val routine = MemoryItem(
+            id = 19,
+            category = MemoryCategory.ROUTINE,
+            content = "Rutina del usuario: caminar por la mañana",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué hago cada mañana?",
+            recentHistory = emptyList(),
+            allMemories = listOf(routine),
+            maxItems = 1
+        )
+
+        assertEquals(19L, selected.single().id)
+    }
+
+    @Test
+    fun unrelatedMemoriesAreNotInjectedWithoutEvidence() {
+        val memories = listOf(
+            MemoryItem(
+                id = 13,
+                category = MemoryCategory.IDENTITY,
+                content = "El usuario prefiere que le llamen Eduardo",
+                importance = 5
+            ),
+            MemoryItem(
+                id = 14,
+                category = MemoryCategory.PROJECT,
+                content = "Proyecto ORION de desarrollo de asistente",
+                importance = 5
+            )
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué opinas de esta situación?",
+            recentHistory = emptyList(),
+            allMemories = memories,
+            maxItems = 6
+        )
+
+        assertEquals(13L, selected.first().id)
+        assertTrue(selected.none { it.id == 14L })
+    }
+
+
+    @Test
+    fun curatedConceptMatchRecallsMemoryWithoutSharedSurfaceWords() {
+        val memory = MemoryItem(
+            id = 20,
+            category = MemoryCategory.PROJECT,
+            content = "Proyecto de software y desarrollo móvil",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "Kotlin",
+            recentHistory = emptyList(),
+            allMemories = listOf(memory),
+            maxItems = 1
+        )
+
+        assertEquals(20L, selected.single().id)
+    }
+
+    @Test
+    fun fishingAliasConceptConnectsSurfcastingAndPescaMemory() {
+        val memory = MemoryItem(
+            id = 21,
+            category = MemoryCategory.GENERAL,
+            content = "Pesca recreativa en la costa",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "surfcasting",
+            recentHistory = emptyList(),
+            allMemories = listOf(memory),
+            maxItems = 1
+        )
+
+        assertEquals(21L, selected.single().id)
+    }
+
+    @Test
+    fun weakOneHopConceptAssociationsDoNotTriggerMemoryRecall() {
+        val fishingMemory = MemoryItem(
+            id = 32,
+            category = MemoryCategory.GENERAL,
+            content = "Pesca recreativa con surfcasting",
+            importance = 5
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "meteorología",
+            recentHistory = emptyList(),
+            allMemories = listOf(fishingMemory),
+            maxItems = 1
+        )
+
+        assertTrue(selected.isEmpty())
+    }
+
+    @Test
+    fun smallRetrievalBenchmarkMeetsPrecisionAtOneTarget() {
+        data class RetrievalCase(
+            val query: String,
+            val expectedId: Long,
+            val memories: List<MemoryItem>
+        )
+
+        val cases = listOf(
+            RetrievalCase(
+                query = "¿Cómo va ORION?",
+                expectedId = 22,
+                memories = listOf(
+                    MemoryItem(22, MemoryCategory.PROJECT, "Proyecto ORION: descarga de modelos", importance = 3),
+                    MemoryItem(23, MemoryCategory.IDENTITY, "El usuario prefiere que le llamen Eduardo", importance = 5)
+                )
+            ),
+            RetrievalCase(
+                query = "Kotlin",
+                expectedId = 24,
+                memories = listOf(
+                    MemoryItem(24, MemoryCategory.PROJECT, "Desarrollo de software móvil", importance = 3),
+                    MemoryItem(25, MemoryCategory.GENERAL, "Receta de cocina con verduras", importance = 4)
+                )
+            ),
+            RetrievalCase(
+                query = "No quiero llamadas por la noche",
+                expectedId = 26,
+                memories = listOf(
+                    MemoryItem(26, MemoryCategory.PREFERENCE, "El usuario no quiere llamadas por la noche", importance = 3),
+                    MemoryItem(27, MemoryCategory.PREFERENCE, "El usuario quiere llamadas por la noche", importance = 5)
+                )
+            ),
+            RetrievalCase(
+                query = "¿Qué prefiero?",
+                expectedId = 28,
+                memories = listOf(
+                    MemoryItem(28, MemoryCategory.PREFERENCE, "Preferencia de comunicación: respuestas breves", importance = 3),
+                    MemoryItem(29, MemoryCategory.IDENTITY, "El usuario prefiere que le llamen Eduardo", importance = 5)
+                )
+            ),
+            RetrievalCase(
+                query = "surfcasting",
+                expectedId = 30,
+                memories = listOf(
+                    MemoryItem(30, MemoryCategory.GENERAL, "Pesca recreativa en la costa", importance = 3),
+                    MemoryItem(31, MemoryCategory.GENERAL, "Gestión de presupuestos empresariales", importance = 4)
+                )
+            )
+        )
+
+        val hits = cases.count { testCase ->
+            MemorySelector.selectRelevantMemories(
+                query = testCase.query,
+                recentHistory = emptyList(),
+                allMemories = testCase.memories,
+                maxItems = 1
+            ).firstOrNull()?.id == testCase.expectedId
+        }
+
+        assertTrue(
+            "Precision@1 debe ser al menos 80%; aciertos=$hits/${cases.size}",
+            hits.toDouble() / cases.size >= 0.8
+        )
+    }
+
+
+    @Test
+    fun genericFirstPersonPronounDoesNotBoostIdentityAboveRelevantMemory() {
+        val identity = MemoryItem(
+            id = 33,
+            category = MemoryCategory.IDENTITY,
+            content = "El usuario prefiere que le llamen Eduardo",
+            importance = 5
+        )
+        val relevant = MemoryItem(
+            id = 36,
+            category = MemoryCategory.GENERAL,
+            content = "Pesca recreativa y surfcasting en la costa",
+            importance = 3
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué me recomiendas sobre surfcasting?",
+            recentHistory = emptyList(),
+            allMemories = listOf(identity, relevant),
+            maxItems = 2
+        )
+
+        assertEquals(36L, selected.first().id)
+    }
+
+    @Test
+    fun assistantParaphraseCannotOverrideUserPolarityOnShortFollowUp() {
+        val positive = MemoryItem(
+            id = 34,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario quiere llamadas por la noche",
+            importance = 3
+        )
+        val negative = MemoryItem(
+            id = 35,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no quiere llamadas por la noche",
+            importance = 4
+        )
+        val history = listOf(
+            ChatMessage(role = ChatRole.USER, content = "Quiero llamadas por la noche"),
+            ChatMessage(role = ChatRole.ASSISTANT, content = "No quieres llamadas por la noche")
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "continúa",
+            recentHistory = history,
+            allMemories = listOf(negative, positive),
+            maxItems = 1
+        )
+
+        assertEquals(34L, selected.single().id)
     }
 
     @Test
