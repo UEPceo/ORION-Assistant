@@ -148,6 +148,7 @@ dependencies {
     implementation(libs.google.play.services.auth)
 
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303")
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.core)
