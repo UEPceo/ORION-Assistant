@@ -43,6 +43,18 @@ class DraftCoverageGuardTest {
     }
 
     @Test
+    fun partialQuoteCannotHideAnUncoveredQualifier() {
+        val draft = "Kotlin supports safe null handling."
+        val partial = draft.indexOf("Kotlin supports") + "Kotlin supports".length
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, partial))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
     fun aGreetingDoesNotRequireAFactualClaim() {
         val report = DraftCoverageGuard.inspect("Hola, ¿en qué puedo ayudarte?", emptyList())
         assertTrue(report.complete)
