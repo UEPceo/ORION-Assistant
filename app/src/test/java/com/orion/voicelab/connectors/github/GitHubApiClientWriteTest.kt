@@ -74,6 +74,27 @@ class GitHubApiClientWriteTest {
     }
 
     @Test
+    fun branchWriteWithMismatchedReadbackFailsAsUnverified() = runBlocking {
+        val api = client { method, path, body ->
+            when (method to path) {
+                "GET" to "/repos/owner/repo/branches/main" ->
+                    JSONObject().put("commit", JSONObject().put("sha", head))
+                "POST" to "/repos/owner/repo/git/refs" -> JSONObject()
+                    .put("ref", "refs/heads/orion/task")
+                    .put("object", JSONObject().put("sha", head))
+                "GET" to "/repos/owner/repo/branches/orion/task" ->
+                    JSONObject().put("name", "orion/task")
+                        .put("commit", JSONObject().put("sha", "f".repeat(40)))
+                else -> error("Unexpected request: $method $path")
+            }
+        }
+
+        val result = api.createBranch("owner/repo", "orion/task", "main")
+        assertFalse(result.isSuccess)
+        assertTrue(result.exceptionOrNull() is GitHubApiClient.GitHubPostconditionUnverifiedException)
+    }
+
+    @Test
     fun commitsValidatedMultiFilePatchAtomicallyOnWorkBranch() = runBlocking {
         val calls = mutableListOf<String>()
         val api = client { method, path, body ->
