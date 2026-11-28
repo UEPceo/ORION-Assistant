@@ -93,7 +93,8 @@ class AndroidTaskReminderScheduler(
             return try {
                 PendingIntent.getBroadcast(context.applicationContext, reqCode, intent, flags)
             } catch (_: NullPointerException) {
-                // Robolectric and Android's FLAG_NO_CREATE contract can return null for an absent alarm.\n                null\n            }
+                // Robolectric and Android's FLAG_NO_CREATE contract can return null for an absent alarm.
+                null\n            }
         }
 
         fun showReminderNotification(
