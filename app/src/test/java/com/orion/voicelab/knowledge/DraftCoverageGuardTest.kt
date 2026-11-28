@@ -263,4 +263,26 @@ class DraftCoverageGuardTest {
         val report = DraftCoverageGuard.inspect("Hola, ¿en qué puedo ayudarte?", emptyList())
         assertTrue(report.complete)
     }
+    @Test
+    fun s1CoverageGuardRejectsNegationAndDisjunctionLossTogether() {
+        val draft = "El servicio no admite Android o iOS."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("s1", 0, draft.length, "El servicio admite Android."))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun s2CoverageGuardRejectsOmittedConditionalAndNumericBoundary() {
+        val draft = "La función opera si hay conexión y admite hasta 5 usuarios."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("s2", 0, draft.length, "La función opera y admite 5 usuarios."))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
 }
