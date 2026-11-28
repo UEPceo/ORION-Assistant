@@ -51,12 +51,14 @@ object DraftCoverageGuard {
             val tokens = meaningfulTokens(segment.text)
             if (tokens.size < 3 || normalized in nonFactualShortPhrases) continue
             val covered = spans.any { span ->
-                val start = maxOf(segment.start, span.start)
-                val end = minOf(segment.endExclusive, span.endExclusive)
-                if (start >= end) false else {
-                    val quotedTokens = meaningfulTokens(draft.substring(start, end)).toSet()
-                    val denominator = tokens.toSet().size.coerceAtLeast(1)
-                    tokens.toSet().count { it in quotedTokens }.toDouble() / denominator >= 1.0
+                // A single broad quotation must not mask several unextracted clauses.
+                // Each clause needs its own claim span contained wholly inside that clause.
+                if (span.start < segment.start || span.endExclusive > segment.endExclusive) {
+                    false
+                } else {
+                    val quotedTokens = meaningfulTokens(draft.substring(span.start, span.endExclusive)).toSet()
+                    val requiredTokens = tokens.toSet()
+                    requiredTokens.isNotEmpty() && requiredTokens.all { it in quotedTokens }
                 }
             }
             if (!covered) {
