@@ -34,6 +34,43 @@ class SupervisedImprovementPlannerTest {
         assertTrue(proposals.all { it.requiresHumanApproval })
     }
 
+
+    @Test
+    fun observedDiagnosticWinsTieAgainstCapabilityGapWhenLimitIsOne() {
+        val evaluation = CapabilityEvaluator.evaluate(
+            mapOf(
+                CapabilityArea.RELIABILITY_AND_SAFETY to listOf(
+                    EvaluationCriterion("regression-suite", 1.0, false, "Missing regression coverage")
+                )
+            )
+        )
+        val finding = DiagnosticFinding(
+            "runtime-42", "LLM", "Model load failed", "eventId=OR-runtime-42",
+            ImprovementPriority.HIGH, true
+        )
+        val result = SupervisedImprovementPlanner.propose(evaluation, listOf(finding), limit = 1)
+        assertEquals(1, result.size)
+        assertEquals("diagnostic:runtime-42", result.single().id)
+        assertEquals(ImprovementEvidenceKind.OBSERVED_DIAGNOSTIC, result.single().evidenceKind)
+    }
+
+    @Test
+    fun heuristicDiagnosticsStayBehindCapabilityGapsAtEqualPriority() {
+        val evaluation = CapabilityEvaluator.evaluate(
+            mapOf(
+                CapabilityArea.RELIABILITY_AND_SAFETY to listOf(
+                    EvaluationCriterion("regression-suite", 1.0, false, "Missing regression coverage")
+                )
+            )
+        )
+        val finding = DiagnosticFinding(
+            "heuristic-42", "LLM", "Possible failure", "heuristic",
+            ImprovementPriority.CRITICAL, false
+        )
+        val result = SupervisedImprovementPlanner.propose(evaluation, listOf(finding), limit = 1)
+        assertEquals("capability:regression-suite", result.single().id)
+    }
+
     @Test
     fun plannerDoesNotInventFindingsWithoutEvidence() {
         val result = SupervisedImprovementPlanner.propose(
