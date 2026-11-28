@@ -12,6 +12,7 @@ import com.orion.voicelab.data.TaskItem
 import com.orion.voicelab.data.TaskStatus
 import com.orion.voicelab.data.TurnContext
 import com.orion.voicelab.tasks.SpanishDateTimeParser
+import com.orion.voicelab.knowledge.CrossDomainConceptGraph
 import java.text.Normalizer
 import java.util.Locale
 
@@ -57,6 +58,14 @@ internal object MemoryTextSimilarity {
                 else -> token
             }
         }.toSet()
+
+    // Direct curated concepts provide semantic recall without persisting user
+    // vectors or activating weak one-hop associations.
+    fun semanticConcepts(text: String): Set<String> =
+        normalize(text).split(' ')
+            .filter { it.length >= 2 }
+            .flatMap { CrossDomainConceptGraph.directConcepts(it) }
+            .toSet()
 
     fun hasExplicitNegation(text: String): Boolean =
         normalize(text).split(' ').any { it in polarityMarkers }
@@ -230,6 +239,8 @@ object MemorySelector {
         val recentContext = recentHistory.takeLast(2).joinToString(" ") { it.content }
         val normalizedContextTokens = MemoryTextSimilarity.normalize(recentContext).split(' ').filter(String::isNotBlank).toSet()
         val contextTokens = MemoryTextSimilarity.tokenizeForMemoryRetrieval(recentContext)
+        val queryConcepts = MemoryTextSimilarity.semanticConcepts(query)
+        val contextConcepts = MemoryTextSimilarity.semanticConcepts(recentContext)
         val explicitQueryNegation = MemoryTextSimilarity.hasExplicitNegation(query)
         val explicitQueryAffirmation = MemoryTextSimilarity.hasExplicitAffirmation(query)
         val inheritedContextNegation = queryTokens.size <= 2 &&
@@ -249,6 +260,9 @@ object MemorySelector {
             val overlapTokens = queryTokens.intersect(itemTokens)
             val overlap = overlapTokens.size
             val contextualOverlap = contextTokens.intersect(itemTokens).size
+            val itemConcepts = MemoryTextSimilarity.semanticConcepts(item.content)
+            val semanticOverlap = queryConcepts.intersect(itemConcepts).size
+            val contextualSemanticOverlap = contextConcepts.intersect(itemConcepts).size
             val projectCueMatch = item.category == MemoryCategory.PROJECT &&
                 (queryTokens + contextTokens).any { it in projectCues }
             val routineCueMatch = item.category == MemoryCategory.ROUTINE &&
@@ -259,6 +273,7 @@ object MemorySelector {
                 (normalizedQueryTokens + normalizedContextTokens).any { it in identityCues }
             // Do not inject high-priority memories with no evidence of topical fit.
             if (overlap == 0 && contextualOverlap == 0 &&
+                semanticOverlap == 0 && contextualSemanticOverlap == 0 &&
                 !projectCueMatch && !routineCueMatch && !preferenceCueMatch && !identityCueMatch &&
                 item.category != MemoryCategory.IDENTITY
             ) return@mapNotNull null
@@ -273,6 +288,8 @@ object MemorySelector {
                 score += memoryPrecision * 1.8
             }
             score += contextualOverlap.coerceAtMost(3) * 0.9
+            score += semanticOverlap.coerceAtMost(2) * 2.4
+            score += contextualSemanticOverlap.coerceAtMost(2) * 0.9
             val memoryNegated = MemoryTextSimilarity.hasExplicitNegation(item.content)
             val memoryAffirmative = MemoryTextSimilarity.hasExplicitAffirmation(item.content)
             if (polaritySignalActive) {
