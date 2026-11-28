@@ -17,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], targetSdk = 35)
+@Config(sdk = [35])
 class GitHubApiClientWriteTest {
     private val head = "a".repeat(40)
     private val baseTree = "b".repeat(40)
