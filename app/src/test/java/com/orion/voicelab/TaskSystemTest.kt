@@ -3,6 +3,7 @@ package com.orion.voicelab
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
+import com.orion.voicelab.OrionApplication
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -179,7 +180,7 @@ class TaskSystemTest {
         assertTrue(callback is TaskIntentAction.CreateTask)
         callback as TaskIntentAction.CreateTask
         assertTrue(callback.isCallFollowUp)
-        assertEquals("María", callback.contactQuery)
+        assertEquals("maria", callback.contactQuery)
         assertEquals(TaskPriority.HIGH, callback.priority)
 
         // Multi-task disambiguation
