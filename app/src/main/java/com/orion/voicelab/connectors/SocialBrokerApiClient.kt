@@ -4,12 +4,18 @@ import android.net.Uri
 import com.orion.voicelab.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.SecureRandom
 import java.util.Base64
+
+object SocialBrokerConnectionEvents {
+    val changes = MutableSharedFlow<SocialBrokerProvider>(replay = 1, extraBufferCapacity = 4)
+    fun notifyChanged(provider: SocialBrokerProvider) { changes.tryEmit(provider) }
+}
 
 enum class SocialBrokerProvider(val connectorId: ConnectorId, val route: String) {
     INSTAGRAM(ConnectorId.INSTAGRAM, "instagram"),
