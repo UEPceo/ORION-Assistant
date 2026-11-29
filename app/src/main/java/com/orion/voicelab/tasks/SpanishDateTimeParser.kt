@@ -254,6 +254,18 @@ object SpanishDateTimeParser {
                     } else {
                         timeMinutes = parsedClock.resolvedMinutes
                     }
+                } else {
+                    // A malformed/unsupported spoken-clock suffix must not hide a valid HH:MM
+                    // token in the same expression (for example, "el 15 de diciembre a las 10:30").
+                    compactClockRegex.find(working)?.let { compact ->
+                        val h = compact.groupValues[1].toIntOrNull()
+                        val min = compact.groupValues[2].toIntOrNull()
+                        if (h != null && min != null && h in 0..23 && min in 0..59) {
+                            timeMinutes = h * 60 + min
+                            matched = true
+                            working = working.removeRange(compact.range).trim()
+                        }
+                    }
                 }
             } else {
                 compactClockRegex.find(working)?.let { m ->
