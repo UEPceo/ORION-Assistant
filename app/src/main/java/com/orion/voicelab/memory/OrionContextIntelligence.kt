@@ -605,7 +605,7 @@ object ContextPromptBuilder {
         val priorHistory = if (currentUserTurn != null) history.dropLast(1) else history
         val chosen = ArrayDeque<ChatMessage>()
         var chars = currentUserTurn?.let { it.content.length + 16 } ?: 0
-        val priorMessageLimit = (maxMessages - if (currentUserTurn != null) 1 else 0).coerceAtLeast(0)
+        val priorMessageLimit = (maxMessages - (if (currentUserTurn != null) 1 else 0)).coerceAtLeast(0)
 
         // The active user turn is never silently truncated. This budget limits prior
         // context; ChatPromptFormatter applies the actual model-context limit to the full prompt.
