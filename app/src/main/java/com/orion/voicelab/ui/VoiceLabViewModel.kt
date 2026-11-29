@@ -199,6 +199,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     @Volatile private var lastConnectorRepository: String? = null
     @Volatile private var pendingConnectorInputAction: com.orion.voicelab.connectors.ConnectorAction? = null
     @Volatile private var pendingVercelAuthorizationMessage: String? = null
+    @Volatile private var pendingVercelAuthorizationAtMs: Long? = null
     @Volatile private var pendingVercelMutationPermit: com.orion.voicelab.connectors.VercelMutationPermit? = null
     private val database = OrionDatabase.getInstance(appContext)
     private val conversationRepository = ConversationRepository(database.conversationDao())
@@ -2189,10 +2190,19 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             connectorPermissionManager.cancel()
             pendingVercelMutationPermit = null
             pendingVercelAuthorizationMessage = userText
-            return "Autorización Vercel recibida. Indica ahora una única operación concreta; todavía no se ha ejecutado ningún cambio."
+            pendingVercelAuthorizationAtMs = System.currentTimeMillis()
+            return "Autorización Vercel recibida. Indica ahora una única operación concreta en los próximos dos minutos; todavía no se ha ejecutado ningún cambio."
         }
-        val authorizationMessageForNextAction = pendingVercelAuthorizationMessage.also {
-            pendingVercelAuthorizationMessage = null
+        val previousAuthorizationMessage = pendingVercelAuthorizationMessage
+        val previousAuthorizationAtMs = pendingVercelAuthorizationAtMs
+        pendingVercelAuthorizationMessage = null
+        pendingVercelAuthorizationAtMs = null
+        val authorizationMessageForNextAction = previousAuthorizationMessage?.takeIf { message ->
+            previousAuthorizationAtMs?.let { acceptedAt ->
+                com.orion.voicelab.connectors.VercelChangeAuthorization.isRecentAuthorizationMessage(
+                    message, acceptedAt, System.currentTimeMillis()
+                )
+            } == true
         }
         val pendingConfirmation = connectorPermissionManager.pendingAction()
         if (pendingConfirmation != null) {
