@@ -630,6 +630,7 @@ private fun SocialConnectorCard(
     var busy by remember(provider) { mutableStateOf(false) }
     var configured by remember(provider) { mutableStateOf(false) }
     var status by remember(provider) { mutableStateOf("Comprobando configuración…") }
+    var showDisconnectConfirmation by remember(provider) { mutableStateOf(false) }
 
     val refresh: suspend () -> Unit = {
         configured = api.isConfigured()
@@ -709,25 +710,7 @@ private fun SocialConnectorCard(
             }
             if (accounts.isNotEmpty()) {
                 OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            runCatching {
-                                api.disconnect(provider, accounts.first().id)
-                                api.listAccounts(provider)
-                            }.onSuccess { remaining ->
-                                    accounts = remaining
-                                    status = if (remaining.isEmpty()) {
-                                        "Todas las cuentas de este proveedor están desconectadas."
-                                    } else {
-                                        "Cuenta desconectada. Quedan ${remaining.size} destinos vinculados."
-                                    }
-                                    SocialBrokerConnectionEvents.notifyChanged(provider)
-                                }
-                                .onFailure { status = it.message ?: "No se pudo desconectar la cuenta." }
-                            busy = false
-                        }
-                    },
+                    onClick = { showDisconnectConfirmation = true },
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -758,6 +741,54 @@ private fun SocialConnectorCard(
                 }
             }
         }
+    }
+
+    if (showDisconnectConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showDisconnectConfirmation = false },
+            title = { Text("Desconectar cuenta") },
+            text = {
+                Text("Se desconectará ${accounts.firstOrNull()?.displayName ?: connector.displayName} de ${connector.displayName}. La acción eliminará la sesión local de ORION.")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            runCatching {
+                                val result = viewModel.dispatchConnectorAction(
+                                    ConnectorAction(
+                                        connectorId = provider.connectorId,
+                                        operation = "disconnect_account",
+                                        arguments = mapOf("account_id" to accounts.first().id),
+                                        risk = ConnectorRisk.DESTRUCTIVE
+                                    ),
+                                    userRequestedExactAction = true,
+                                    userConfirmed = true
+                                )
+                                if (result !is ConnectorResult.Success) {
+                                    throw IllegalStateException((result as? ConnectorResult.Failure)?.safeMessage ?: "No se pudo desconectar la cuenta.")
+                                }
+                            }.onSuccess {
+                                accounts = emptyList()
+                                status = "Cuenta desconectada. Para volver a conectar, inicia una nueva autorización."
+                                SocialBrokerConnectionEvents.notifyChanged(provider)
+                                showDisconnectConfirmation = false
+                            }.onFailure {
+                                status = it.message ?: "No se pudo desconectar la cuenta."
+                            }
+                            busy = false
+                        }
+                    }
+                ) { Text("Desconectar") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showDisconnectConfirmation = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 
