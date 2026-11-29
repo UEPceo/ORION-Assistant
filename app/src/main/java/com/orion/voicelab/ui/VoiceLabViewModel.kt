@@ -3288,6 +3288,14 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     _uiState.update { it.copy(statusMessage = stage) }
                 }
 
+                override fun onModelLoadMetrics(recognizerLoadMs: Long, vadLoadMs: Long) {
+                    OrionCrashDiagnostics.recordStartupStage(
+                        appContext,
+                        "voice_model_timing",
+                        "moonshine_ms=$recognizerLoadMs silero_vad_ms=$vadLoadMs"
+                    )
+                }
+
                 override fun onModelsLoaded(loadTimeMs: Long) {
                     val begin = DeviceMetrics.snapshot(appContext, appContext.filesDir)
                     _uiState.update {
