@@ -145,23 +145,60 @@ class ConnectorActionGateTest {
     }
 
     @Test
-    fun socialConnectorsAreDeniedUntilProviderBrokerAndAdapterAreExplicitlyEnabled() {
+    fun registeredSocialOperationsAreAllowlistedAndWritesRequireConfirmation() {
         listOf(ConnectorId.INSTAGRAM, ConnectorId.TIKTOK, ConnectorId.YOUTUBE, ConnectorId.FACEBOOK).forEach { id ->
-            listOf(
-                ConnectorRisk.READ_ONLY,
-                ConnectorRisk.REVERSIBLE_WRITE,
-                ConnectorRisk.EXTERNAL_SIDE_EFFECT,
-                ConnectorRisk.DESTRUCTIVE
-            ).forEach { risk ->
+            listOf("list_accounts", "get_publish_status").forEach { operation ->
                 assertEquals(
-                    ConnectorAuthorizationDecision.DENY,
+                    ConnectorAuthorizationDecision.ALLOW,
                     ConnectorActionGate.evaluate(
-                        ConnectorAction(id, "publish_post", risk = risk),
+                        ConnectorAction(id, operation, risk = ConnectorRisk.READ_ONLY),
                         userRequestedExactAction = true,
                         connectorConnected = true
                     )
                 )
             }
+            listOf("create_publish_preview", "approve_publish").forEach { operation ->
+                assertEquals(
+                    ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION,
+                    ConnectorActionGate.evaluate(
+                        ConnectorAction(id, operation, risk = ConnectorRisk.REVERSIBLE_WRITE),
+                        userRequestedExactAction = true,
+                        connectorConnected = true
+                    )
+                )
+            }
+            assertEquals(
+                ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION,
+                ConnectorActionGate.evaluate(
+                    ConnectorAction(id, "publish", risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT),
+                    userRequestedExactAction = true,
+                    connectorConnected = true
+                )
+            )
+            assertEquals(
+                ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION,
+                ConnectorActionGate.evaluate(
+                    ConnectorAction(id, "disconnect_account", risk = ConnectorRisk.DESTRUCTIVE),
+                    userRequestedExactAction = true,
+                    connectorConnected = true
+                )
+            )
+            assertEquals(
+                ConnectorAuthorizationDecision.DENY,
+                ConnectorActionGate.evaluate(
+                    ConnectorAction(id, "publish_post", risk = ConnectorRisk.READ_ONLY),
+                    userRequestedExactAction = true,
+                    connectorConnected = true
+                )
+            )
+            assertEquals(
+                ConnectorAuthorizationDecision.DENY,
+                ConnectorActionGate.evaluate(
+                    ConnectorAction(id, "list_accounts", risk = ConnectorRisk.READ_ONLY),
+                    userRequestedExactAction = true,
+                    connectorConnected = false
+                )
+            )
         }
     }
 

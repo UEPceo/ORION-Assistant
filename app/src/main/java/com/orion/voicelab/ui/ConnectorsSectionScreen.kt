@@ -53,6 +53,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.connectors.AndroidKeystoreConnectorCredentialStore
 import com.orion.voicelab.connectors.ConnectorDescriptor
+import com.orion.voicelab.connectors.ConnectorAction
+import com.orion.voicelab.connectors.ConnectorRisk
+import com.orion.voicelab.connectors.ConnectorResult
 import com.orion.voicelab.connectors.SocialBrokerApiClient
 import com.orion.voicelab.connectors.SocialBrokerConnectionEvents
 import com.orion.voicelab.connectors.SocialBrokerProvider
@@ -354,7 +357,8 @@ fun ConnectorsSectionScreen(
                 SocialConnectorCard(
                     connector = connector,
                     provider = SocialBrokerProvider.valueOf(connector.id.name),
-                    api = socialBroker
+                    api = socialBroker,
+                    viewModel = viewModel
                 )
             } else {
                 ConnectorProviderCard(connector)
@@ -616,7 +620,8 @@ private fun SocialPublishingSecurityCard() {
 private fun SocialConnectorCard(
     connector: ConnectorDescriptor,
     provider: SocialBrokerProvider,
-    api: SocialBrokerApiClient
+    api: SocialBrokerApiClient,
+    viewModel: VoiceLabViewModel
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -625,6 +630,7 @@ private fun SocialConnectorCard(
     var busy by remember(provider) { mutableStateOf(false) }
     var configured by remember(provider) { mutableStateOf(false) }
     var status by remember(provider) { mutableStateOf("Comprobando configuración…") }
+    var showDisconnectConfirmation by remember(provider) { mutableStateOf(false) }
 
     val refresh: suspend () -> Unit = {
         configured = api.isConfigured()
@@ -635,16 +641,38 @@ private fun SocialConnectorCard(
             accounts = emptyList()
             status = "No conectado"
         } else {
-            runCatching { api.listAccounts(provider) }
-                .onSuccess { result ->
-                    accounts = result
-                    status = if (result.isEmpty()) "No conectado" else
-                        result.joinToString { it.displayName.ifBlank { provider.name } }
+            runCatching {
+                val result = viewModel.dispatchConnectorAction(
+                    ConnectorAction(
+                        connectorId = provider.connectorId,
+                        operation = "list_accounts",
+                        risk = ConnectorRisk.READ_ONLY
+                    ),
+                    userRequestedExactAction = true
+                )
+                val success = result as? ConnectorResult.Success
+                    ?: throw IllegalStateException((result as? ConnectorResult.Failure)?.safeMessage ?: "No se pudieron consultar las cuentas.")
+                val accountData = org.json.JSONArray(success.externalId ?: "[]")
+                (0 until accountData.length()).map { index ->
+                    val item = accountData.getJSONObject(index)
+                    com.orion.voicelab.connectors.SocialBrokerAccount(
+                        id = item.getString("id"),
+                        provider = provider,
+                        providerAccountId = item.getString("providerAccountId"),
+                        displayName = item.getString("displayName"),
+                        scopes = item.optJSONArray("scopes")?.let { scopes ->
+                            (0 until scopes.length()).map { scopeIndex -> scopes.getString(scopeIndex) }
+                        }.orEmpty()
+                    )
                 }
-                .onFailure {
-                    accounts = emptyList()
-                    status = it.message ?: "No se pudo consultar la conexión."
-                }
+            }.onSuccess { result ->
+                accounts = result
+                status = if (result.isEmpty()) "No conectado" else
+                    result.joinToString { it.displayName.ifBlank { provider.name } }
+            }.onFailure {
+                accounts = emptyList()
+                status = it.message ?: "No se pudo consultar la conexión."
+            }
         }
     }
 
@@ -691,7 +719,7 @@ private fun SocialConnectorCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        SocialPublishControls(provider = provider, accountId = account.id, api = api)
+                        SocialPublishControls(provider = provider, accountId = account.id, viewModel = viewModel)
                     }
                 }
             }
@@ -704,25 +732,7 @@ private fun SocialConnectorCard(
             }
             if (accounts.isNotEmpty()) {
                 OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            runCatching {
-                                api.disconnect(provider, accounts.first().id)
-                                api.listAccounts(provider)
-                            }.onSuccess { remaining ->
-                                    accounts = remaining
-                                    status = if (remaining.isEmpty()) {
-                                        "Todas las cuentas de este proveedor están desconectadas."
-                                    } else {
-                                        "Cuenta desconectada. Quedan ${remaining.size} destinos vinculados."
-                                    }
-                                    SocialBrokerConnectionEvents.notifyChanged(provider)
-                                }
-                                .onFailure { status = it.message ?: "No se pudo desconectar la cuenta." }
-                            busy = false
-                        }
-                    },
+                    onClick = { showDisconnectConfirmation = true },
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -754,6 +764,54 @@ private fun SocialConnectorCard(
             }
         }
     }
+
+    if (showDisconnectConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showDisconnectConfirmation = false },
+            title = { Text("Desconectar cuenta") },
+            text = {
+                Text("Se desconectará ${accounts.firstOrNull()?.displayName ?: connector.displayName} de ${connector.displayName}. La acción eliminará la sesión local de ORION.")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            runCatching {
+                                val result = viewModel.dispatchConnectorAction(
+                                    ConnectorAction(
+                                        connectorId = provider.connectorId,
+                                        operation = "disconnect_account",
+                                        arguments = mapOf("account_id" to accounts.first().id),
+                                        risk = ConnectorRisk.DESTRUCTIVE
+                                    ),
+                                    userRequestedExactAction = true,
+                                    userConfirmed = true
+                                )
+                                if (result !is ConnectorResult.Success) {
+                                    throw IllegalStateException((result as? ConnectorResult.Failure)?.safeMessage ?: "No se pudo desconectar la cuenta.")
+                                }
+                            }.onSuccess {
+                                accounts = emptyList()
+                                status = "Cuenta desconectada. Para volver a conectar, inicia una nueva autorización."
+                                SocialBrokerConnectionEvents.notifyChanged(provider)
+                                showDisconnectConfirmation = false
+                            }.onFailure {
+                                status = it.message ?: "No se pudo desconectar la cuenta."
+                            }
+                            busy = false
+                        }
+                    }
+                ) { Text("Desconectar") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showDisconnectConfirmation = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
 }
 
 
@@ -761,7 +819,7 @@ private fun SocialConnectorCard(
 private fun SocialPublishControls(
     provider: SocialBrokerProvider,
     accountId: String,
-    api: SocialBrokerApiClient
+    viewModel: VoiceLabViewModel
 ) {
     val scope = rememberCoroutineScope()
     var text by remember(accountId) { mutableStateOf("") }
@@ -925,14 +983,29 @@ private fun SocialPublishControls(
                 scope.launch {
                     busy = true
                     status = "Generando vista previa…"
-                    runCatching { api.createPublishPreview(provider, accountId, buildContent()) }
-                        .onSuccess {
-                            preview = it
-                            status = "Revisa el destino y el contenido antes de autorizar."
-                        }
-                        .onFailure {
-                            status = it.message ?: "No se pudo preparar la publicación."
-                        }
+                    runCatching {
+                        val result = viewModel.dispatchConnectorAction(
+                            ConnectorAction(
+                                connectorId = provider.connectorId,
+                                operation = "create_publish_preview",
+                                arguments = mapOf(
+                                    "account_id" to accountId,
+                                    "content_json" to buildContent().toString()
+                                ),
+                                risk = ConnectorRisk.REVERSIBLE_WRITE
+                            ),
+                            userRequestedExactAction = true,
+                            userConfirmed = true
+                        )
+                        val success = result as? ConnectorResult.Success
+                            ?: throw IllegalStateException((result as? ConnectorResult.Failure)?.safeMessage ?: "No se pudo preparar la vista previa.")
+                        JSONObject(success.externalId ?: throw IllegalStateException("El dispatcher no devolvió la vista previa."))
+                    }.onSuccess {
+                        preview = it
+                        status = "Revisa el destino y el contenido antes de autorizar."
+                    }.onFailure {
+                        status = it.message ?: "No se pudo preparar la publicación."
+                    }
                     busy = false
                 }
             },
@@ -951,16 +1024,27 @@ private fun SocialPublishControls(
                 onClick = {
                     scope.launch {
                         busy = true
-                        runCatching { api.getPublishStatus(provider, pendingReceiptId!!) }
-                            .onSuccess { receipt ->
-                                status = when (receipt.optString("status")) {
-                                    "PUBLISHED" -> "TikTok ha completado la publicación."
-                                    "FAILED" -> "TikTok ha rechazado la publicación."
-                                    else -> "TikTok sigue procesando el vídeo."
-                                }
-                                if (receipt.optString("status") != "PENDING") pendingReceiptId = null
+                        runCatching {
+                            val result = viewModel.dispatchConnectorAction(
+                                ConnectorAction(
+                                    connectorId = provider.connectorId,
+                                    operation = "get_publish_status",
+                                    arguments = mapOf("idempotency_key" to pendingReceiptId!!),
+                                    risk = ConnectorRisk.READ_ONLY
+                                ),
+                                userRequestedExactAction = true
+                            )
+                            val success = result as? ConnectorResult.Success
+                                ?: throw IllegalStateException((result as? ConnectorResult.Failure)?.safeMessage ?: "No se pudo consultar el estado.")
+                            JSONObject(success.externalId ?: "{}")
+                        }.onSuccess { receipt ->
+                            status = when (receipt.optString("status")) {
+                                "PUBLISHED" -> "TikTok ha completado la publicación."
+                                "FAILED" -> "TikTok ha rechazado la publicación."
+                                else -> "TikTok sigue procesando el vídeo."
                             }
-                            .onFailure { status = it.message ?: "No se pudo consultar el estado." }
+                            if (receipt.optString("status") != "PENDING") pendingReceiptId = null
+                        }.onFailure { status = it.message ?: "No se pudo consultar el estado." }
                         busy = false
                     }
                 },
@@ -1002,13 +1086,34 @@ private fun SocialPublishControls(
                         scope.launch {
                             busy = true
                             runCatching {
-                                val approval = api.approvePublish(
-                                    provider,
-                                    current.getString("draftId"),
-                                    current.getString("contentHash"),
+                                val approvalResult = viewModel.dispatchConnectorAction(
+                                    ConnectorAction(
+                                        connectorId = provider.connectorId,
+                                        operation = "approve_publish",
+                                        arguments = mapOf(
+                                            "draft_id" to current.getString("draftId"),
+                                            "content_hash" to current.getString("contentHash")
+                                        ),
+                                        risk = ConnectorRisk.REVERSIBLE_WRITE
+                                    ),
+                                    userRequestedExactAction = true,
                                     userConfirmed = true
                                 )
-                                api.publish(provider, approval.getString("approvalId"))
+                                val approval = approvalResult as? ConnectorResult.Success
+                                    ?: throw IllegalStateException((approvalResult as? ConnectorResult.Failure)?.safeMessage ?: "No se pudo aprobar la vista previa.")
+                                val publishResult = viewModel.dispatchConnectorAction(
+                                    ConnectorAction(
+                                        connectorId = provider.connectorId,
+                                        operation = "publish",
+                                        arguments = mapOf("approval_id" to approval.externalId.orEmpty()),
+                                        risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT
+                                    ),
+                                    userRequestedExactAction = true,
+                                    userConfirmed = true
+                                )
+                                val published = publishResult as? ConnectorResult.Success
+                                    ?: throw IllegalStateException((publishResult as? ConnectorResult.Failure)?.safeMessage ?: "La plataforma no pudo completar la publicación.")
+                                JSONObject(published.externalId ?: "{}")
                             }.onSuccess { receipt ->
                                 pendingReceiptId = receipt.optString("idempotencyKey").takeIf { it.isNotBlank() && receipt.optString("status") == "PENDING" }
                                 status = when (receipt.optString("status")) {

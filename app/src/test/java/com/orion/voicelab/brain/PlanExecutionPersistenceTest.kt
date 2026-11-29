@@ -161,4 +161,38 @@ class PlanExecutionPersistenceTest {
         assertTrue(parsed is PlanProposalParseResult.Invalid)
     }
 
+
+
+    @Test
+    fun plannerCanReadSocialAccountsAndPublishStatusButCannotPublishWithoutPreviewWorkflow() {
+        val safeReads = """
+            {
+              "goal":"Consultar cuentas sociales y estado de publicación",
+              "steps":[
+                {
+                  "id":"accounts","kind":"CONNECTOR_READ","title":"Listar cuentas","risk":"LOW",
+                  "connectorId":"INSTAGRAM","connectorOperation":"list_accounts","connectorArguments":{}
+                },
+                {
+                  "id":"status","kind":"CONNECTOR_READ","title":"Consultar estado","risk":"LOW",
+                  "connectorId":"TIKTOK","connectorOperation":"get_publish_status",
+                  "connectorArguments":{"idempotency_key":"receipt-12345678"}
+                }
+              ]
+            }
+        """.trimIndent()
+        assertTrue(PlanProposalParser.parse(safeReads, "social-reads") is PlanProposalParseResult.Valid)
+
+        val unreviewedWrite = """
+            {
+              "goal":"Publicar sin vista previa visible",
+              "steps":[{
+                "id":"publish","kind":"CONNECTOR_WRITE","title":"Publicar","risk":"HIGH",
+                "connectorId":"INSTAGRAM","connectorOperation":"publish",
+                "connectorArguments":{"approval_id":"approval-12345678"}
+              }]
+            }
+        """.trimIndent()
+        assertTrue(PlanProposalParser.parse(unreviewedWrite, "social-write-blocked") is PlanProposalParseResult.Invalid)
+    }
 }
