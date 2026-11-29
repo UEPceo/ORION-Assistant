@@ -615,6 +615,9 @@ private fun SocialConnectorCard(
         if (!configured) {
             accounts = emptyList()
             status = "Servicio OAuth pendiente de configurar."
+        } else if (!api.hasSession(provider)) {
+            accounts = emptyList()
+            status = "No conectado"
         } else {
             runCatching { api.listAccounts(provider) }
                 .onSuccess { result ->
@@ -685,10 +688,16 @@ private fun SocialConnectorCard(
                     onClick = {
                         scope.launch {
                             busy = true
-                            runCatching { api.disconnect(provider, accounts.first().id) }
-                                .onSuccess {
-                                    accounts = emptyList()
-                                    status = "Cuenta desconectada y sesión local eliminada."
+                            runCatching {
+                                api.disconnect(provider, accounts.first().id)
+                                api.listAccounts(provider)
+                            }.onSuccess { remaining ->
+                                    accounts = remaining
+                                    status = if (remaining.isEmpty()) {
+                                        "Todas las cuentas de este proveedor están desconectadas."
+                                    } else {
+                                        "Cuenta desconectada. Quedan ${remaining.size} destinos vinculados."
+                                    }
                                     SocialBrokerConnectionEvents.notifyChanged(provider)
                                 }
                                 .onFailure { status = it.message ?: "No se pudo desconectar la cuenta." }
