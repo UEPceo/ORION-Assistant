@@ -171,6 +171,18 @@ class SocialBrokerApiClient(
         )
     }
 
+    suspend fun getPublishStatus(
+        provider: SocialBrokerProvider,
+        idempotencyKey: String
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val session = readSession(provider)
+        request(
+            method = "GET",
+            path = "/v1/social/publish/${encodePathSegment(idempotencyKey)}/status",
+            sessionToken = session.first
+        )
+    }
+
     suspend fun disconnect(provider: SocialBrokerProvider, accountId: String) = withContext(Dispatchers.IO) {
         val session = readSession(provider)
         request(
