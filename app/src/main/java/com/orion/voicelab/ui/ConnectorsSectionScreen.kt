@@ -639,7 +639,7 @@ private fun SocialConnectorCard(
             accounts = emptyList()
             status = "No conectado"
         } else {
-            runCatching {
+            runCatchingCancellable {
                 val result = viewModel.dispatchConnectorAction(
                     ConnectorAction(
                         connectorId = provider.connectorId,
