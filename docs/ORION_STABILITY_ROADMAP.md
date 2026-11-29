@@ -49,6 +49,14 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - PR #28 (esta rama), head 66055f75a5c0ee1a86149a196a13d15b51dd8617: todos los workflows verdes. R8 minificado/JNI, Unit/Robolectric, APK debug y checks aislados correctos.
 - No se declara validación física. Los workflows prueban compilación y pruebas automatizadas, no el audio real del dispositivo.
 
+## Incidente crítico: cierre al activar micrófono (29-11-2026)
+
+- Reportado en prueba física: la aplicación se cierra al activar el micrófono. La estabilidad de voz queda bloqueada y no se considera resuelta.
+- PR #99 integrado en `main` (commit `121539c5d7073d48b19ec006893cf928acf00cc5`): añade breadcrumbs persistentes de arranque en el log privado para Moonshine, Silero VAD, preparación de AudioRecord y activación; muestra el estado en UI; captura `OutOfMemoryError` de inicialización y presenta mensaje recuperable.
+- CI del PR #99: APK debug, Unit/Robolectric, R8/JNI y checks aislados completados con éxito. Esto valida compilación y tests, no reproduce ni descarta el fallo en el Galaxy.
+- Artefacto diagnóstico del PR: SHA-256 APK `8c6db3382b9243ba00adaf50bf3e8d7988d2ec4e5e629f3b541179286117b985`. Esperar a build de `main` posterior al merge para considerar enlace de build oficial.
+- Siguiente paso: instalar build de `main`, intentar activar micrófono, y si vuelve a cerrarse reabrir ORION y exportar informe técnico. El último `STARTUP` en `orion_diagnostics.log` localiza la última fase alcanzada; `ApplicationExitInfo` puede revelar OOM, crash nativo o terminación del sistema.
+
 ## Pendiente
 
 - Mantener CI verde si hay nuevos commits de documentación o código.
