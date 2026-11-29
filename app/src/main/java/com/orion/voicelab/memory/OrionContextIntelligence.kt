@@ -606,10 +606,29 @@ object ContextPromptBuilder {
         for (msg in history.asReversed()) {
             if (msg.role == ChatRole.SYSTEM) continue
             if (chosen.size >= maxMessages) break
-            val msgChars = msg.content.length + 16
-            if (chosen.isNotEmpty() && chars + msgChars > maxChars) break
+
+            val remainingChars = maxChars - chars
+            if (remainingChars <= 16) break
+            val allowedContentChars = remainingChars - 16
+
+            if (msg.content.length > allowedContentChars) {
+                // A single oversized newest turn must not bypass the context budget.
+                // Keep its tail because the end usually contains the actual question or constraint.
+                if (chosen.isNotEmpty()) break
+                val clippedContent = when {
+                    allowedContentChars <= 0 -> ""
+                    allowedContentChars == 1 -> "…"
+                    else -> "…" + msg.content.takeLast(allowedContentChars - 1)
+                }
+                if (clippedContent.isNotBlank()) {
+                    chosen.addFirst(msg.copy(content = clippedContent))
+                    chars += clippedContent.length + 16
+                }
+                break
+            }
+
             chosen.addFirst(msg)
-            chars += msgChars
+            chars += msg.content.length + 16
         }
         return chosen.toList()
     }
