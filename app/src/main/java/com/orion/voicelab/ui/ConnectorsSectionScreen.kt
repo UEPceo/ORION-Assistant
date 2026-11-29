@@ -1146,7 +1146,7 @@ private fun SocialMediaPreview(mediaUrl: String, mediaType: String) {
         val host = runCatching { Uri.parse(mediaUrl).host }.getOrNull().orEmpty()
         Text(
             text = "Vídeo preparado para revisión" +
-                if (host.isNotBlank()) " · origen: $host" else "" +
+                (if (host.isNotBlank()) " · origen: $host" else "") +
                 ". ORION no descarga ni reproduce vídeos automáticamente en esta pantalla.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
