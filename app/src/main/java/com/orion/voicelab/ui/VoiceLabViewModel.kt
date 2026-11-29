@@ -991,11 +991,14 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             }
 
             override fun onTurnDiagnostic(turnId: Long, stage: String, detail: String) {
-                OrionCrashDiagnostics.recordVoiceEvent(
-                    appContext,
-                    "conversation_turn_stage",
-                    "turn=$turnId stage=$stage detail=$detail"
-                )
+                // Never perform file I/O on the microphone/audio callback thread.
+                viewModelScope.launch(Dispatchers.IO) {
+                    OrionCrashDiagnostics.recordVoiceEvent(
+                        appContext,
+                        "conversation_turn_stage",
+                        "turn=$turnId stage=$stage $detail"
+                    )
+                }
             }
 
             override fun onCallEnded() {
