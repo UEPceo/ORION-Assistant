@@ -138,15 +138,19 @@ object SupervisedImprovementPlanner {
             }
         }
         usageFeedback?.takeIf { it.hasEnoughFeedback && it.helpfulRate < MIN_ACCEPTABLE_HELPFUL_RATE }?.let { feedback ->
+            val leadingReasons = feedback.reasonCounts.entries
+                .sortedByDescending { it.value }
+                .take(2)
+                .joinToString(" · ") { "${it.key.label}: ${it.value}" }
             proposals += SupervisedImprovementProposal(
                 id = "usage-feedback:response-quality",
                 title = "Investigar la calidad de las respuestas según valoración de uso",
                 area = CapabilityArea.REASONING_AND_MODEL,
                 priority = if (feedback.helpfulRate < 0.45) ImprovementPriority.HIGH else ImprovementPriority.MEDIUM,
                 evidenceKind = ImprovementEvidenceKind.USER_FEEDBACK,
-                evidence = "${feedback.sampleCount} valoraciones explícitas en 30 días; ${feedback.unhelpfulCount} negativas; tasa útil ${(feedback.helpfulRate * 100).toInt()}%.",
+                evidence = "${feedback.sampleCount} valoraciones explícitas en 30 días; ${feedback.unhelpfulCount} negativas; tasa útil ${(feedback.helpfulRate * 100).toInt()}%." +\n                    if (leadingReasons.isBlank()) "" else " Motivos principales: $leadingReasons.",
                 rationale = "Las valoraciones negativas superan el umbral configurado. Es una señal de experiencia, no una prueba automática de error factual.",
-                recommendedTask = "Revisar una muestra de respuestas marcadas como poco útiles con el usuario, clasificar causas (inexactitud, falta de contexto, extensión, razonamiento o latencia) y añadir casos de regresión anonimizados. No reutilizar el texto de conversaciones ni entrenar pesos automáticamente.",
+                recommendedTask = "Priorizar los motivos observados (${leadingReasons.ifBlank { "aún sin clasificación" }}). Revisar una muestra con el usuario y añadir casos de regresión anonimizados. No reutilizar texto de conversaciones ni entrenar pesos automáticamente.",
                 acceptanceCriteria = listOf(
                     "Causa de insatisfacción confirmada por revisión humana",
                     "Conjunto de evaluación sin contenido personal identificable",
