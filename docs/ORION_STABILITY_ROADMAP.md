@@ -2,14 +2,14 @@
 
 Fecha de revisión: 2026-11-29  
 Rama base: `main`  
-Commit base auditado: `6ca36aab9e74b0d3180cacf16162d2478c473c1f`  
-Estado de esta intervención: PR #28 abierta en draft; no fusionada.
+Commit base de revisión: `87f79e5d68df2d5b0262ed7f1255c92a5f8e988a`  
+Estado: fase 0.8.2 integrada en `main` mediante PR #28. La validación en dispositivo físico sigue pendiente.
 
 ## Objetivo de fase
 
 Priorizar que ORION complete turnos de voz repetidos sin cierre del proceso, que TTS reproduzca el audio íntegro y que los errores de salida no interrumpan la respuesta textual. No modificar UI ni eliminar capacidades existentes.
 
-## Fase 0.8.2 — Audio playback reliability (en curso)
+## Fase 0.8.2 — Audio playback reliability (integrada; validación física pendiente)
 
 ### Cambios implementados en la rama
 
@@ -31,7 +31,7 @@ Archivo: `app/src/test/java/com/orion/voicelab/audio/AudioPlaybackEngineTest.kt`
 - Resultado cero, negativo, mayor que el solicitado y excepción.
 - Cancelación entre bloques.
 
-CI ejecutó `testDebugUnitTest` en el commit `ba78eb43712bb715b2ecefdd63edc75a7c769a0c`: **447 pruebas, 0 fallos, 0 omitidas, 12.687 s**. El reporte se subió como artefacto `ORION-test-reports` (run 46237446112). La ampliación de tests de drain y la protección de generation están pendientes de CI en el HEAD nuevo (19 pruebas específicas de AudioPlaybackEngine).
+CI del commit `51b8cb1479fd0adfbae626f1058e8ef33bf75f75` (PR #28): Unit/Robolectric, R8/JNI y APK debug completaron con éxito. Las pruebas específicas ampliadas de AudioPlaybackEngine también quedaron incluidas en la suite verde. Los artefactos se generaron; la comprobación de audio real aún requiere el teléfono.
 
 ### Criterios de salida de fase
 
@@ -43,7 +43,7 @@ CI ejecutó `testDebugUnitTest` en el commit `ba78eb43712bb715b2ecefdd63edc75a7c
 
 La fase no se considera terminada hasta cumplir la validación física; CI por sí solo no prueba la reproducción en un dispositivo real.
 
-## Auditoría de CI durante esta revisión
+## Auditoría de CI y cambios posteriores
 
 - PR #27 (episodic memory), head 890da133f9e51799a74405171f1a2634e1a51bc7: todos los workflows verdes (Unit/Robolectric, R8/JNI, APK debug y checks aislados). Se corrigieron los test builders para incluir migración 5→6 y el atributo includeSubdomains=false de IPs en network security XML.
 - PR #28 (esta rama), head 66055f75a5c0ee1a86149a196a13d15b51dd8617: todos los workflows verdes. R8 minificado/JNI, Unit/Robolectric, APK debug y checks aislados correctos.
@@ -52,6 +52,7 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 ## Pendiente
 
 - Mantener CI verde si hay nuevos commits de documentación o código.
+- Revisar la nueva compilación de debug en `main` y descargar/verificar el APK, sin confundir un artefacto CI con una versión validada en el teléfono.
 - Probar físicamente el audio y exportar el informe de diagnóstico.
 - Auditar por separado `MainActivity.onStop()` / `VoiceLabViewModel.onAppBackgrounded()` con registros del dispositivo; no se ha demostrado que sean la causa del cierre.
 - Investigar cierres nativos/OOM con `ApplicationExitInfo`, PSS y trazas del último evento ASR → LLM → TTS → playback.
@@ -59,7 +60,7 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 
 ## Registro de cambios
 
-- Base remota auditada: `6ca36aab9e74b0d3180cacf16162d2478c473c1f`.
+- Base inicial de la fase: `6ca36aab9e74b0d3180cacf16162d2478c473c1f`.
 - Primer commit de implementación: `f8f96b5e02c1a08dd3e107844ab9695133d0c531` (AudioTrack).
 - Segundo commit: `c152976942a10d4216ec8d1b5ea983fcc9776b89` (errores TTS conservando texto).
 - Tercer commit: `41e7acf04a248f8475bb1dacf1f14cd7927a8cf4` (pruebas PCM iniciales).
@@ -72,4 +73,5 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - APK extraído y verificado: `app-debug.apk`, SHA-256 `dc9e29806594ce6a8fe14866d9847eb555e6cb4417d5fb5d3da5faef9fa789dc`.
 - Release minificado/R8/JNI: verde en el HEAD actual (run 46237781322).
 - Checks aislados: correctos (run 46237446143). 
+- PR #28 fusionada en `main`; commit de integración `322de065f6d1c8747b140606cd54c35710f51563`.
 - Validación física: pendiente.
