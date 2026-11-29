@@ -67,6 +67,7 @@ import com.orion.voicelab.data.VoiceLabUiState
 import com.orion.voicelab.engine.MoonshineModelManager
 import com.orion.voicelab.engine.OrionVoiceEngine
 import com.orion.voicelab.llm.LlamaCppLanguageModel
+import com.orion.voicelab.llm.InferenceBackendProbe
 import com.orion.voicelab.llm.HybridLanguageModel
 import com.orion.voicelab.llm.RemoteInferenceSettings
 import com.orion.voicelab.llm.ModelProfilePromptComposer
@@ -3437,6 +3438,9 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             appendLine(
                 "Modelos en RAM: ASR=${state.asrLoaded} · LLM=${state.llmLoaded} · TTS=${state.ttsLoaded}"
             )
+            appendLine("Backends de inferencia (detección, no benchmark):")
+            appendLine(runCatching { InferenceBackendProbe.inspect(appContext).asText() }
+                .getOrElse { "No se pudo detectar el backend: ${it.javaClass.simpleName}" })
             appendLine(
                 "Audio HW: captura=${hw.isCapturing} (silencio=${hw.isMuted}) · fuente=${hw.audioSourceName} @ ${hw.sampleRateHz} Hz · " +
                     "AEC=${hw.aecActive}/${hw.aecAvailable} · NS=${hw.nsActive}/${hw.nsAvailable} · " +
