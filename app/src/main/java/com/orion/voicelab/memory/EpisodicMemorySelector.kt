@@ -135,6 +135,10 @@ internal object EpisodicMemorySelector {
             "eso que", "lo que hablamos", "lo que acordamos", "te acuerdas",
             "lo que decidimos", "de que hablamos"
         ).any(normalizedQuery::contains)
+        val episodeGroups = episodes.groupBy {
+            it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" }
+        }
+
         if (isAnaphoricRecall && typeIntent != null) {
             // Resolve an explicit conversational reference through the requested
             // episode type, without inventing a topic or accepting unrelated evidence.
@@ -160,10 +164,6 @@ internal object EpisodicMemorySelector {
         val wantsOldest = listOf("primero", "inicial", "al principio", "antiguo", "antes").any(normalizedQuery::contains)
         val minimumTimestamp = episodes.minOfOrNull { it.timestampMs } ?: 0L
         val timeRange = (episodes.maxOfOrNull { it.timestampMs } ?: 0L) - minimumTimestamp
-        val episodeGroups = episodes.groupBy {
-            it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" }
-        }
-
         return episodeGroups.values.mapNotNull { messages ->
             // For an explicitly negative recall, score and return only messages that
             // contain negative evidence. A nearby affirmative statement in the same
