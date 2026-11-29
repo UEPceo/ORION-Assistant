@@ -121,6 +121,19 @@ internal object EpisodicMemorySelector {
                 (1.0 + (documentFrequency[token] ?: 0)))
         }
         val totalQueryWeight = tokenWeights.values.sum().coerceAtLeast(0.0001)
+        val normalizedQuery = normalize(query)
+        val typeIntent = when {
+            listOf("que decidimos", "decision", "acordamos", "que acordamos").any(normalizedQuery::contains) -> EpisodicType.DECISION
+            listOf("que prefiero", "mi preferencia", "me gusta", "prefiero").any(normalizedQuery::contains) -> EpisodicType.PREFERENCE
+            listOf("pendiente", "tarea", "que debo", "que tengo que hacer").any(normalizedQuery::contains) -> EpisodicType.TASK
+            listOf("que complete", "que termine", "que se hizo", "completado").any(normalizedQuery::contains) -> EpisodicType.COMPLETED_ACTION
+            listOf("que paso", "que ocurrio", "hecho", "cuando sucedio").any(normalizedQuery::contains) -> EpisodicType.FACT
+            else -> null
+        }
+        val wantsRecent = listOf("ultimo", "ultimos", "reciente", "recientemente", "actual", "ahora").any(normalizedQuery::contains)
+        val wantsOldest = listOf("primero", "inicial", "al principio", "antiguo", "antes").any(normalizedQuery::contains)
+        val minimumTimestamp = episodes.minOfOrNull { it.timestampMs } ?: 0L
+        val timeRange = (episodes.maxOfOrNull { it.timestampMs } ?: 0L) - minimumTimestamp
         val episodeGroups = episodes.groupBy {
             it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" }
         }
@@ -153,9 +166,19 @@ internal object EpisodicMemorySelector {
             if (!lexicalPass && !semanticPass) return@mapNotNull null
 
             val precision = lexicalMatches.size.toDouble() / evidenceTokens.size.coerceAtLeast(1)
+            val typeBonus = if (typeIntent != null && candidateMessages.any { it.episodeType == typeIntent }) 0.06 else 0.0
+            val timestamp = candidateMessages.maxOf { it.timestampMs }
+            val temporalPosition = if (timeRange > 0L) {
+                ((timestamp - minimumTimestamp).toDouble() / timeRange).coerceIn(0.0, 1.0)
+            } else 0.5
+            val temporalBonus = when {
+                wantsRecent -> temporalPosition * 0.05
+                wantsOldest -> (1.0 - temporalPosition) * 0.05
+                else -> 0.0
+            }
             val score = weightedLexicalCoverage * 0.70 + lexicalCoverage * 0.08 + precision * 0.10 +
                 (if (candidateMessages.any { it.role.name == "USER" }) 0.04 else 0.0) +
-                semanticCoverage * 0.15
+                semanticCoverage * 0.15 + typeBonus + temporalBonus
             val perMessage = candidateMessages.map { message ->
                 val messageTokens = tokens(message.text)
                 val matched = queryTokens.intersect(messageTokens)
