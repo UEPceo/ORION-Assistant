@@ -133,7 +133,8 @@ internal class PescaIABrowserSession(private val webView: WebView) {
         snapshot = page
         val controls = elements.take(100).joinToString("\n") { element ->
             val label = element.label.ifBlank { element.text }.ifBlank { element.tag }
-            "id=${element.nodeId}; tipo=${element.tag}; rol=${element.role}; etiqueta=${label.take(100)}; habilitado=${element.enabled}; editable=${element.editable}"
+            "id=${element.nodeId}; tipo=${element.tag}; rol=${element.role}; etiqueta=${label.take(100)}; habilitado=${element.enabled}; editable=${element.editable}" +
+                if (element.options.isEmpty()) "" else "; opciones=" + element.options.filter { it.enabled }.take(30).joinToString(", ") { "${it.label} [value=${it.value}]" }
         }
         return ConnectorResult.Success(
             "Página: ${page.title}\nURL: ${page.url}\npage_version=${page.version}\nControles detectados: ${elements.size}\n$controls\n\nTexto visible:\n${page.visibleText.take(4_000)}"
