@@ -48,7 +48,9 @@ class SocialBrokerApiClient(
             installationSecret = installationSecret(),
             body = JSONObject()
         )
-        response.getString("authorizationUrl").also(::requireHttps)
+        response.getString("authorizationUrl").also { authorizationUrl ->
+            requireProviderAuthorizationUrl(provider, authorizationUrl)
+        }
     }
 
     suspend fun consumeAppLink(uri: Uri): SocialBrokerAccount = withContext(Dispatchers.IO) {
@@ -203,16 +205,24 @@ class SocialBrokerApiClient(
     private fun brokerBaseUrl(): URL {
         require(baseUrl.isNotBlank()) { "El servicio social todavía no está configurado." }
         val url = URL(baseUrl)
-        require(url.protocol == "https" && url.host.isNotBlank() && url.userInfo == null) {
+        require(url.protocol == "https" && url.host.isNotBlank() && url.userInfo == null &&
+            url.query == null && url.ref == null && url.port in setOf(-1, 443)) {
             "La URL del servicio social debe usar HTTPS."
         }
         return url
     }
 
-    private fun requireHttps(value: String) {
+    private fun requireProviderAuthorizationUrl(provider: SocialBrokerProvider, value: String) {
         val url = URL(value)
-        require(url.protocol == "https" && url.host.isNotBlank() && url.userInfo == null) {
-            "El proveedor devolvió una URL de autorización no segura."
+        val expectedHost = when (provider) {
+            SocialBrokerProvider.INSTAGRAM -> "www.instagram.com"
+            SocialBrokerProvider.TIKTOK -> "www.tiktok.com"
+            SocialBrokerProvider.YOUTUBE -> "accounts.google.com"
+            SocialBrokerProvider.FACEBOOK -> "www.facebook.com"
+        }
+        require(url.protocol == "https" && url.host.equals(expectedHost, ignoreCase = true) &&
+            url.userInfo == null && url.port in setOf(-1, 443)) {
+            "El proveedor devolvió una URL de autorización no permitida."
         }
     }
 
