@@ -1,4 +1,4 @@
-import { decryptJson, encryptJson, randomToken, sha256 } from "./crypto.mjs";
+import { decryptJson, encryptJson, randomToken, sha256, validateEncryptionKey } from "./crypto.mjs";
 import { BrokerError } from "./broker.mjs";
 
 const DRAFT_TTL_MS = 10 * 60 * 1000;
@@ -27,7 +27,8 @@ export class SocialPublishingService {
     now = () => Date.now(),
     sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
   }) {
-    if (!broker || !repository || !encryptionKey) throw new Error("Broker, repository and encryption key are required");
+    if (!broker || !repository) throw new Error("Broker and repository are required");
+    validateEncryptionKey(encryptionKey);
     this.broker = broker;
     this.repository = repository;
     this.encryptionKey = encryptionKey;
