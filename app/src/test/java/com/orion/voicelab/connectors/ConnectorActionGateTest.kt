@@ -219,4 +219,112 @@ class ConnectorActionGateTest {
             )
         }
     }
+
+
+    @Test
+    fun vercelMutationsAreDeniedWithoutExactOwnerAuthorization() {
+        listOf(ConnectorRisk.REVERSIBLE_WRITE, ConnectorRisk.EXTERNAL_SIDE_EFFECT, ConnectorRisk.DESTRUCTIVE).forEach { risk ->
+            assertEquals(
+                ConnectorAuthorizationDecision.DENY,
+                ConnectorActionGate.evaluate(
+                    ConnectorAction(ConnectorId.VERCEL, "deploy", risk = risk),
+                    userRequestedExactAction = true,
+                    connectorConnected = true
+                )
+            )
+        }
+    }
+
+    @Test
+    fun exactVercelAuthorizationCreatesPermitBoundToOneOperationAndArgumentSet() {
+        val action = ConnectorAction(
+            ConnectorId.VERCEL,
+            "deploy",
+            arguments = mapOf("project_id" to "prj_123", "target" to "production"),
+            risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT
+        )
+        assertEquals(
+            ConnectorAuthorizationDecision.DENY,
+            ConnectorActionGate.evaluate(action, true, true)
+        )
+        val permit = VercelChangeAuthorization.issuePermit(
+            VercelChangeAuthorization.REQUIRED_PHRASE,
+            action
+        )
+        org.junit.Assert.assertNotNull(permit)
+        assertEquals(
+            ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION,
+            ConnectorActionGate.evaluate(
+                action,
+                userRequestedExactAction = true,
+                connectorConnected = true,
+                vercelMutationPermit = permit
+            )
+        )
+        assertEquals(
+            ConnectorAuthorizationDecision.DENY,
+            ConnectorActionGate.evaluate(
+                action.copy(arguments = action.arguments + ("project_id" to "prj_other")),
+                userRequestedExactAction = true,
+                connectorConnected = true,
+                vercelMutationPermit = permit
+            )
+        )
+    }
+
+    @Test
+    fun vercelReadOnlyMetadataIsAllowlistedAndUnknownOperationsAreDenied() {
+        assertEquals(
+            ConnectorAuthorizationDecision.ALLOW,
+            ConnectorActionGate.evaluate(
+                ConnectorAction(ConnectorId.VERCEL, "list_projects", risk = ConnectorRisk.READ_ONLY),
+                userRequestedExactAction = true,
+                connectorConnected = true
+            )
+        )
+        assertEquals(
+            ConnectorAuthorizationDecision.DENY,
+            ConnectorActionGate.evaluate(
+                ConnectorAction(ConnectorId.VERCEL, "get_environment_secret_values", risk = ConnectorRisk.READ_ONLY),
+                userRequestedExactAction = true,
+                connectorConnected = true
+            )
+        )
+    }
+
+    @Test
+    fun vercelAuthorizationPhraseMustBeTheEntireUnmodifiedUserMessage() {
+        assertEquals(
+            true,
+            VercelChangeAuthorization.isExplicitlyAuthorized("Cambio autorizado por Eduardo alamo García")
+        )
+        assertEquals(
+            false,
+            VercelChangeAuthorization.isExplicitlyAuthorized("Por favor: Cambio autorizado por Eduardo alamo García")
+        )
+        assertEquals(
+            false,
+            VercelChangeAuthorization.isExplicitlyAuthorized("Cambio autorizado por Eduardo Álamo García")
+        )
+        assertEquals(
+            false,
+            VercelChangeAuthorization.isExplicitlyAuthorized("Cambio autorizado por Eduardo alamo García ")
+        )
+    }
+
+
+    @Test
+    fun exactPhraseCannotCreatePermitForUnknownVercelOperation() {
+        val action = ConnectorAction(
+            ConnectorId.VERCEL,
+            "delete_all_resources",
+            arguments = mapOf("resource" to "everything"),
+            risk = ConnectorRisk.DESTRUCTIVE
+        )
+        assertEquals(
+            null,
+            VercelChangeAuthorization.issuePermit(VercelChangeAuthorization.REQUIRED_PHRASE, action)
+        )
+    }
+
 }

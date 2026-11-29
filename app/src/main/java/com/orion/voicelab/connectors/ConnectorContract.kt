@@ -12,7 +12,8 @@ enum class ConnectorId {
     ANDROID_NOTES,
     ANDROID_CALENDAR,
     GOOGLE_MAPS,
-    PESCAIA
+    PESCAIA,
+    VERCEL
 }
 
 enum class ConnectorConnectionState {

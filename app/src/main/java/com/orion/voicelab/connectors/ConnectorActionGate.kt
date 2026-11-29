@@ -24,15 +24,33 @@ object ConnectorActionGate {
             "list_commits", "list_workflow_runs", "list_files", "get_file"
         ),
         ConnectorId.GOOGLE_MAPS to setOf("search_place", "navigate"),
-        ConnectorId.PESCAIA to setOf("search_public", "inspect", "scroll")
+        ConnectorId.PESCAIA to setOf("search_public", "inspect", "scroll"),
+        ConnectorId.VERCEL to setOf("list_projects", "get_project_metadata", "list_deployments", "get_deployment_metadata")
     )
 
     fun evaluate(
         action: ConnectorAction,
         userRequestedExactAction: Boolean,
-        connectorConnected: Boolean
+        connectorConnected: Boolean,
+        vercelMutationPermit: VercelMutationPermit? = null,
+        nowMs: Long = System.currentTimeMillis()
     ): ConnectorAuthorizationDecision {
         if (!connectorConnected) return ConnectorAuthorizationDecision.DENY
+        if (action.connectorId == ConnectorId.VERCEL) {
+            if (action.risk == ConnectorRisk.READ_ONLY) {
+                if (!isReadOnlyOperation(ConnectorId.VERCEL, action.operation)) return ConnectorAuthorizationDecision.DENY
+                return if (userRequestedExactAction) ConnectorAuthorizationDecision.ALLOW
+                    else ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
+            }
+            return if (
+                action.operation.trim().lowercase() in VercelChangeAuthorization.ALLOWED_MUTATIONS &&
+                VercelChangeAuthorization.isValidPermit(vercelMutationPermit, action, nowMs)
+            ) {
+                ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
+            } else {
+                ConnectorAuthorizationDecision.DENY
+            }
+        }
 
         return when (action.risk) {
             ConnectorRisk.READ_ONLY -> {
