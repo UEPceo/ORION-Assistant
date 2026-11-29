@@ -248,7 +248,8 @@ object MemorySelector {
         recentHistory: List<ChatMessage>,
         allMemories: List<MemoryItem>,
         maxItems: Int = 6,
-        maxTotalChars: Int = 650
+        maxTotalChars: Int = 650,
+        nowMs: Long = System.currentTimeMillis()
     ): List<MemoryItem> {
         if (allMemories.isEmpty() || maxItems <= 0 || maxTotalChars <= 0) return emptyList()
 
@@ -293,6 +294,7 @@ object MemorySelector {
 
         val scored = allMemories.mapNotNull { item ->
             var score = item.importance * 0.45
+            score += freshnessBonus(item.category, item.updatedAtMs, nowMs)
             if (item.category == MemoryCategory.IDENTITY) {
                 score += 1.2
             }
