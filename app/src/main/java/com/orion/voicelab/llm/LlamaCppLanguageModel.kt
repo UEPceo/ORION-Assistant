@@ -240,6 +240,8 @@ class LlamaCppLanguageModel internal constructor(
 
     override fun isLoaded(): Boolean = contextIdRef.get() != null
 
+    override val isGenerating: Boolean get() = generating.get()
+
     override fun modelSizeMb(): Long =
         if (modelFile.isFile) modelFile.length() / (1024L * 1024L) else 0L
 
