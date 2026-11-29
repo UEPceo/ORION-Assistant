@@ -33,6 +33,12 @@ class OrionDatabaseEncryptionInstrumentedTest {
 
     @After fun tearDown() = cleanState()
 
+    @Test fun migrationRejectsInvalidPassphraseFormat() {
+        assertTrue(runCatching {
+            OrionDatabaseEncryption.encryptLegacyDatabaseIfNeeded(context, "not-a-key".toByteArray())
+        }.isFailure)
+    }
+
     @Test fun passphraseIsExactly64HexCharactersAndConcurrentCreationReturnsSameKey() {
         val executor = Executors.newFixedThreadPool(4)
         try {
