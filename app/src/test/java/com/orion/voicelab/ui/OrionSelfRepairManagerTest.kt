@@ -15,6 +15,7 @@ class OrionSelfRepairManagerTest {
     @Test
     fun cacheCleanupIsOnlySuggestedBelowTheLowStorageThreshold() {
         assertTrue(OrionSelfRepairManager.shouldCleanCache(299L * 1024L * 1024L))
+        assertFalse(OrionSelfRepairManager.shouldCleanCache(null))
         assertFalse(OrionSelfRepairManager.shouldCleanCache(300L * 1024L * 1024L))
         assertFalse(OrionSelfRepairManager.shouldCleanCache(2L * 1024L * 1024L * 1024L))
     }
