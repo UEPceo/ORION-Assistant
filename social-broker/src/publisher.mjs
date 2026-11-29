@@ -41,6 +41,9 @@ export class SocialPublishingService {
 
   async createPreview({ sessionToken, accountId, content }) {
     const session = await this.broker.requireSession(sessionToken);
+    if (!(await this.repository.consumeRateLimit(
+      `publish-preview:${session.installationId}`, Math.floor(this.now() / 60_000), 10
+    ))) throw new BrokerError("RATE_LIMITED", "Demasiadas vistas previas. Espera un minuto.", 429);
     const account = await this.broker.getAccountSummary({ sessionToken, accountId });
     const normalized = normalizeContent(account.provider, content, this.mediaSourceHosts);
     const contentHash = sha256(JSON.stringify(normalized));
@@ -71,6 +74,9 @@ export class SocialPublishingService {
   async approveDraft({ sessionToken, draftId, contentHash, userConfirmed }) {
     if (userConfirmed !== true) throw new BrokerError("APPROVAL_REQUIRED", "La publicación necesita confirmación expresa.");
     const session = await this.broker.requireSession(sessionToken);
+    if (!(await this.repository.consumeRateLimit(
+      `publish-approval:${session.installationId}`, Math.floor(this.now() / 60_000), 10
+    ))) throw new BrokerError("RATE_LIMITED", "Demasiadas aprobaciones. Espera un minuto.", 429);
     const draft = await this.repository.getDraft(draftId, session.ownerId, session.installationId);
     if (!draft || draft.expiresAt < this.now()) throw new BrokerError("DRAFT_EXPIRED", "La vista previa ha caducado.");
     if (!constantHashMatch(draft.contentHash, contentHash)) {
@@ -94,6 +100,9 @@ export class SocialPublishingService {
 
   async publish({ sessionToken, approvalId }) {
     const session = await this.broker.requireSession(sessionToken);
+    if (!(await this.repository.consumeRateLimit(
+      `publish-execute:${session.installationId}`, Math.floor(this.now() / 60_000), 5
+    ))) throw new BrokerError("RATE_LIMITED", "Has alcanzado el límite de publicaciones por minuto.", 429);
     const approval = await this.repository.getApproval(approvalId);
     if (!approval || approval.ownerId !== session.ownerId ||
         approval.installationId !== session.installationId ||
@@ -171,6 +180,9 @@ export class SocialPublishingService {
 
   async getPublishStatus({ sessionToken, idempotencyKey }) {
     const session = await this.broker.requireSession(sessionToken);
+    if (!(await this.repository.consumeRateLimit(
+      `tiktok-status:${session.installationId}`, Math.floor(this.now() / 60_000), 20
+    ))) throw new BrokerError("RATE_LIMITED", "Límite de consultas de estado alcanzado. Espera un minuto.", 429);
     if (!/^[A-Za-z0-9_-]{24,64}$/.test(String(idempotencyKey || ""))) {
       throw new BrokerError("INVALID_RECEIPT_ID", "Identificador de publicación no válido.");
     }
