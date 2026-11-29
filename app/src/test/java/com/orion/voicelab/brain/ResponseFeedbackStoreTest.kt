@@ -71,6 +71,8 @@ class ResponseFeedbackStoreTest {
         val now = 1_800_000_000_000L
         ResponseFeedbackStore.record(app, "old", helpful = true, responseDurationMs = 400L, nowMs = now - 31L * 24 * 60 * 60 * 1000)
         assertEquals(0, ResponseFeedbackStore.snapshot(app, now).sampleCount)
-        assertNull(ResponseFeedbackStore.feedbackFor(app, "unknown"))
+        val raw = app.getSharedPreferences("orion_response_feedback", 0).getString("entries", "[]").orEmpty()
+        assertFalse(raw.contains("old"))
+        assertNull(ResponseFeedbackStore.feedbackFor(app, "unknown", now))
     }
 }
