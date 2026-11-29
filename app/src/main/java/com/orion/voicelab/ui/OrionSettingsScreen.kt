@@ -70,6 +70,7 @@ import com.orion.voicelab.brain.CapabilityBaseline
 import com.orion.voicelab.brain.SupervisedImprovementPlanner
 import com.orion.voicelab.brain.DiagnosticFindingExtractor
 import com.orion.voicelab.brain.ResponseFeedbackStore
+import com.orion.voicelab.brain.ResponseFeedbackReason
 import com.orion.voicelab.OrionCrashDiagnostics
 import com.orion.voicelab.knowledge.KnowledgeReviewItem
 import com.orion.voicelab.knowledge.LearningDecision
@@ -223,6 +224,16 @@ fun OrionSettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (usageFeedback.reasonCounts.isNotEmpty()) {
+                val reasonSummary = usageFeedback.reasonCounts.entries
+                    .sortedByDescending { it.value }
+                    .joinToString(" · ") { "${it.key.label}: ${it.value}" }
+                Text(
+                    "Motivos indicados: $reasonSummary",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             if (usageFeedback.sampleCount > 0) {
                 TextButton(onClick = {
                     ResponseFeedbackStore.clear(context)
