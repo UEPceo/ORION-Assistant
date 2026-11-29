@@ -27,7 +27,23 @@ class ConversationSummaryHierarchyTest {
         assertTrue(longTerm.contains("No usar tokens en texto plano"))
         assertTrue(summary.contains("No usar tokens en texto plano"))
         assertFalse(summary.substringBefore("\nSession").contains("Sugiero guardar todos los tokens sin cifrar"))
-        assertTrue(summary.length <= 1_500)
+        assertTrue(summary.length <= 2_400)
+    }
+
+
+    @Test fun expandedLongTermBudgetRetainsMoreDistinctExplicitDecisions() {
+        val messages = (1..48).map { index ->
+            if (index <= 40 && index % 2 == 0) {
+                message(index, "USER", "Decidimos conservar la capacidad durable número $index dentro de la memoria de ORION.")
+            } else {
+                message(index, if (index % 2 == 0) "USER" else "ASSISTANT", "Seguimiento neutral $index.")
+            }
+        }
+        val summary = ConversationSummaryHierarchy.build(messages)
+        val longTerm = summary.substringBefore("\\nSession")
+        val retained = (2..40 step 2).count { longTerm.contains("número $it") }
+        assertTrue("Se deben conservar más decisiones que con el presupuesto anterior.", retained >= 4)
+        assertTrue(summary.length <= 2_400)
     }
 
     @Test fun recentAndSessionLayersPreferNewestMessagesWithinTheirBudgets() {
