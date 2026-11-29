@@ -1,6 +1,5 @@
 package com.orion.voicelab.connectors
 
-import android.net.Uri
 import org.json.JSONObject
 
 /**
@@ -125,7 +124,7 @@ internal object PescaIABrowserInteraction {
             .getOrDefault(candidate)
 
     fun isAllowedPageUrl(address: String): Boolean = runCatching {
-        val uri = Uri.parse(address)
+        val uri = java.net.URI(address)
         uri.scheme.equals("https", true) &&
             (uri.port == -1 || uri.port == 443) &&
             uri.host?.lowercase() in setOf("pescaisurfcasting.company", "www.pescaisurfcasting.company") &&
