@@ -11,6 +11,8 @@ class CrossDomainConceptGraphTest {
         assertTrue(CrossDomainConceptGraph.directConcepts("mareas").contains("fishing"))
         assertTrue(CrossDomainConceptGraph.directConcepts("wind").contains("weather"))
         assertTrue(CrossDomainConceptGraph.directConcepts("kotlin").contains("programming"))
+        assertTrue(CrossDomainConceptGraph.directConcepts("diseño").contains("creativity"))
+        assertTrue(CrossDomainConceptGraph.directConcepts("redes neuronales").contains("artificial_intelligence"))
     }
 
     @Test
@@ -28,6 +30,13 @@ class CrossDomainConceptGraphTest {
     }
 
     @Test
+    fun recognizesMultiwordConceptAliases() {
+        assertTrue(CrossDomainConceptGraph.conceptsForText("redes neuronales").contains("artificial_intelligence"))
+        assertTrue(CrossDomainConceptGraph.conceptsForText("inteligencia artificial").contains("artificial_intelligence"))
+        assertTrue(CrossDomainConceptGraph.conceptsForText("aprendizaje automático").contains("artificial_intelligence"))
+    }
+
+    @Test
     fun marketingConnectsToBusinessCommunicationDataWebAndCreativity() {
         assertTrue(CrossDomainConceptGraph.directConcepts("seo").contains("marketing"))
         val links = CrossDomainConceptGraph.associatedConcepts(setOf("marketing")).keys
@@ -39,6 +48,22 @@ class CrossDomainConceptGraphTest {
         assertTrue(CrossDomainConceptGraph.directConcepts("llm").contains("artificial_intelligence"))
         val links = CrossDomainConceptGraph.associatedConcepts(setOf("artificial_intelligence")).keys
         assertTrue(links.containsAll(setOf("programming", "mathematics", "data", "engineering", "multimedia")))
+    }
+
+    @Test
+    fun relatedConceptBoostIsBoundedAndOnlyUsesOneHopHints() {
+        val related = CrossDomainConceptGraph.relatedConceptsForText("marketing")
+        val useful = CrossDomainConceptGraph.relatedConceptBoost(
+            related,
+            "Métricas, creatividad y comunicación para mejorar una campaña."
+        )
+        val unrelated = CrossDomainConceptGraph.relatedConceptBoost(
+            related,
+            "Lubina, mareas y aparejos para pesca desde la playa."
+        )
+        assertTrue(useful > 0.0)
+        assertTrue(useful <= 0.06)
+        assertEquals(0.0, unrelated, 0.0001)
     }
 
     @Test
