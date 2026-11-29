@@ -114,3 +114,13 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - PR #103 integrada en `main` (merge commit `13e6c7ac66dcedfc1ff2a18cfc7bf62774c1d865`) simplificó «Más» y «Ajustes» mediante divulgación progresiva; las opciones técnicas siguen disponibles en «Ajustes avanzados».
 - La GPU/Vulkan detectada por el dispositivo no implica backend disponible en ORION. El wrapper llama.cpp 0.4.0 sigue CPU-only; Vulkan/OpenCL/LiteRT-LM requieren prototipo separado, artefactos fijados y benchmark real. No activar un backend experimental antes de estabilizar voz.
 
+
+
+## Build principal posterior a PR #104
+
+- HEAD de documentación/estabilidad: `f11a408f24ec82c8a074ab93e0d658c704e5f244`.
+- CI de `main`: quality run `46311173794` y APK debug run `46311173751`, ambos completados con éxito; Unit/Robolectric, R8/JNI, APK debug y checks aislados verdes.
+- Artefacto instalable de pruebas: `ORION-debug-apk`, artifact ID `15330316561`, APK SHA-256 `e12d9f285d427e3142a6e412365a6d03f36df2f8bbc02e3b0c472ea85eee9291`, tamaño 84,692,735 bytes.
+- Inspección del APK debug: bibliotecas ONNX Runtime y Sherpa JNI presentes para arm64-v8a y x86_64; `libonnxruntime.so` exporta `OrtGetApiBase@@VERS_1.28.2`.
+- El smoke APK release minificado también pasó R8/JNI (artifact ID `15329822595`); es un APK unsigned de validación y no debe instalarse como build de usuario.
+- La validación en el Samsung SM-A176B continúa pendiente. El APK debug anterior es candidato de prueba, no una versión certificada por prueba física.
