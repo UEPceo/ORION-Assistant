@@ -16,6 +16,7 @@ class HybridLanguageModel(
     override val contextWindowTokens: Int get() = if (remoteOnlyRequested()) 2048 else local.contextWindowTokens
     override val modelDisplayName: String get() = local.modelDisplayName
     override val modelLicense: String get() = local.modelLicense
+    override val isGenerating: Boolean get() = activeRemoteClient != null || local.isGenerating
 
     @Volatile private var activeRemoteClient: RemoteInferenceClient? = null
 
