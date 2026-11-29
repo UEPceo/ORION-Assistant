@@ -2010,10 +2010,10 @@ class VoiceLabUnitTest {
             override fun onSpeechDetectedChanged(detected: Boolean) {}
             override fun onAudioLevel(level: Float) {}
             override fun onTurnsUpdated(turns: List<ConversationTurn>) {}
-            override fun onUserTurnCommitted(turn: ConversationTurn) {
+            override suspend fun onUserTurnCommitted(turn: ConversationTurn) {
                 committedUserTexts.add(turn.text)
             }
-            override fun onAssistantTurnCommitted(turn: ConversationTurn) {
+            override suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {
                 committedAssistantTexts.add(turn.text)
                 assistantCommittedLatch.countDown()
             }
@@ -2502,7 +2502,7 @@ class VoiceLabUnitTest {
             override fun onSpeechDetectedChanged(detected: Boolean) {}
             override fun onAudioLevel(level: Float) {}
             override fun onTurnsUpdated(turns: List<ConversationTurn>) {}
-            override fun onAssistantTurnCommitted(turn: ConversationTurn) {
+            override suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {
                 if (committedCount.incrementAndGet() == 1) {
                     firstCommitted.complete(turn.text)
                 } else {
@@ -2617,7 +2617,7 @@ class VoiceLabUnitTest {
             override fun onSpeechDetectedChanged(detected: Boolean) {}
             override fun onAudioLevel(level: Float) {}
             override fun onTurnsUpdated(turns: List<ConversationTurn>) {}
-            override fun onAssistantTurnCommitted(turn: ConversationTurn) {
+            override suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {
                 assistantCommitted.complete(turn.text)
             }
             override fun onStreamingText(text: String) {}
