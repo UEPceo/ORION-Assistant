@@ -33,6 +33,13 @@ object ConnectorActionGate {
     ): ConnectorAuthorizationDecision {
         if (!connectorConnected) return ConnectorAuthorizationDecision.DENY
 
+        // Social providers stay deny-by-default until a reviewed OAuth broker and
+        // provider-specific publishing adapter are registered and explicitly allowlisted.
+        if (action.connectorId in setOf(
+                ConnectorId.INSTAGRAM, ConnectorId.TIKTOK, ConnectorId.YOUTUBE, ConnectorId.FACEBOOK
+            )
+        ) return ConnectorAuthorizationDecision.DENY
+
         return when (action.risk) {
             ConnectorRisk.READ_ONLY -> {
                 if (!isReadOnlyOperation(action.connectorId, action.operation)) {
