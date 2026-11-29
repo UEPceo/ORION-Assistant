@@ -14,7 +14,7 @@ class ConnectorDispatcher(
         action: ConnectorAction,
         userRequestedExactAction: Boolean,
         userConfirmed: Boolean = false,
-        vercelMutationAuthorized: Boolean = false
+        vercelMutationPermit: VercelMutationPermit? = null
     ): ConnectorResult {
         val connector = registry.get(action.connectorId)
             ?: return ConnectorResult.Failure(
@@ -32,7 +32,7 @@ class ConnectorDispatcher(
             action = action,
             userRequestedExactAction = userRequestedExactAction,
             connectorConnected = connected,
-            vercelMutationAuthorized = vercelMutationAuthorized
+            vercelMutationPermit = vercelMutationPermit
         )
 
         return when (decision) {
@@ -47,6 +47,15 @@ class ConnectorDispatcher(
                         prompt = confirmationPrompt(action)
                     )
                 } else {
+                    if (action.connectorId == ConnectorId.VERCEL &&
+                        action.risk != ConnectorRisk.READ_ONLY &&
+                        !VercelChangeAuthorization.consumePermit(vercelMutationPermit, action)
+                    ) {
+                        return ConnectorResult.Failure(
+                            safeMessage = "La autorización Vercel ha caducado, ya se ha utilizado o no coincide con esta operación.",
+                            retryable = false
+                        )
+                    }
                     executeSafely(connector, action)
                 }
             }
