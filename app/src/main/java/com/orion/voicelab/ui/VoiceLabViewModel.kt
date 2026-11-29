@@ -1496,7 +1496,10 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         if (!conversationEngine.isCallActive() && _uiState.value.conversationState == ConversationState.IDLE) {
             return
         }
-        conversationEngine.endCall(unloadModels = false)
+        conversationEngine.endCall(unloadModels = true)
+        _uiState.update {
+            it.copy(callStatusMessage = "Conversación finalizada. Modelos conservados en disco y liberados de RAM.")
+        }
     }
 
     fun toggleMute() {
@@ -3217,6 +3220,9 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         cancelDelayedVoiceConfirmJob(clearPending = false)
         if (conversationEngine.isCallActive()) {
             endCall()
+        } else if (!conversationEngine.isBusy()) {
+            // No mantener varios modelos nativos residentes mientras la app está en segundo plano.
+            conversationEngine.releaseLoadedModels()
         }
         if (engine.isRunning) {
             stopListening()

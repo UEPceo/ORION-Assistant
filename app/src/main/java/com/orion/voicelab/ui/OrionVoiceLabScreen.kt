@@ -1337,7 +1337,9 @@ private fun CallVoiceAndRamControls(
     ) {
         if (state.availableVoices.isNotEmpty()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 state.availableVoices.filter { it.isInstalled }.forEach { voice ->
@@ -1353,7 +1355,7 @@ private fun CallVoiceAndRamControls(
                             )
                         },
                         modifier = Modifier
-                            .weight(1f)
+                            .widthIn(min = 132.dp, max = 220.dp)
                             .heightIn(min = 48.dp)
                             .testTag("voice_chip_${voice.id}"),
                         colors = FilterChipDefaults.filterChipColors(
@@ -1511,82 +1513,75 @@ private fun VirtualCallBar(
             state.conversationState == ConversationState.PROCESSING
         )
 
-    Row(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        OutlinedButton(
-            onClick = onToggleMute,
-            enabled = state.isCallActive,
-            modifier = Modifier
-                .weight(0.9f)
-                .heightIn(min = 52.dp)
-                .minimumInteractiveComponentSize()
-                .testTag("call_mute_button"),
-            shape = MaterialTheme.shapes.small,
-            contentPadding = PaddingValues(horizontal = 8.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = if (state.isMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
-                contentDescription = stringResource(R.string.cd_mic_icon),
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = if (state.isMuted) {
-                    stringResource(R.string.call_unmute)
-                } else {
-                    stringResource(R.string.call_mute)
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        OutlinedButton(
-            onClick = onToggleSpeaker,
-            enabled = state.isCallActive,
-            modifier = Modifier
-                .weight(0.85f)
-                .heightIn(min = 52.dp)
-                .minimumInteractiveComponentSize()
-                .testTag("call_speaker_button"),
-            shape = MaterialTheme.shapes.small,
-            contentPadding = PaddingValues(horizontal = 6.dp),
-            border = BorderStroke(1.dp, if (state.isSpeakerEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
-        ) {
-            Icon(
-                imageVector = if (state.isSpeakerEnabled) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
-                contentDescription = "Altavoz",
-                modifier = Modifier.size(18.dp),
-                tint = if (state.isSpeakerEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(if (state.isSpeakerEnabled) "Altavoz" else "Audio", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            OutlinedButton(
+                onClick = onToggleMute,
+                enabled = state.isCallActive,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("call_mute_button"),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                shape = MaterialTheme.shapes.small
+            ) {
+                Icon(
+                    imageVector = if (state.isMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
+                    contentDescription = stringResource(R.string.cd_mic_icon),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(if (state.isMuted) "Activar micro" else "Silenciar", maxLines = 1)
+            }
+            OutlinedButton(
+                onClick = onToggleSpeaker,
+                enabled = state.isCallActive,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("call_speaker_button"),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                shape = MaterialTheme.shapes.small,
+                border = BorderStroke(
+                    1.dp,
+                    if (state.isSpeakerEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                )
+            ) {
+                Icon(
+                    imageVector = if (state.isSpeakerEnabled) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
+                    contentDescription = "Altavoz",
+                    modifier = Modifier.size(18.dp),
+                    tint = if (state.isSpeakerEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(if (state.isSpeakerEnabled) "Altavoz" else "Audio", maxLines = 1)
+            }
+            FilledTonalButton(
+                onClick = onInterrupt,
+                enabled = canInterrupt,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("call_interrupt_button"),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                shape = MaterialTheme.shapes.small
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PanTool,
+                    contentDescription = stringResource(R.string.cd_interrupt_icon),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Interrumpir", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
 
         Button(
             onClick = if (state.isCallActive) onEndCall else onStartCall,
             enabled = state.isCallActive || state.areAllConversationalModelsReady,
-            modifier = Modifier
-                .weight(1.35f)
-                .heightIn(min = 54.dp)
-                .minimumInteractiveComponentSize()
-                .testTag("call_primary_button"),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("call_primary_button"),
             shape = MaterialTheme.shapes.small,
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (state.isCallActive) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                contentColor = if (state.isCallActive) {
-                    MaterialTheme.colorScheme.onError
-                } else {
-                    MaterialTheme.colorScheme.onPrimary
-                }
+                containerColor = if (state.isCallActive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                contentColor = if (state.isCallActive) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
             )
         ) {
             Icon(
@@ -1594,37 +1589,10 @@ private fun VirtualCallBar(
                 contentDescription = stringResource(R.string.cd_call_icon),
                 modifier = Modifier.size(20.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (state.isCallActive) {
-                    stringResource(R.string.call_end)
-                } else {
-                    "Llamar a ${state.activeContact.name.ifBlank { "ORION" }}"
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        FilledTonalButton(
-            onClick = onInterrupt,
-            enabled = canInterrupt,
-            modifier = Modifier
-                .weight(0.95f)
-                .heightIn(min = 52.dp)
-                .minimumInteractiveComponentSize()
-                .testTag("call_interrupt_button"),
-            shape = MaterialTheme.shapes.small,
-            contentPadding = PaddingValues(horizontal = 8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.PanTool,
-                contentDescription = stringResource(R.string.cd_interrupt_icon),
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = stringResource(R.string.call_interrupt),
+                text = if (state.isCallActive) stringResource(R.string.call_end)
+                else "Iniciar conversación con ${state.activeContact.name.ifBlank { "ORION" }}",
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
