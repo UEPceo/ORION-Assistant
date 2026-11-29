@@ -32,14 +32,36 @@ object ConversationSummaryHierarchy {
     fun build(messages: List<ConversationMessageEntity>): String {
         if (messages.size <= DETAIL_WINDOW_MESSAGES) return ""
         val older = messages.dropLast(DETAIL_WINDOW_MESSAGES)
-        val recentLayer = older.takeLast(RECENT_LAYER_MESSAGES).filterNot { isSensitive(it.text) }
-        val sessionLayer = older.dropLast(RECENT_LAYER_MESSAGES).takeLast(SESSION_LAYER_MESSAGES).filterNot { isSensitive(it.text) }
-        val longTermLayer = older.asSequence()
+        // Keep the latest occurrence of repeated statements. Long-term facts take
+        // precedence over older session context, which takes precedence over recent context.
+        val longTermLayer = older.asReversed().asSequence()
             .filter { it.role == "USER" }
             .filter { durableSignal.containsMatchIn(it.text) }
             .filterNot { isSensitive(it.text) }
+            .distinctBy { deduplicationKey(it.role, it.text) }
+            .take(8)
             .toList()
-            .takeLast(8)
+            .asReversed()
+        val longTermKeys = longTermLayer.map { deduplicationKey(it.role, it.text) }.toSet()
+
+        val sessionLayer = older.dropLast(RECENT_LAYER_MESSAGES).takeLast(SESSION_LAYER_MESSAGES)
+            .filterNot { isSensitive(it.text) || deduplicationKey(it.role, it.text) in longTermKeys }
+            .asReversed()
+            .distinctBy { deduplicationKey(it.role, it.text) }
+            .toList()
+            .asReversed()
+        val sessionKeys = sessionLayer.map { deduplicationKey(it.role, it.text) }.toSet()
+
+        val recentLayer = older.takeLast(RECENT_LAYER_MESSAGES)
+            .filterNot {
+                isSensitive(it.text) ||
+                    deduplicationKey(it.role, it.text) in longTermKeys ||
+                    deduplicationKey(it.role, it.text) in sessionKeys
+            }
+            .asReversed()
+            .distinctBy { deduplicationKey(it.role, it.text) }
+            .toList()
+            .asReversed()
 
         val longTerm = render(longTermLayer, LONG_TERM_MAX_CHARS)
         val session = render(sessionLayer, SESSION_MAX_CHARS)
@@ -70,6 +92,12 @@ object ConversationSummaryHierarchy {
         }
         return lines.asReversed().joinToString(" | ")
     }
+
+    private fun deduplicationKey(role: String, text: String): String =
+        role + ":" + text.lowercase()
+            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
 
     private fun isSensitive(text: String): Boolean = sensitiveSignal.containsMatchIn(text)
 
