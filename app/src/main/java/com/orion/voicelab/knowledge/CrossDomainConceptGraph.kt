@@ -34,6 +34,12 @@ object CrossDomainConceptGraph {
         "web" to "security", "web" to "communication", "authentication" to "security", "security" to "law", "security" to "engineering",
         "mathematics" to "science", "mathematics" to "data", "science" to "engineering", "engineering" to "energy", "engineering" to "health",
         "data" to "finance", "finance" to "business", "business" to "communication", "business" to "creativity",
+        "marketing" to "business", "marketing" to "communication", "marketing" to "data",
+        "marketing" to "web", "marketing" to "creativity",
+        "artificial_intelligence" to "programming", "artificial_intelligence" to "mathematics",
+        "artificial_intelligence" to "data", "artificial_intelligence" to "engineering",
+        "artificial_intelligence" to "multimedia",
+        "multimedia" to "creativity", "multimedia" to "communication", "multimedia" to "programming",
         "communication" to "creativity", "creativity" to "engineering", "health" to "science",
         "law" to "business", "law" to "communication", "emergency" to "health", "emergency" to "communication", "emergency" to "geography"
     )
