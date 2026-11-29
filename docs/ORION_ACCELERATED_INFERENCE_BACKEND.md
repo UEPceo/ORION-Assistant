@@ -64,6 +64,21 @@ Medir con el mismo prompt, modelo, contexto y salida:
 
 La GPU solo será predeterminada si mejora el rendimiento útil sin degradar estabilidad, memoria o batería. La NPU solo se habilitará si el modelo y el SoC están oficialmente soportados y los resultados se reproducen.
 
+## Harness de benchmark reproducible
+
+Se incorpora un ejecutor manual de prueba corta basado en el contrato `LocalLanguageModel`, para evaluar futuras implementaciones sin modificar la selección del backend de producción:
+
+- Un calentamiento y cinco mediciones por defecto; ambos valores son configurables.
+- Prompt de sistema e historial idénticos en todas las repeticiones.
+- Registra tiempo de carga, primer token, duración total, tokens generados, throughput total y de decodificación.
+- Registra PSS antes/después de cada turno y estado térmico Android antes/después cuando la API lo permite.
+- El analizador compara medianas y rechaza configuraciones con distinta clave de modelo o distinta ventana de contexto.
+- Una mejora corta solo produce `CANDIDATE_FASTER_NEEDS_ENDURANCE_TEST`: exige al menos 10 % de mejora de latencia total, regresión del primer token no superior al 10 %, memoria adicional dentro del límite y ningún empeoramiento térmico observado. Nunca activa el backend automáticamente.
+- PSS antes/después no equivale a pico continuo de memoria; no se presenta como tal. El estado térmico tampoco equivale a temperatura de batería o SoC.
+- El ejecutor no debe correr en paralelo con ASR/TTS, no descarga el modelo y no altera el backend activo. La clase está preparada, pero todavía no está conectada a un botón o flujo de la interfaz; la integración en Diagnósticos será un paso separado tras validar CI.
+
+La aprobación final exige pruebas sostenidas de 5, 10 y 15 minutos, calidad equivalente, estabilidad de audio/interrupciones y consumo energético medido en dispositivo. Hasta entonces CPU sigue siendo la ruta predeterminada.
+
 ## Estado de entrega
 
 - Auditoría del wrapper CPU actual: completada.
