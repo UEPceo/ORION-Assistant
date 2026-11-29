@@ -200,12 +200,53 @@ class SocialBrokerApiClient(
 
     override suspend fun disconnect(provider: SocialBrokerProvider, accountId: String) = withContext(Dispatchers.IO) {
         val session = readSession(provider)
+        val accountsResponse = request(
+            method = "GET",
+            path = "/v1/social/accounts",
+            sessionToken = session.first
+        )
+        val remainingAccountId = (0 until (accountsResponse.optJSONArray("accounts")?.length() ?: 0))
+            .mapNotNull { accountsResponse.optJSONArray("accounts")?.optJSONObject(it) }
+            .firstOrNull {
+                it.optString("id") != accountId &&
+                    it.optString("provider").equals(provider.name, ignoreCase = true) &&
+                    it.optString("id").matches(Regex("[A-Za-z0-9_-]{8,128}"))
+            }?.optString("id")
+
         request(
             method = "DELETE",
             path = "/v1/social/accounts/${encodePathSegment(accountId)}",
             sessionToken = session.first
         )
-        credentialStore.delete(provider.connectorId)
+
+        // Keep the provider connected when other managed pages/channels remain.
+        if (remainingAccountId == null) {
+            credentialStore.delete(provider.connectorId)
+        } else {
+            runCatching {
+                val refreshed = request(
+                    method = "POST",
+                    path = "/v1/social/session/refresh",
+                    installationSecret = installationSecret(),
+                    body = JSONObject().put("accountId", remainingAccountId)
+                )
+                val nextToken = refreshed.getString("sessionToken")
+                require(nextToken.matches(Regex("[A-Za-z0-9_-]{32,128}")))
+                require(refreshed.optString("accountId") == remainingAccountId)
+                val expiresIn = refreshed.optLong("expiresIn", -1L)
+                require(expiresIn in 60L..3_600L)
+                credentialStore.save(
+                    provider.connectorId,
+                    JSONObject()
+                        .put("sessionToken", nextToken)
+                        .put("accountId", remainingAccountId)
+                        .put("expiresAt", System.currentTimeMillis() + expiresIn * 1_000L)
+                        .toString().toByteArray(Charsets.UTF_8)
+                )
+            }.onFailure {
+                credentialStore.delete(provider.connectorId)
+            }
+        }
     }
 
     override suspend fun hasSession(provider: SocialBrokerProvider): Boolean = withContext(Dispatchers.IO) {
