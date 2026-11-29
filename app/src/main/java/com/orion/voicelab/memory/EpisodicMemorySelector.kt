@@ -113,9 +113,16 @@ internal object EpisodicMemorySelector {
         }
 
         return episodeGroups.values.mapNotNull { messages ->
-            val evidenceText = messages.joinToString(" ") { it.text }
-            // Explicitly negative recall queries must not be answered from affirmative-only evidence.
-            if (queryNegated && messages.none { hasNegation(it.text) }) return@mapNotNull null
+            // For an explicitly negative recall, score and return only messages that
+            // contain negative evidence. A nearby affirmative statement in the same
+            // episode must not leak into the answer as if it answered the negative query.
+            val candidateMessages = if (queryNegated) {
+                messages.filter { hasNegation(it.text) }
+            } else {
+                messages
+            }
+            if (candidateMessages.isEmpty()) return@mapNotNull null
+            val evidenceText = candidateMessages.joinToString(" ") { it.text }
             val evidenceTokens = tokens(evidenceText)
             val lexicalMatches = queryTokens.intersect(evidenceTokens)
             val lexicalCoverage = lexicalMatches.size.toDouble() / queryTokens.size.coerceAtLeast(1)
@@ -133,9 +140,9 @@ internal object EpisodicMemorySelector {
 
             val precision = lexicalMatches.size.toDouble() / evidenceTokens.size.coerceAtLeast(1)
             val score = lexicalCoverage * 0.78 + precision * 0.12 +
-                (if (messages.any { it.role.name == "USER" }) 0.06 else 0.0) +
+                (if (candidateMessages.any { it.role.name == "USER" }) 0.06 else 0.0) +
                 semanticCoverage * 0.15
-            val perMessage = messages.map { message ->
+            val perMessage = candidateMessages.map { message ->
                 val messageTokens = tokens(message.text)
                 val matched = queryTokens.intersect(messageTokens)
                 val messageConcepts = queryConcepts.intersect(concepts(message.text))
@@ -151,7 +158,7 @@ internal object EpisodicMemorySelector {
                     .thenByDescending { it.semanticCoverage }
                     .thenByDescending { it.timestampMs }
             ).take(3).sortedBy { it.timestampMs }
-            Triple(selectedMessages, score, messages.maxOf { it.timestampMs })
+            Triple(selectedMessages, score, candidateMessages.maxOf { it.timestampMs })
         }.sortedWith(
             compareByDescending<Triple<List<EpisodeEvidence>, Double, Long>> { it.second }
                 .thenByDescending { it.third }
