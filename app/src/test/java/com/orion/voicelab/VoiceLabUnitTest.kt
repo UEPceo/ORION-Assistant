@@ -1942,7 +1942,7 @@ class VoiceLabUnitTest {
         assertTrue(ctx.systemPrompt.contains("Tu nombre es ORION."))
         assertTrue(ctx.systemPrompt.contains("Trata de usted"))
         assertTrue(ctx.systemPrompt.contains("nunca inventes hechos"))
-        assertTrue(ctx.systemPrompt.contains("Elena"))
+        assertFalse(ctx.systemPrompt.contains("Elena")) // unrelated project query must not inject identity memory
         assertTrue(ctx.systemPrompt.contains("motor Room para ORION offline"))
         assertTrue(ctx.systemPrompt.contains("Resumen previo"))
         assertEquals(2, ctx.recentHistory.size) // trimmed by 500 char budget
@@ -2247,7 +2247,7 @@ class VoiceLabUnitTest {
         assertTrue(ctx.systemPrompt.contains("Arquitecta Android"))
         assertTrue(ctx.systemPrompt.contains("complementa a ORION Prime (ORION Principal)"))
         assertTrue(ctx.systemPrompt.contains("Revisa código Kotlin y rendimiento offline en móviles."))
-        assertTrue(ctx.systemPrompt.contains("Luis"))
+        assertFalse(ctx.systemPrompt.contains("Luis")) // coworker setup does not make identity memory relevant
         assertTrue(ctx.systemPrompt.contains("Tutea de forma natural"))
     }
 
