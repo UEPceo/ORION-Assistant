@@ -648,7 +648,19 @@ class ConversationEngine internal constructor(
                 // A broken AudioTrack or synthesizer must never erase the model's answer.
                 val replyText = verifiedReply
                 if (replyText.isNotBlank()) {
-                    val assistantTurn = session.addAssistantMessage(replyText)
+                    val initialLatency = TurnLatencyMetrics(
+                        asrMs = asrResult.decodeMs,
+                        llmFirstTokenMs = llmResult.firstTokenMs,
+                        llmTotalMs = llmResult.totalMs,
+                        llmTokensGenerated = llmResult.tokensGenerated,
+                        llmTokensPerSec = llmResult.tokensPerSecond,
+                        llmDecodeTokensPerSec = llmResult.decodeTokensPerSecond,
+                        ttsSynthMs = 0L,
+                        synthesizedAudioMs = 0L,
+                        endToSpeechStartMs = (clockMs() - speechEndedMs).coerceAtLeast(0L),
+                        responseDurationMs = 0L
+                    )
+                    val assistantTurn = session.addAssistantMessage(replyText, initialLatency)
                     callbacks?.onTurnsUpdated(session.turnsSnapshot())
                     callbacks?.onAssistantTurnCommitted(assistantTurn)
                 }
