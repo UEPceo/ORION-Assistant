@@ -52,7 +52,8 @@ data class VoiceProfile(
     val modelDirectoryName: String = "",
     val modelFileName: String = "",
     val downloadUrl: String? = null,
-    val isInstalled: Boolean = true
+    val isInstalled: Boolean = true,
+    val speed: Float = 1.0f
 )
 
 enum class LocalModelKind {
