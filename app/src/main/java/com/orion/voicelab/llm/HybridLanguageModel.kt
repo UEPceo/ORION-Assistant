@@ -62,7 +62,8 @@ class HybridLanguageModel(
             userText = history.lastOrNull()?.content.orEmpty(),
             remoteConfiguredAndConsented = remoteAllowed
         )
-        val adaptiveSystemPrompt = systemPrompt + "\\n\\n" + AdaptiveReasoningPolicy.instruction(decision.taskClass)\n        val remotePreferred = config.mode == RemoteInferenceSettings.MODE_REMOTE_ONLY ||
+        val adaptiveSystemPrompt = systemPrompt + "\n\n" + AdaptiveReasoningPolicy.instruction(decision.taskClass)
+        val remotePreferred = config.mode == RemoteInferenceSettings.MODE_REMOTE_ONLY ||
             (config.mode == RemoteInferenceSettings.MODE_AUTO && decision.route == InferenceRoute.REMOTE)
         if (remoteAllowed && remotePreferred) {
             val client = RemoteInferenceClient(
