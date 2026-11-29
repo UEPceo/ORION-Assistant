@@ -67,6 +67,7 @@ import com.orion.voicelab.data.VoiceLabUiState
 import com.orion.voicelab.engine.MoonshineModelManager
 import com.orion.voicelab.engine.OrionVoiceEngine
 import com.orion.voicelab.llm.LlamaCppLanguageModel
+import com.orion.voicelab.llm.ContextWindowBudgetPolicy
 import com.orion.voicelab.llm.HybridLanguageModel
 import com.orion.voicelab.llm.RemoteInferenceSettings
 import com.orion.voicelab.llm.ModelProfilePromptComposer
@@ -344,10 +345,6 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     null
                 }
             }
-            val promptBundle = turnBrainContext?.let { context -> BrainPromptComposer.composeBundle(context) }
-            latestTurnBrainContext = promptBundle?.evidenceContext
-            val brainPrompt = promptBundle?.prompt
-                ?: "CONOCIMIENTO LOCAL NO DISPONIBLE EN ESTE TURNO: continúa la conversación con el contexto disponible, no afirmes haber consultado fuentes y comunica la limitación solo si afecta a la respuesta."
             val creativeSkill = CreativeSkillRouter.route(userText)
             val mediaStatus = when (creativeSkill) {
                 CreativeSkill.IMAGE_GENERATION -> configuredMediaRuntime().imageGenerationStatus()
@@ -376,10 +373,24 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 LanguageModelProfileCatalog.byId(languageModel.profileId) ?: LanguageModelProfileCatalog.profiles.first()
             )
             val planningGuidance = PlanningPromptComposer.compose(userText)
+            val fixedPromptChars = baseContext.systemPrompt.length + modelGuidance.length +
+                planningGuidance.length + creativeContext.length + selfKnowledgeContext.length + 120
+            val historyChars = baseContext.recentHistory.sumOf { it.content.length + 40 }
+            val evidenceBudget = ContextWindowBudgetPolicy.evidenceChars(
+                languageModel.contextWindowTokens,
+                fixedPromptChars,
+                historyChars
+            )
+            val promptBundle = turnBrainContext?.let { context ->
+                BrainPromptComposer.composeBundle(context, maxChars = evidenceBudget)
+            }
+            latestTurnBrainContext = promptBundle?.evidenceContext
+            val budgetedBrainPrompt = promptBundle?.prompt
+                ?: "CONOCIMIENTO LOCAL NO DISPONIBLE EN ESTE TURNO: continúa la conversación con el contexto disponible, no afirmes haber consultado fuentes y comunica la limitación solo si afecta a la respuesta."
             baseContext.copy(
                 systemPrompt = BrainTurnContextComposer.compose(
                     basePrompt = baseContext.systemPrompt,
-                    knowledgePrompt = brainPrompt,
+                    knowledgePrompt = budgetedBrainPrompt,
                     modelGuidance = modelGuidance,
                     planningGuidance = planningGuidance,
                     creativeContext = creativeContext,

@@ -31,6 +31,8 @@ data class LlmGenerationResult(
 
 interface LocalLanguageModel {
     val profileId: String get() = "lite"
+    /** Effective native context after RAM-based downscaling. */
+    val contextWindowTokens: Int get() = 2048
     val modelDisplayName: String
     val modelLicense: String
 
