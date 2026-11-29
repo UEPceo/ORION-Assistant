@@ -30,6 +30,37 @@ class SocialOrionConnectorTest {
     }
 
     @Test
+    fun accountMetadataHandoffIsBoundedAndStripsControlCharacters() = runBlocking {
+        val api = FakeSocialBroker()
+        api.accounts = (1..30).map { index ->
+            SocialBrokerAccount(
+                id = "account-${index.toString().padStart(8, '0')}",
+                provider = SocialBrokerProvider.INSTAGRAM,
+                providerAccountId = "provider-$index-" + "x".repeat(300),
+                displayName = "PescaIA\n" + "N".repeat(300),
+                scopes = (1..30).map { "scope-$it-" + "s".repeat(100) }
+            )
+        }
+        val connector = SocialOrionConnector(SocialBrokerProvider.INSTAGRAM, api)
+        val result = connector.execute(
+            ConnectorAction(
+                connectorId = ConnectorId.INSTAGRAM,
+                operation = "list_accounts",
+                risk = ConnectorRisk.READ_ONLY
+            )
+        ) as ConnectorResult.Success
+        val metadata = org.json.JSONArray(result.externalId!!)
+        assertEquals(10, metadata.length())
+        assertTrue(result.externalId.length <= 16_384)
+        assertTrue(result.summary.length <= 2_000)
+        val first = metadata.getJSONObject(0)
+        assertEquals(128, first.getString("providerAccountId").length)
+        assertEquals(128, first.getString("displayName").length)
+        assertEquals(12, first.getJSONArray("scopes").length())
+        assertTrue(!first.getString("displayName").contains("\\n"))
+    }
+
+    @Test
     fun previewHandoffContainsTheExactDraftAndContentHash() = runBlocking {
         val connector = SocialOrionConnector(SocialBrokerProvider.INSTAGRAM, FakeSocialBroker())
         val result = connector.execute(
@@ -102,11 +133,12 @@ class SocialOrionConnectorTest {
 
     private class FakeSocialBroker : SocialBrokerOperations {
         var publishCalls = 0
+        var accounts = listOf(
+            SocialBrokerAccount("account-12345678", SocialBrokerProvider.INSTAGRAM, "provider-id", "PescaIA", emptyList())
+        )
         override suspend fun isConfigured() = true
         override suspend fun hasSession(provider: SocialBrokerProvider) = true
-        override suspend fun listAccounts(provider: SocialBrokerProvider) = listOf(
-            SocialBrokerAccount("account-12345678", provider, "provider-id", "PescaIA", emptyList())
-        )
+        override suspend fun listAccounts(provider: SocialBrokerProvider) = accounts
         override suspend fun createPublishPreview(
             provider: SocialBrokerProvider,
             accountId: String,
