@@ -20,6 +20,7 @@ import com.orion.voicelab.tasks.AndroidTaskReminderScheduler
 import com.orion.voicelab.ui.OrionVoiceLabScreen
 import com.orion.voicelab.ui.VoiceLabViewModel
 import com.orion.voicelab.ui.theme.OrionTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -73,17 +74,18 @@ class MainActivity : ComponentActivity() {
     private fun handleSocialBrokerCallback(uri: Uri?) {
         if (uri?.path != "/social/connected") return
         lifecycleScope.launch {
-            runCatching {
+            try {
                 val store = AndroidKeystoreConnectorCredentialStore(applicationContext)
-                SocialBrokerApiClient(store).consumeAppLink(uri)
-            }.onSuccess { account ->
+                val account = SocialBrokerApiClient(store).consumeAppLink(uri)
                 SocialBrokerConnectionEvents.notifyChanged(account.provider)
                 Toast.makeText(
                     this@MainActivity,
                     "${account.provider.name}: cuenta conectada correctamente.",
                     Toast.LENGTH_LONG
                 ).show()
-            }.onFailure { error ->
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                 Toast.makeText(
                     this@MainActivity,
                     error.message ?: "No se pudo completar la conexión social.",
