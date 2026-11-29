@@ -473,15 +473,14 @@ Hasta superar esta puerta, clasificar la estabilidad de voz como **corrección d
 - El debug APK es un build de pruebas. No etiquetarlo como estable ni como release de producción hasta que el propietario complete los escenarios físicos del apartado 20.5 y devuelva el informe diagnóstico.
 
 
-### 20.7 APK debug más reciente de main (29-11-2026)
+### 20.7 APK debug más reciente con los cambios integrados (29-11-2026)
 
-- HEAD exacto: `ec5801135d3e271dfcaa8b28a9d15af91ea24025`.
-- CI: quality run `46311697109` y APK debug run `46311697083`, ambos completados con éxito. Unit/Robolectric, R8/JNI y compilación APK debug correctos.
-- Artefacto GitHub Actions: `ORION-debug-apk`, ID `15330665791`, ZIP de 82,579,653 bytes; APK extraído de 84,692,735 bytes.
-- SHA-256 APK: `809503e70071781d38423ff9a8bec22c293dd18d92f8aee168998af2eb4cbabe`.
-- Inspección binaria independiente con `readelf`: en `arm64-v8a` y `x86_64`, `libonnxruntime.so` exporta `OrtGetApiBase@@VERS_1.28.2`; `libsherpa-onnx-jni.so` y `libonnxruntime4j_jni.so` solicitan `OrtGetApiBase@VERS_1.28.2`. Se confirma que el APK actual conserva la alineación ABI de ONNX Runtime 1.28.2.
-- Archivo de pruebas generado en el entorno de trabajo: `/mnt/data/ORION-debug-main-ec580.apk`. Es un APK debug de validación, no una release estable ni certificación de ejecución en el Samsung.
-- Siguiente paso obligatorio: instalación y pruebas físicas del apartado 20.5. No es posible declarar resuelto el cierre al abrir el micrófono sin confirmar captura y transcripción reales en el SM-A176B.
+- El código de la PR #107, commit de rama `ed68f62ad554964c6cb0abd88164c12ee842e2f4`, fue integrado en `main` mediante merge `cd86399836e42d2e584aab56dfcb96654f0db2f9`. El APK de CI de la PR corresponde al mismo contenido de aplicación que quedó integrado.
+- CI de la PR #107: quality `46313215069`, APK debug `46313215104`, checks aislados `46313215080`; todos completados con éxito.
+- Artefacto `ORION-debug-apk`, ID `15330333345`; APK 84,692,683 bytes; SHA-256 `9e633c0f9e898ae098754cda702433f490d186c637a450e1f87d13bbf809f384`.
+- Inspección binaria independiente con `readelf`: en `arm64-v8a` y `x86_64`, `libonnxruntime.so` exporta `OrtGetApiBase@@VERS_1.28.2`; `libsherpa-onnx-jni.so` y `libonnxruntime4j_jni.so` solicitan `OrtGetApiBase@VERS_1.28.2`.
+- APK de pruebas, no release de producción. La prueba física en el Samsung SM-A176B sigue pendiente; no declarar solucionado el cierre del micrófono hasta completar el protocolo 20.5.
+
 
 
 ### 20.8 Endurecimiento final del diagnóstico y memoria (29-11-2026)
