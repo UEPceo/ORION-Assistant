@@ -600,7 +600,7 @@ object ContextPromptBuilder {
         maxMessages: Int,
         maxChars: Int
     ): List<ChatMessage> {
-        if (history.isEmpty() || maxMessages <= 0 || maxChars <= 0) return emptyList()
+        if (history.isEmpty() || maxMessages <= 0) return emptyList()
         val currentUserTurn = history.lastOrNull()?.takeIf { it.role == ChatRole.USER }
         val priorHistory = if (currentUserTurn != null) history.dropLast(1) else history
         val chosen = ArrayDeque<ChatMessage>()
