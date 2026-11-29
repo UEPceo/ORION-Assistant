@@ -99,6 +99,16 @@ object PlanProposalParser {
                     if (operation !in supportedReadOperations[connectorId].orEmpty()) {
                         return invalid("La operación $operation no está implementada para $connectorId.")
                     }
+                    if (connectorId == ConnectorId.PESCAIA && operation == "inspect") {
+                        val offset = arguments["offset"]?.toIntOrNull()
+                        val limit = arguments["limit"]?.toIntOrNull()
+                        val textOffset = arguments["text_offset"]?.toIntOrNull()
+                        val textLimit = arguments["text_limit"]?.toIntOrNull()
+                        if (offset != null && offset !in 0..500) return invalid("El offset DOM de $id debe estar entre 0 y 500.")
+                        if (limit != null && limit !in 1..100) return invalid("El límite DOM de $id debe estar entre 1 y 100.")
+                        if (textOffset != null && textOffset !in 0..12_000) return invalid("El offset de texto de $id no es válido.")
+                        if (textLimit != null && textLimit !in 1..4_000) return invalid("El límite de texto de $id no es válido.")
+                    }
                     val requiredArguments = when (connectorId to operation) {
                         ConnectorId.GMAIL to "search_messages" -> setOf("query")
                         ConnectorId.GMAIL to "get_message" -> setOf("message_id")
