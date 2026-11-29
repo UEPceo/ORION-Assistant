@@ -12,6 +12,15 @@ class MediaGenerationConsentExecutorTest {
   assertThrows(IllegalStateException::class.java) { runBlocking { executor.execute(pending.id,false,MediaGenerationRequest(pending.prompt)) } }
   Unit
  }
+ @Test fun providerMustPassLiveValidationAfterConsent()=runBlocking {
+  val gate=MediaGenerationConsentGate(nowEpochMs={100L})
+  val pending=gate.prepare(MediaGenerationKind.IMAGE,"comfyui-image","server","make an image")
+  val executor=MediaGenerationConsentExecutor(OrionMediaRuntime(),gate,{true})
+  val failure=assertThrows(IllegalStateException::class.java) {
+   runBlocking { executor.execute(pending.id,true,MediaGenerationRequest(pending.prompt)) }
+  }
+  assertTrue(failure.message.orEmpty().contains("comprobación real"))
+ }
  @Test fun networkMissingStopsAfterApprovalAndApprovalCannotBeReused(): Unit = runBlocking {
   val gate=MediaGenerationConsentGate(nowEpochMs={100L})
   val pending=gate.prepare(MediaGenerationKind.VIDEO,"remote","server","make video")

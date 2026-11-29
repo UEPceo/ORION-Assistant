@@ -26,8 +26,9 @@ internal object OrionDatabaseEncryption {
     private const val TEMP_SUFFIX = ".encrypted-tmp"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val GCM_TAG_BITS = 128
+    private val lock = Any()
 
-    fun getOrCreatePassphrase(context: Context): ByteArray {
+    fun getOrCreatePassphrase(context: Context): ByteArray = synchronized(lock) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val wrapped = prefs.getString(KEY_CIPHERTEXT, null)
         if (wrapped != null) return unwrap(wrapped)
@@ -39,7 +40,7 @@ internal object OrionDatabaseEncryption {
         val key = loadOrCreateWrappingKey()
         val random = ByteArray(32)
         SecureRandom().nextBytes(random)
-        val passphrase = random.joinToString("") { "%02x".format(it) }.toByteArray(Charsets.UTF_8)
+        val passphrase = random.joinToString("") { "%02x".format(it.toInt() and 0xff) }.toByteArray(Charsets.UTF_8)
         random.fill(0)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key)
@@ -49,7 +50,7 @@ internal object OrionDatabaseEncryption {
         check(prefs.edit().putString(KEY_CIPHERTEXT, encoded).commit()) {
             "No se pudo guardar de forma segura la clave de la base de datos."
         }
-        return passphrase
+        passphrase
     }
 
     private fun unwrap(encoded: String): ByteArray {
@@ -89,7 +90,8 @@ internal object OrionDatabaseEncryption {
      * Converts the old plaintext SQLite database in place using SQLCipher's sqlcipher_export.
      * The old file is retained until the encrypted replacement has been fully written and renamed.
      */
-    fun encryptLegacyDatabaseIfNeeded(context: Context, passphrase: ByteArray) {
+    fun encryptLegacyDatabaseIfNeeded(context: Context, passphrase: ByteArray) = synchronized(lock) {
+        require(String(passphrase, Charsets.UTF_8).matches(Regex("[0-9a-f]{64}"))) { "La clave SQLCipher debe ser hexadecimal de 64 caracteres." }
         val database = context.getDatabasePath(DB_NAME)
         val backup = File(database.parentFile, database.name + BACKUP_SUFFIX)
         val temporary = File(database.parentFile, database.name + TEMP_SUFFIX)
