@@ -82,6 +82,7 @@ object CrossDomainConceptGraph {
     fun relatedConceptsForText(text: String): Map<String, Double> =
         associatedConcepts(conceptsForText(text))
 
+    /** Ranking hint only: aggregate contribution is capped to avoid overpowering direct evidence. */
     fun relatedConceptBoost(
         relatedConcepts: Map<String, Double>,
         documentText: String
