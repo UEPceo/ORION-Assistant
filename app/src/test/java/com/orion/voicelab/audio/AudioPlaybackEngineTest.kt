@@ -45,8 +45,7 @@ class AudioPlaybackEngineTest {
 
         assertTrue(result)
         assertEquals(4_000, writtenSamples)
-        assertEquals(0, offsets.first())
-        assertEquals(4_000, offsets.last() + 777.coerceAtMost(4_000 - offsets.last()))
+        assertEquals(listOf(0, 777, 1_554, 2_331, 3_108, 3_885), offsets)
     }
 
     @Test
@@ -69,6 +68,17 @@ class AudioPlaybackEngineTest {
         assertFalse(writePcmSamples(10, { false }) { _, _ ->
             throw IllegalStateException("AudioTrack released")
         })
+    }
+
+    @Test
+    fun cancellationBeforeFirstChunkDoesNotCallWriter() {
+        var calls = 0
+
+        assertFalse(writePcmSamples(100, { true }) { _, _ ->
+            calls++
+            100
+        })
+        assertEquals(0, calls)
     }
 
     @Test
