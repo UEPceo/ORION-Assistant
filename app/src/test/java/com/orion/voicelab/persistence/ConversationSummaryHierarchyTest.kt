@@ -56,5 +56,21 @@ class ConversationSummaryHierarchyTest {
         role = role,
         text = text,
         createdAtMs = id * 1_000L
-    )
+    )    @Test fun sensitiveTopicMessagesAreExcludedFromRecentAndSessionSummaryLayers() {
+        val messages = (1..18).map { index ->
+            when (index) {
+                2 -> message(index, "USER", "Hablemos de mi diagnóstico médico y medicación.")
+                4 -> message(index, "USER", "Quiero guardar un dato sobre religión y política.")
+                else -> message(index, if (index % 2 == 0) "USER" else "ASSISTANT", "Contexto neutral $index.")
+            }
+        }
+        val summary = ConversationSummaryHierarchy.build(messages)
+        assertFalse(summary.contains("diagnóstico médico"))
+        assertFalse(summary.contains("medicación"))
+        assertFalse(summary.contains("religión"))
+        assertFalse(summary.contains("política"))
+        assertTrue(summary.contains("Contexto neutral"))
+    }
+
+
 }

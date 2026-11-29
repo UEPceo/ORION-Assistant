@@ -32,12 +32,12 @@ object ConversationSummaryHierarchy {
     fun build(messages: List<ConversationMessageEntity>): String {
         if (messages.size <= DETAIL_WINDOW_MESSAGES) return ""
         val older = messages.dropLast(DETAIL_WINDOW_MESSAGES)
-        val recentLayer = older.takeLast(RECENT_LAYER_MESSAGES)
-        val sessionLayer = older.dropLast(RECENT_LAYER_MESSAGES).takeLast(SESSION_LAYER_MESSAGES)
+        val recentLayer = older.takeLast(RECENT_LAYER_MESSAGES).filterNot { isSensitive(it.text) }
+        val sessionLayer = older.dropLast(RECENT_LAYER_MESSAGES).takeLast(SESSION_LAYER_MESSAGES).filterNot { isSensitive(it.text) }
         val longTermLayer = older.asSequence()
             .filter { it.role == "USER" }
             .filter { durableSignal.containsMatchIn(it.text) }
-            .filterNot { sensitiveSignal.containsMatchIn(it.text) }
+            .filterNot { isSensitive(it.text) }
             .toList()
             .takeLast(8)
 
@@ -70,6 +70,8 @@ object ConversationSummaryHierarchy {
         }
         return lines.asReversed().joinToString(" | ")
     }
+
+    private fun isSensitive(text: String): Boolean = sensitiveSignal.containsMatchIn(text)
 
     private fun sanitize(text: String): String = text
         .replace(emailPattern, "[email omitted]")
