@@ -207,3 +207,41 @@ test("OAuth connect attempts are rate limited per installation", async () => {
     error => error.code === "RATE_LIMITED" && error.status === 429
   );
 });
+
+
+test("session renewal requires the same installation and returns a short-lived session", async () => {
+  const repository = new MemoryBrokerRepository();
+  await repository.saveAccount({
+    id: "account-12345678",
+    ownerId: "owner-0001",
+    installationId: "install-0001",
+    provider: "YOUTUBE",
+    providerAccountId: "channel-1",
+    displayName: "Test channel",
+    scopes: [],
+    encryptedTokens: {},
+    createdAt: 1_000_000,
+    updatedAt: 1_000_000
+  });
+  const broker = new SocialOAuthBroker({
+    repository, providerConfigurations: config(), encryptionKey: key, appLinkBaseUrl,
+    now: () => 1_000_000
+  });
+  const refreshed = await broker.refreshSession({
+    ownerId: "owner-0001",
+    installationId: "install-0001",
+    accountId: "account-12345678"
+  });
+  assert.equal(refreshed.expiresIn, 900);
+  const session = await broker.requireSession(refreshed.sessionToken);
+  assert.equal(session.ownerId, "owner-0001");
+  assert.equal(session.installationId, "install-0001");
+  await assert.rejects(
+    broker.refreshSession({
+      ownerId: "owner-0001",
+      installationId: "another-install",
+      accountId: "account-12345678"
+    }),
+    error => error.code === "ACCOUNT_NOT_FOUND"
+  );
+});
