@@ -1,19 +1,26 @@
 package com.orion.voicelab
 
 import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.orion.voicelab.connectors.AndroidKeystoreConnectorCredentialStore
+import com.orion.voicelab.connectors.SocialBrokerApiClient
+import com.orion.voicelab.connectors.SocialBrokerConnectionEvents
 import com.orion.voicelab.tasks.AndroidTaskReminderScheduler
 import com.orion.voicelab.ui.OrionVoiceLabScreen
 import com.orion.voicelab.ui.VoiceLabViewModel
 import com.orion.voicelab.ui.theme.OrionTheme
+import kotlinx.coroutines.launch
 
 /**
  * ORION 0.7.1 — Personal Assistant & Task Management
@@ -40,6 +47,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        handleSocialBrokerCallback(intent?.data)
     }
 
     override fun onTrimMemory(level: Int) {
@@ -55,9 +63,33 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleSocialBrokerCallback(intent.data)
         val tab = intent.getStringExtra(AndroidTaskReminderScheduler.EXTRA_OPEN_TAB)
         if (!tab.isNullOrBlank()) {
             requestedInitialTab = tab
+        }
+    }
+
+    private fun handleSocialBrokerCallback(uri: Uri?) {
+        if (uri?.path != "/social/connected") return
+        lifecycleScope.launch {
+            runCatching {
+                val store = AndroidKeystoreConnectorCredentialStore(applicationContext)
+                SocialBrokerApiClient(store).consumeAppLink(uri)
+            }.onSuccess { account ->
+                SocialBrokerConnectionEvents.notifyChanged(account.provider)
+                Toast.makeText(
+                    this@MainActivity,
+                    "${account.provider.name}: cuenta conectada correctamente.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }.onFailure { error ->
+                Toast.makeText(
+                    this@MainActivity,
+                    error.message ?: "No se pudo completar la conexión social.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
