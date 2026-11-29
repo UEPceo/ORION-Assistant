@@ -71,5 +71,15 @@ object CrossDomainConceptGraph {
     fun relatedConceptsForText(text: String): Map<String, Double> =
         associatedConcepts(conceptsForText(text))
 
+    fun relatedConceptBoost(
+        relatedConcepts: Map<String, Double>,
+        documentText: String
+    ): Double {
+        val documentConcepts = conceptsForText(documentText)
+        return documentConcepts.intersect(relatedConcepts.keys).sumOf { concept ->
+            (relatedConcepts[concept] ?: 0.0) * 0.08
+        }.coerceAtMost(0.06)
+    }
+
     const val ASSOCIATION_WEIGHT = 0.24
 }
