@@ -51,11 +51,6 @@ class MainActivity : ComponentActivity() {
         handleSocialBrokerCallback(intent?.data)
     }
 
-    override fun onLowMemory() {
-        super.onLowMemory()
-        OrionCrashDiagnostics.recordLowMemory(applicationContext)
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
