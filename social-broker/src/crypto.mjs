@@ -17,9 +17,14 @@ export function constantTimeEqual(left, right) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function encryptJson(value, key) {
+export function validateEncryptionKey(key) {
   const rawKey = Buffer.isBuffer(key) ? key : Buffer.from(key, "base64");
   if (rawKey.length !== 32) throw new Error("TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes");
+  return rawKey;
+}
+
+export function encryptJson(value, key) {
+  const rawKey = validateEncryptionKey(key);
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", rawKey, iv);
   const ciphertext = Buffer.concat([
@@ -36,8 +41,7 @@ export function encryptJson(value, key) {
 
 export function decryptJson(envelope, key) {
   if (!envelope || envelope.version !== 1) throw new Error("Unsupported encrypted token envelope");
-  const rawKey = Buffer.isBuffer(key) ? key : Buffer.from(key, "base64");
-  if (rawKey.length !== 32) throw new Error("TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes");
+  const rawKey = validateEncryptionKey(key);
   const decipher = createDecipheriv("aes-256-gcm", rawKey, Buffer.from(envelope.iv, "base64url"));
   decipher.setAuthTag(Buffer.from(envelope.tag, "base64url"));
   const clear = Buffer.concat([
