@@ -49,7 +49,8 @@ object OrionSelfRepairManager {
         val findings: List<String>
     )
 
-    internal fun shouldCleanCache(availableBytes: Long): Boolean = availableBytes < LOW_STORAGE_THRESHOLD_BYTES
+    internal fun shouldCleanCache(availableBytes: Long?): Boolean =
+        availableBytes != null && availableBytes < LOW_STORAGE_THRESHOLD_BYTES
 
     fun hasValidatedInternet(context: Context): Boolean {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -67,7 +68,9 @@ object OrionSelfRepairManager {
         val findings = mutableListOf<String>()
         var removed = 0L
 
-        if (shouldCleanCache(before)) {
+        if (before == null) {
+            findings += "No se pudo verificar el espacio disponible. Por seguridad, no se limpia la caché."
+        } else if (shouldCleanCache(before)) {
             findings += "Almacenamiento bajo: ${before / MB} MB libres."
             removed = clearPrivateCache(app.cacheDir)
             findings += if (removed > 0L) {
@@ -98,8 +101,8 @@ object OrionSelfRepairManager {
 
         val after = availableBytes(app.filesDir)
         return Result(
-            freeStorageBeforeMb = before / MB,
-            freeStorageAfterMb = after / MB,
+            freeStorageBeforeMb = before?.div(MB) ?: -1L,
+            freeStorageAfterMb = after?.div(MB) ?: -1L,
             cacheBytesRemoved = removed,
             message = if (removed > 0L) {
                 "Reparación segura completada. Se ha liberado espacio sin modificar datos personales ni modelos."
@@ -110,9 +113,9 @@ object OrionSelfRepairManager {
         )
     }
 
-    private fun availableBytes(path: File): Long = runCatching {
+    private fun availableBytes(path: File): Long? = runCatching {
         StatFs(path.absolutePath).availableBytes
-    }.getOrDefault(0L)
+    }.getOrNull()
 
     private fun directoryBytes(directory: File): Long =
         directory.walkTopDown().filter { it.isFile }.sumOf { it.length() }
@@ -217,7 +220,7 @@ fun OrionSelfRepairSection(state: VoiceLabUiState) {
             result?.let { report ->
                 Text(report.message, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "Almacenamiento: ${report.freeStorageBeforeMb} MB antes · ${report.freeStorageAfterMb} MB después · caché liberada ${report.cacheBytesRemoved / (1024L * 1024L)} MB",
+                    "Almacenamiento: ${report.freeStorageBeforeMb.takeIf { it >= 0 }?.let { "$it MB" } ?: "N/D"} antes · ${report.freeStorageAfterMb.takeIf { it >= 0 }?.let { "$it MB" } ?: "N/D"} después · caché liberada ${report.cacheBytesRemoved / (1024L * 1024L)} MB",
                     style = MaterialTheme.typography.labelMedium
                 )
                 report.findings.forEach { finding ->
