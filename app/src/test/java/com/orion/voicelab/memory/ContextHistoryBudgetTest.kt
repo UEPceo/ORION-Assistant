@@ -65,6 +65,21 @@ class ContextHistoryBudgetTest {
     }
 
     @Test
+    fun currentUserTurnIsRetainedWhenHistoryBudgetIsZero() {
+        val latestText = "current question"
+        val selected = ContextPromptBuilder.trimHistoryToBudget(
+            history = listOf(
+                ChatMessage(ChatRole.ASSISTANT, "older answer"),
+                ChatMessage(ChatRole.USER, latestText)
+            ),
+            maxMessages = 4,
+            maxChars = 0
+        )
+
+        assertEquals(listOf(latestText), selected.map { it.content })
+    }
+
+    @Test
     fun systemOnlyHistoryReturnsNoMessages() {
         val selected = ContextPromptBuilder.trimHistoryToBudget(
             history = listOf(ChatMessage(ChatRole.SYSTEM, "system")),
