@@ -228,4 +228,21 @@ class AudioPlaybackEngineTest {
     }
 
 
+    @Test
+    fun drainCompletesImmediatelyWhenPlaybackHeadAlreadyReachedTarget() {
+        var sleeps = 0
+        assertTrue(
+            awaitPlaybackDrain(
+                targetFrames = 50L,
+                timeoutMs = 10L,
+                shouldContinue = { true },
+                playbackHeadFrames = { 50L },
+                elapsedRealtimeMs = { 0L },
+                sleep = { sleeps++; true }
+            )
+        )
+        assertEquals(0, sleeps)
+    }
+
+
 }
