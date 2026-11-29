@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
                 SocialBrokerConnectionEvents.notifyChanged(account.provider)
                 Toast.makeText(
                     this@MainActivity,
-                    "\${account.provider.name}: cuenta conectada correctamente.",
+                    "${account.provider.name}: cuenta conectada correctamente.",
                     Toast.LENGTH_LONG
                 ).show()
             }.onFailure { error ->
