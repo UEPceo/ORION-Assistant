@@ -38,6 +38,25 @@ class ModelMemoryPressurePolicyTest {
     }
 
     @Test
+    fun backgroundLevelFortyNeverReleasesModelsDuringCallOrInference() {
+        assertFalse(decide(trimLevel = ComponentCallbacks2.TRIM_MEMORY_BACKGROUND, callActive = true))
+        assertFalse(decide(trimLevel = ComponentCallbacks2.TRIM_MEMORY_BACKGROUND, inferenceActive = true))
+    }
+
+    @Test
+    fun lowMemorySignalReleasesOnlyWhenIdle() {
+        assertTrue(decide(lowMemory = true))
+        assertFalse(decide(lowMemory = true, callActive = true))
+        assertFalse(decide(lowMemory = true, inferenceActive = true))
+    }
+
+    @Test
+    fun ramThresholdIsStrictlyBelowSevenHundredMegabytes() {
+        assertTrue(decide(availableRamMb = 699))
+        assertFalse(decide(availableRamMb = 700))
+    }
+
+    @Test
     fun doesNotReleaseWhenNoModelsAreLoaded() {
         assertFalse(decide(anyModelLoaded = false))
     }
