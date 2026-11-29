@@ -18,7 +18,7 @@ class GoogleMapsOrionConnector(private val context: Context) : OrionConnector {
         ConnectorId.GOOGLE_MAPS,
         "Google Maps",
         "Buscar lugares y abrir navegación mediante intents de Android.",
-        setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ),
+        setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ, ConnectorCapability.CREATE, ConnectorCapability.UPDATE),
         true
     )
 
