@@ -596,7 +596,7 @@ private fun SocialPublishingSecurityCard() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "Antes de publicar, ORION mostrará cuenta, plataforma, texto, vídeo o imagen, privacidad y fecha. Cada publicación exigirá una aprobación independiente; conectar una cuenta no autoriza publicaciones futuras.",
+                "Antes de publicar, ORION mostrará cuenta, plataforma, contenido y privacidad. Cada publicación exigirá una aprobación independiente; conectar una cuenta no autoriza publicaciones futuras.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
