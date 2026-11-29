@@ -3468,11 +3468,12 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 appendLine(
                     String.format(
                         Locale.getDefault(),
-                        "Turnos llamada: %d · último ASR %d ms · LLM 1er token %d ms · %.1f tok/s · LLM total %d ms (media %d ms) · TTS %d ms (audio %d ms) · 1er audio %d ms · respuesta %d ms",
+                        "Turnos llamada: %d · último ASR %d ms · LLM TTFT %d ms · %.1f tok/s global · %.1f tok/s decode · LLM total %d ms (media %d ms) · TTS %d ms (audio %d ms) · 1er audio %d ms · respuesta %d ms",
                         callTel.llmTurnsCount,
                         callTel.lastAsrMs,
                         callTel.lastLlmFirstTokenMs,
                         callTel.lastLlmTokensPerSec,
+                        callTel.lastLlmDecodeTokensPerSec,
                         callTel.lastLlmTotalMs,
                         callTel.avgLlmMs,
                         callTel.lastTtsSynthMs,
