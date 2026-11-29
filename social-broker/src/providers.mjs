@@ -2,7 +2,7 @@ const common = {
   INSTAGRAM: {
     authorizationEndpoint: "https://www.instagram.com/oauth/authorize",
     tokenEndpoint: "https://api.instagram.com/oauth/access_token",
-    profileEndpoint: "https://graph.instagram.com/v21.0/me?fields=id,user_id,username",
+    profileEndpoint: "https://graph.instagram.com/v21.0/me?fields=user_id,username",
     revokeEndpoint: null,
     scopeSeparator: ",",
     scopes: ["instagram_business_basic", "instagram_business_content_publish"],
@@ -29,7 +29,7 @@ const common = {
     profileEndpoint: "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
     revokeEndpoint: "https://oauth2.googleapis.com/revoke",
     scopeSeparator: " ",
-    scopes: ["openid", "email", "profile", "https://www.googleapis.com/auth/youtube.upload"],
+    scopes: ["openid", "email", "profile", "https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/youtube.upload"],
     tokenMethod: "POST",
     tokenFormat: "form",
     profileIdField: "id",
