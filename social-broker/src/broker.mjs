@@ -414,6 +414,10 @@ export class SocialOAuthBroker {
   provider(provider) {
     const config = this.providers[provider];
     if (!config) throw new BrokerError("PROVIDER_NOT_CONFIGURED", "El proveedor aún no está configurado.", 503);
+    if (!isHttps(config.authorizationEndpoint) || !isHttps(config.tokenEndpoint) ||
+        !isHttps(config.redirectUri) || !config.clientId || !config.clientSecret) {
+      throw new BrokerError("PROVIDER_CONFIGURATION_INVALID", "La configuración OAuth del proveedor no es válida.", 503);
+    }
     return config;
   }
 
@@ -445,5 +449,10 @@ function requireIdentity(value, field) {
 }
 
 function isHttps(value) {
-  try { return new URL(value).protocol === "https:"; } catch { return false; }
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname) &&
+      !url.username && !url.password && (!url.port || url.port === "443") &&
+      !url.search && !url.hash;
+  } catch { return false; }
 }
