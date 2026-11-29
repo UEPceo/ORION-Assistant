@@ -376,9 +376,9 @@ class SocialBrokerApiClient(
     private companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
         const val READ_TIMEOUT_MS = 20_000
-        const val SOCIAL_PUBLISH_READ_TIMEOUT_MS = 45_000
-        // YouTube resumable upload is capped at 10 minutes server-side; leave transport margin.
-        const val YOUTUBE_UPLOAD_READ_TIMEOUT_MS = 11 * 60 * 1_000
+        // Broker-side media publishing can take up to 10 minutes; keep the Android socket alive.
+        const val SOCIAL_PUBLISH_READ_TIMEOUT_MS = 11 * 60 * 1_000
+        const val YOUTUBE_UPLOAD_READ_TIMEOUT_MS = SOCIAL_PUBLISH_READ_TIMEOUT_MS
         const val MAX_RESPONSE_BYTES = 64 * 1024
         const val SESSION_REFRESH_SKEW_MS = 60_000L
     }
