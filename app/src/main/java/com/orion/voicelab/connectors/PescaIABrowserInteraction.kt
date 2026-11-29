@@ -85,8 +85,8 @@ internal object PescaIABrowserInteraction {
             return (aria || labelled || e.getAttribute('title') || e.getAttribute('placeholder') || '').trim().slice(0,180);
           };
           const nodes = Array.from(document.querySelectorAll(
-            'a,button,input,select,textarea,[role="button"],[role="link"],[tabindex]'
-          )).filter(visible).slice(0,300);
+            'a,button,input,select,textarea,form,summary,[role],[tabindex],[contenteditable="true"]'
+          )).filter(visible).slice(0,500);
           nodes.forEach((e,i) => e.setAttribute('data-orion-node', String(i)));
           return JSON.stringify({
             url: location.href,
@@ -107,7 +107,7 @@ internal object PescaIABrowserInteraction {
 
     /** Node ids are snapshot-local; never accept raw CSS selectors from model output. */
     fun actionScript(request: Request): String? {
-        val nodeId = request.nodeId?.toIntOrNull()?.takeIf { it in 0..299 }
+        val nodeId = request.nodeId?.toIntOrNull()?.takeIf { it in 0..499 }
         if (request.kind !in setOf(ActionKind.SCROLL, ActionKind.INSPECT) && nodeId == null) return null
         val quotedValue = JSONObject.quote(request.value.orEmpty())
         val target = nodeId?.let { "document.querySelector('[data-orion-node=\"$it\"]')" } ?: "null"
