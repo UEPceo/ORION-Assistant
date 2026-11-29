@@ -846,7 +846,9 @@ class ConversationEngine internal constructor(
     }
 
     private fun reportTurnDiagnostic(turnId: Long, stage: String, detail: String = "") {
-        callbacks?.onTurnDiagnostic(turnId, stage, detail.take(240))
+        // Only numeric/boolean allowlisted metadata is persisted; never include transcript text.
+        val safeDetail = detail.replace(Regex("[^A-Za-z0-9_=;.-]"), "_").take(200)
+        callbacks?.onTurnDiagnostic(turnId, stage, safeDetail)
     }
 
     private fun updateAudioHardware(transform: (AudioHardwareStatus) -> AudioHardwareStatus) {
