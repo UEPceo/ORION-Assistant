@@ -31,31 +31,19 @@ object VercelChangeAuthorization {
         "run_function", "execute_function"
     )
 
-    private var pendingAuthorizationExpiresAtMs: Long = 0L
     private val issuedPermits = mutableMapOf<String, VercelMutationPermit>()
 
     fun isExplicitlyAuthorized(userMessage: String): Boolean =
         userMessage == REQUIRED_PHRASE
 
     @Synchronized
-    fun acceptAuthorizationMessage(
-        userMessage: String,
-        nowMs: Long = System.currentTimeMillis()
-    ): Boolean {
-        if (!isExplicitlyAuthorized(userMessage)) return false
-        pendingAuthorizationExpiresAtMs = nowMs + PERMIT_TTL_MS
-        return true
-    }
-
-    @Synchronized
     fun issuePermit(
+        authorizationMessage: String,
         action: ConnectorAction,
         nowMs: Long = System.currentTimeMillis()
     ): VercelMutationPermit? {
-        if (pendingAuthorizationExpiresAtMs < nowMs) {
-            pendingAuthorizationExpiresAtMs = 0L
-            return null
-        }
+        if (!isExplicitlyAuthorized(authorizationMessage)) return null
+        issuedPermits.entries.removeAll { it.value.expiresAtMs < nowMs }
         val operation = action.operation.trim().lowercase()
         if (action.connectorId != ConnectorId.VERCEL ||
             action.risk == ConnectorRisk.READ_ONLY ||
@@ -63,7 +51,6 @@ object VercelChangeAuthorization {
             action.arguments.isEmpty()
         ) return null
 
-        pendingAuthorizationExpiresAtMs = 0L
         val permit = VercelMutationPermit(
             operation = operation,
             argumentsHash = hashArguments(action.arguments),
