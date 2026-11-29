@@ -101,3 +101,5 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - No se cambia el proveedor, número de hilos, parámetros VAD ni el comportamiento de captura. Es instrumentación de bajo riesgo para medir antes de optimizar.
 
 - La misma instrumentación registra eventos de captura iniciada/detenida, frases reconocidas (solo duración, latencia y longitud; nunca el texto ni el audio) y errores recuperables. Esto permite saber si una sesión llegó a capturar audio y si el ASR devolvió frases, sin introducir contenido privado en el informe.
+
+- Se registra si el dispositivo ofrece AEC y Noise Suppressor y el ID de sesión de AudioRecord. No se activan los efectos en esta fase: el motor principal usa `VOICE_RECOGNITION` y cambiar la ruta/procesamiento antes de medir podría degradar ASR o introducir regresiones. La activación queda condicionada a pruebas A/B de voz real.
