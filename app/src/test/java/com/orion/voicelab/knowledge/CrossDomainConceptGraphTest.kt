@@ -49,6 +49,22 @@ class CrossDomainConceptGraphTest {
     }
 
     @Test
+    fun relatedConceptBoostIsBoundedAndOnlyUsesOneHopHints() {
+        val related = CrossDomainConceptGraph.relatedConceptsForText("marketing")
+        val useful = CrossDomainConceptGraph.relatedConceptBoost(
+            related,
+            "Métricas, creatividad y comunicación para mejorar una campaña."
+        )
+        val unrelated = CrossDomainConceptGraph.relatedConceptBoost(
+            related,
+            "Lubina, mareas y aparejos para pesca desde la playa."
+        )
+        assertTrue(useful > 0.0)
+        assertTrue(useful <= 0.06)
+        assertEquals(0.0, unrelated, 0.0001)
+    }
+
+    @Test
     fun associationsRemainLowConfidenceDiscoveryHints() {
         assertTrue(CrossDomainConceptGraph.ASSOCIATION_WEIGHT < 0.5)
         assertTrue(CrossDomainConceptGraph.ASSOCIATION_WEIGHT > 0.0)
