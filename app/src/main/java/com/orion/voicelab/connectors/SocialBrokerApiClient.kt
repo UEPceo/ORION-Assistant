@@ -55,7 +55,8 @@ class SocialBrokerApiClient(
 
     suspend fun consumeAppLink(uri: Uri): SocialBrokerAccount = withContext(Dispatchers.IO) {
         val base = brokerBaseUrl()
-        require(uri.scheme.equals("https", ignoreCase = true)) { "Retorno OAuth no seguro." }
+        require(uri.scheme.equals("https", ignoreCase = true) && uri.port in listOf(-1, 443) &&
+            uri.userInfo == null && uri.fragment == null) { "Retorno OAuth no seguro." }
         require(uri.host.equals(base.host, ignoreCase = true)) { "El dominio de retorno no coincide." }
         require(uri.path == "/social/connected") { "Ruta de retorno OAuth no válida." }
         val provider = SocialBrokerProvider.entries.firstOrNull {
@@ -263,7 +264,8 @@ class SocialBrokerApiClient(
         require(baseUrl.isNotBlank()) { "El servicio social todavía no está configurado." }
         val url = URL(baseUrl)
         require(url.protocol == "https" && url.host.isNotBlank() && url.userInfo == null &&
-            url.query == null && url.ref == null && url.port in setOf(-1, 443)) {
+            url.query == null && url.ref == null && url.port in setOf(-1, 443) &&
+            url.path.isNullOrBlank() || url.path == "/") {
             "La URL del servicio social debe usar HTTPS."
         }
         return url
