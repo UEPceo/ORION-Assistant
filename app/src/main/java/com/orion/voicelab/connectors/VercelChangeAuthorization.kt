@@ -36,6 +36,14 @@ object VercelChangeAuthorization {
     fun isExplicitlyAuthorized(userMessage: String): Boolean =
         userMessage == REQUIRED_PHRASE
 
+    fun isRecentAuthorizationMessage(
+        userMessage: String,
+        acceptedAtMs: Long,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean = isExplicitlyAuthorized(userMessage) &&
+        acceptedAtMs <= nowMs &&
+        nowMs - acceptedAtMs <= PERMIT_TTL_MS
+
     @Synchronized
     fun issuePermit(
         authorizationMessage: String,
