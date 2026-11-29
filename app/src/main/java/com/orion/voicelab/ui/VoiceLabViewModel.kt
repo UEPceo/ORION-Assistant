@@ -2198,7 +2198,10 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         if (pendingConfirmation != null) {
             val normalized = userText.trim().lowercase()
             if (normalized in setOf("sí", "si", "sí, confirma", "si confirma", "confirmo", "adelante", "hazlo")) {
-                val confirmed = connectorPermissionManager.confirm(userText) ?: return "La confirmación ha caducado. Solicita de nuevo la operación."
+                val confirmed = connectorPermissionManager.confirm(userText) ?: run {
+                    pendingVercelMutationPermit = null
+                    return "La confirmación ha caducado. Solicita de nuevo la operación."
+                }
                 val permit = pendingVercelMutationPermit.also { pendingVercelMutationPermit = null }
                 val result = connectorRuntime.dispatcher.dispatch(
                     action = confirmed,
