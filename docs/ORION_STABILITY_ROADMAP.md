@@ -145,7 +145,7 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 
 ## Presupuesto estricto del historial de contexto (29-11-2026)
 
-- Se corrige un caso límite en `ContextPromptBuilder.trimHistoryToBudget`: antes, si el mensaje más reciente superaba por sí solo `maxChars`, se añadía completo porque la comprobación solo actuaba cuando ya había mensajes seleccionados.
-- Ahora el presupuesto incluye el overhead por mensaje y se respeta incluso cuando el último turno es enorme. Si no cabe, se conserva un fragmento acotado del final del mensaje con marcador de truncado, priorizando la pregunta/restricción final.
-- Se añaden pruebas para el mensaje único sobredimensionado, la exclusión de SYSTEM, la retención de turnos recientes y el límite inferior del overhead.
-- No se cambia el tamaño global de contexto, el modelo ni el comportamiento de inferencia. Objetivo: evitar prompts fuera de presupuesto, presión de memoria y latencia impredecible en turnos largos.
+- Se corrige un caso límite en `ContextPromptBuilder.trimHistoryToBudget`: el mensaje actual del usuario se conserva íntegro, pero puede consumir por sí solo todo el presupuesto y dejar fuera el historial anterior.
+- El presupuesto de `maxChars` limita el contexto previo e incluye el overhead por mensaje; el turno actual se reserva completo porque `ChatPromptFormatter` aplica después el límite real de la ventana del modelo y rechaza mensajes actuales que no quepan.
+- Se añaden pruebas para el turno actual sobredimensionado, la exclusión de SYSTEM, la retención del historial dentro del presupuesto y el caso en que el turno actual consume todo el presupuesto.
+- No se trunca ni se pierde silenciosamente texto del usuario, no se cambia el tamaño global de contexto, el modelo ni la ruta de inferencia.
