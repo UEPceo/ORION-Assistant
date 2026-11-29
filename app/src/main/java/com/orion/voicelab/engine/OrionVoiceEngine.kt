@@ -38,6 +38,7 @@ class OrionVoiceEngine {
     interface Listener {
         fun onStartupStage(stage: String)
         fun onModelsLoaded(loadTimeMs: Long)
+        fun onModelLoadMetrics(recognizerLoadMs: Long, vadLoadMs: Long) {}
         fun onListeningStarted()
         fun onSpeechStateChanged(detected: Boolean)
         fun onAudioLevel(level: Float)
@@ -78,10 +79,14 @@ class OrionVoiceEngine {
                 listener.onStartupStage("Cargando reconocedor Moonshine (memoria nativa)…")
                 val loadStart = SystemClock.elapsedRealtime()
                 activeRecognizer = createRecognizer(modelDirectory)
+                val recognizerLoadMs = SystemClock.elapsedRealtime() - loadStart
                 recognizer = activeRecognizer
                 listener.onStartupStage("Inicializando detector de voz Silero…")
+                val vadLoadStart = SystemClock.elapsedRealtime()
                 vad = createVad(assets)
-                val loadTimeMs = SystemClock.elapsedRealtime() - loadStart
+                val vadLoadMs = SystemClock.elapsedRealtime() - vadLoadStart
+                val loadTimeMs = recognizerLoadMs + vadLoadMs
+                listener.onModelLoadMetrics(recognizerLoadMs, vadLoadMs)
                 listener.onModelsLoaded(loadTimeMs)
 
                 listener.onStartupStage("Preparando captura de micrófono…")
