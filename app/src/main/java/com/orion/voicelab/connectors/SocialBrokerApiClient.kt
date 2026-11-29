@@ -1,6 +1,5 @@
 package com.orion.voicelab.connectors
 
-import android.content.Context
 import android.net.Uri
 import com.orion.voicelab.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -32,11 +31,9 @@ data class SocialBrokerAccount(
  * Provider access and refresh tokens never enter Android.
  */
 class SocialBrokerApiClient(
-    context: Context,
     private val credentialStore: ConnectorCredentialStore,
     private val baseUrl: String = BuildConfig.ORION_SOCIAL_BROKER_BASE_URL
 ) {
-    private val appContext = context.applicationContext
 
     suspend fun beginConnection(provider: SocialBrokerProvider): String = withContext(Dispatchers.IO) {
         val response = request(
@@ -74,13 +71,24 @@ class SocialBrokerApiClient(
             .put("sessionToken", sessionToken)
             .put("accountId", accountId)
         credentialStore.save(provider.connectorId, stored.toString().toByteArray(Charsets.UTF_8))
+        val accountsResponse = request(
+            method = "GET",
+            path = "/v1/social/accounts",
+            sessionToken = sessionToken
+        )
+        val accounts = accountsResponse.optJSONArray("accounts") ?: JSONArray()
+        val account = (0 until accounts.length())
+            .mapNotNull(accounts::optJSONObject)
+            .firstOrNull { it.optString("id") == accountId }
+            ?: throw IllegalStateException("El proveedor autorizó la cuenta, pero ORION no pudo recuperar sus datos.")
+        val scopes = account.optJSONArray("scopes") ?: JSONArray()
 
         SocialBrokerAccount(
             id = accountId,
             provider = provider,
-            providerAccountId = accountId,
-            displayName = provider.name.lowercase().replaceFirstChar { it.uppercase() },
-            scopes = emptyList()
+            providerAccountId = account.optString("providerAccountId"),
+            displayName = account.optString("displayName"),
+            scopes = (0 until scopes.length()).mapNotNull { scopes.optString(it).takeIf(String::isNotBlank) }
         )
     }
 
