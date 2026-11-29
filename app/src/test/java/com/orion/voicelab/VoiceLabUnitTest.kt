@@ -2094,10 +2094,15 @@ class VoiceLabUnitTest {
             emit()
         }
 
-        override suspend fun getHistoricalEpisodeMessages(excludedConversationId: Long, limit: Int): List<ConversationEpisodeRow> =
+        override suspend fun getHistoricalEpisodeMessages(
+            excludedConversationId: Long,
+            limit: Int,
+            offset: Int
+        ): List<ConversationEpisodeRow> =
             messages.asSequence()
                 .filter { it.conversationId != excludedConversationId && it.text.trim().length >= 12 }
                 .sortedWith(compareByDescending<ConversationMessageEntity> { it.createdAtMs }.thenByDescending { it.id })
+                .drop(offset.coerceAtLeast(0))
                 .take(limit)
                 .mapNotNull { message ->
                     conversations[message.conversationId]?.let { conversation ->
