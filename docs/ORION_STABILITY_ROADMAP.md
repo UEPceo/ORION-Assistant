@@ -132,3 +132,11 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - Artefacto `ORION-debug-apk` ID `15330665791`; APK 84,692,735 bytes; SHA-256 `809503e70071781d38423ff9a8bec22c293dd18d92f8aee168998af2eb4cbabe`.
 - Verificación independiente `readelf`: las arquitecturas arm64-v8a y x86_64 incluyen ONNX Runtime 1.28.2; `libonnxruntime.so` exporta `OrtGetApiBase@@VERS_1.28.2`, y Sherpa JNI lo requiere como `OrtGetApiBase@VERS_1.28.2`.
 - La compatibilidad ELF del APK actual está confirmada. La activación del micrófono, transcripción repetida, segundo turno y pruebas de fondo en Samsung SM-A176B siguen pendientes de confirmación física.
+
+
+## Refuerzo de memoria, privacidad y ciclo de vida (29-11-2026)
+
+- PR #105 integrada (merge `e8dabbb1dfb65512faf4f1843745f073c333c28c`): cobertura de nivel Android 40, low-memory, llamada/inferencia activas y umbral 699/700 MB. Solo tests.
+- PR #106 integrada (merge `aa1fc01714ee051f6e2ead1b077f55814afa07c1`): allowlist cerrada de eventos y campos de telemetría de voz; valores numéricos/booleanos tipados; texto y PII descartados. Tests de privacidad verdes.
+- PR #107 integrada (merge `cd86399836e42d2e584aab56dfcb96654f0db2f9`): elimina la doble escritura de `onTrimMemory` y `onLowMemory` en MainActivity; OrionApplication queda como único origen de eventos y dispatcher.
+- Auditoría estática: al salir de primer plano, ORION detiene la escucha y finaliza su sesión conversacional activa sin borrar modelos de disco; antes de lanzar una llamada telefónica, libera el micrófono. Validación de comportamiento en llamadas/interrupciones/segundo plano aún requiere Samsung físico.
