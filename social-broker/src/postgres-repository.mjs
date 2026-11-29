@@ -8,6 +8,18 @@ export class PostgresBrokerRepository {
     this.pool = pool;
   }
 
+  async consumeRateLimit(bucketKey, windowStart, limit) {
+    const r = await this.pool.query(
+      `INSERT INTO social_api_rate_limits (bucket_key, window_start, request_count)
+       VALUES ($1,$2,1)
+       ON CONFLICT (bucket_key, window_start) DO UPDATE
+       SET request_count = social_api_rate_limits.request_count + 1
+       RETURNING request_count`,
+      [bucketKey, windowStart]
+    );
+    return Number(r.rows[0]?.request_count || 0) <= limit;
+  }
+
   async createTransaction(v) {
     await this.pool.query(
       `INSERT INTO social_oauth_transactions
