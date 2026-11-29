@@ -30,8 +30,16 @@ android {
             ?: System.getenv("ORION_SOCIAL_BROKER_BASE_URL").orEmpty()
         val socialBrokerUri = socialBrokerBaseUrl.takeIf { it.isNotBlank() }?.let {
             URI(it).also { uri ->
-                require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null) {
-                    "ORION_SOCIAL_BROKER_BASE_URL must be an HTTPS URL without user info"
+                require(
+                    uri.scheme == "https" &&
+                        !uri.host.isNullOrBlank() &&
+                        uri.userInfo == null &&
+                        uri.rawQuery == null &&
+                        uri.rawFragment == null &&
+                        uri.port in setOf(-1, 443) &&
+                        (uri.rawPath.isNullOrBlank() || uri.rawPath == "/")
+                ) {
+                    "ORION_SOCIAL_BROKER_BASE_URL must be an HTTPS origin without path, query, fragment or user info"
                 }
             }
         }

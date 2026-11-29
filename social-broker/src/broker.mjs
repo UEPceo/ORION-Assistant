@@ -112,12 +112,16 @@ export class SocialOAuthBroker {
     if (!repository) throw new Error("A durable broker repository is required");
     validateEncryptionKey(encryptionKey);
     if (!appLinkBaseUrl || !isHttps(appLinkBaseUrl)) throw new Error("A verified HTTPS app link base URL is required");
+    const appLinkUrl = new URL(appLinkBaseUrl);
+    if (appLinkUrl.pathname !== "/" || appLinkUrl.search || appLinkUrl.hash) {
+      throw new Error("The app link base URL must be an HTTPS origin without path, query or fragment");
+    }
     this.repository = repository;
     this.providers = providerConfigurations || {};
     this.encryptionKey = encryptionKey;
     this.fetch = fetchImpl;
     this.now = now;
-    this.appLinkBaseUrl = appLinkBaseUrl.replace(/\/$/, "");
+    this.appLinkBaseUrl = appLinkUrl.origin;
   }
 
   async beginConnection({ ownerId, provider, installationId }) {
@@ -264,7 +268,9 @@ export class SocialOAuthBroker {
   async getValidAccessToken({ sessionToken, accountId }) {
     const session = await this.requireSession(sessionToken);
     const account = await this.repository.getAccount(accountId, session.ownerId, session.installationId);
-    if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
+    if (!account || account.provider !== session.provider) {
+      throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
+    }
     const tokens = decryptJson(account.encryptedTokens, this.encryptionKey);
     if (tokens.accessExpiresAt > this.now() + 60_000) return tokens.accessToken;
     const refreshCredential = account.provider === "INSTAGRAM" ? tokens.accessToken : tokens.refreshToken;
@@ -317,14 +323,17 @@ export class SocialOAuthBroker {
   async getAccountSummary({ sessionToken, accountId }) {
     const session = await this.requireSession(sessionToken);
     const account = await this.repository.getAccount(accountId, session.ownerId, session.installationId);
-    if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
+    if (!account || account.provider !== session.provider) {
+      throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
+    }
     const { encryptedTokens, ...safe } = account;
     return safe;
   }
 
   async listAccounts(sessionToken) {
     const session = await this.requireSession(sessionToken);
-    return this.repository.listAccounts(session.ownerId, session.installationId);
+    const accounts = await this.repository.listAccounts(session.ownerId, session.installationId);
+    return accounts.filter(account => account.provider === session.provider);
   }
 
   async disconnect({ sessionToken, accountId }) {
@@ -332,7 +341,9 @@ export class SocialOAuthBroker {
     const account = await this.repository.getAccount(
       accountId, session.ownerId, session.installationId
     );
-    if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
+    if (!account || account.provider !== session.provider) {
+      throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
+    }
     const tokens = decryptJson(account.encryptedTokens, this.encryptionKey);
     await this.revokeProviderToken(account.provider, tokens.accessToken);
     await this.repository.deleteAccount(accountId, session.ownerId, session.installationId);
@@ -343,7 +354,11 @@ export class SocialOAuthBroker {
     if (!sessionToken || sessionToken.length > 256) throw new BrokerError("UNAUTHORIZED", "Sesión no válida.", 401);
     const session = await this.repository.getSession(sha256(sessionToken));
     if (!session || session.expiresAt < this.now()) throw new BrokerError("UNAUTHORIZED", "La sesión ha caducado.", 401);
-    return session;
+    const anchorAccount = await this.repository.getAccount(
+      session.accountId, session.ownerId, session.installationId
+    );
+    if (!anchorAccount) throw new BrokerError("UNAUTHORIZED", "La sesión ya no está vinculada a una cuenta activa.", 401);
+    return { ...session, provider: anchorAccount.provider };
   }
 
   async exchangeAuthorizationCode(config, code, codeVerifier) {
