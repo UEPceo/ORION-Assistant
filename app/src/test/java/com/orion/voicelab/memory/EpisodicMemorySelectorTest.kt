@@ -24,13 +24,11 @@ class EpisodicMemorySelectorTest {
             text = "La interfaz tendrá botones de navegación y un panel de ajustes.",
             timestampMs = 1_700_000_100_000L
         )
-
         val selected = EpisodicMemorySelector.select(
             "¿Qué decidimos sobre memoria local cifrada?",
             listOf(distractor, expected),
             maxResults = 2
         )
-
         assertEquals(12L, selected.first().conversationId)
         assertEquals(ChatRole.USER, selected.first().role)
         assertTrue(selected.first().text.contains("no enviar conversaciones"))
@@ -48,7 +46,6 @@ class EpisodicMemorySelectorTest {
                 timestampMs = 100L
             )
         )
-
         assertTrue(EpisodicMemorySelector.select("¿Qué acordamos sobre la base de datos?", episodes).isEmpty())
     }
 
@@ -61,9 +58,7 @@ class EpisodicMemorySelectorTest {
             text = "La migración de base de datos se ejecutó correctamente.",
             timestampMs = 500L
         )
-
         val selected = EpisodicMemorySelector.select("migración base de datos", listOf(episode))
-
         assertEquals(ChatRole.ASSISTANT, selected.single().role)
         assertEquals(4L, selected.single().conversationId)
     }
@@ -77,12 +72,10 @@ class EpisodicMemorySelectorTest {
             text = "Decidimos no enviar conversaciones privadas a servicios externos.",
             timestampMs = 900L
         )
-
         val selected = EpisodicMemorySelector.select(
             "¿Qué decidimos no enviar a servicios externos?",
             listOf(episode)
         )
-
         assertEquals(21L, selected.single().conversationId)
         assertTrue("no" in selected.single().matchedTerms)
     }
@@ -96,7 +89,6 @@ class EpisodicMemorySelectorTest {
             text = "Hablamos de una tarea pendiente.",
             timestampMs = 500L
         )
-
         assertTrue(EpisodicMemorySelector.select("¿Qué pasó?", listOf(episode)).isEmpty())
     }
 
@@ -108,9 +100,7 @@ class EpisodicMemorySelectorTest {
             EpisodeEvidence(44L, "Proyecto", ChatRole.USER, "También debemos revisar la migración del almacenamiento local.", 3_000L),
             EpisodeEvidence(45L, "Otro tema", ChatRole.USER, "Prefiero respuestas breves y directas.", 4_000L)
         )
-
         val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
-
         assertEquals(2, grouped.map { it.episodeId }.distinct().size)
         val projectEpisode = grouped.filter { it.conversationId == 44L }
         assertEquals(3, projectEpisode.size)
@@ -126,10 +116,70 @@ class EpisodicMemorySelectorTest {
             EpisodeEvidence(8L, "Conversación", ChatRole.USER, "Prefiero el modo sin conexión.", 1_000L),
             EpisodeEvidence(8L, "Conversación", ChatRole.USER, "Prefiero el modo con conexión.", 1_900_001L)
         )
-
         val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
-
         assertEquals(2, grouped.map { it.episodeId }.distinct().size)
     }
 
+    @Test
+    fun retrievesWeatherEpisodeThroughCuratedSemanticAliasWithoutClaimingLexicalCoverage() {
+        val episode = EpisodeEvidence(
+            conversationId = 31L,
+            conversationTitle = "Previsión",
+            role = ChatRole.USER,
+            text = "Mañana habrá viento fuerte en la costa.",
+            timestampMs = 1_000L
+        )
+        val selected = EpisodicMemorySelector.select("meteorología", listOf(episode))
+        assertEquals(31L, selected.single().conversationId)
+        assertEquals(0.0, selected.single().queryCoverage, 0.001)
+        assertEquals(1.0, selected.single().semanticCoverage, 0.001)
+        assertTrue("concept:weather" in selected.single().matchedTerms)
+    }
+
+    @Test
+    fun explicitNegativeRecallDoesNotSelectAffirmativeOnlyEpisode() {
+        val affirmative = EpisodeEvidence(
+            conversationId = 32L,
+            conversationTitle = "Envío",
+            role = ChatRole.USER,
+            text = "Decidimos enviar el informe a la oficina.",
+            timestampMs = 1_000L
+        )
+        assertTrue(EpisodicMemorySelector.select("¿Qué decidimos no enviar?", listOf(affirmative)).isEmpty())
+    }
+
+    @Test
+    fun explicitNegativeRecallKeepsOriginalNegativeMessage() {
+        val negative = EpisodeEvidence(
+            conversationId = 33L,
+            conversationTitle = "Envío",
+            role = ChatRole.USER,
+            text = "Decidimos no enviar el informe a la oficina.",
+            timestampMs = 1_000L
+        )
+        val selected = EpisodicMemorySelector.select("¿Qué decidimos no enviar?", listOf(negative))
+        assertEquals(33L, selected.single().conversationId)
+        assertTrue(selected.single().text.contains("no enviar"))
+    }
+
+    @Test
+    fun equalTimestampSplitEpisodesReceiveUniqueIds() {
+        val messages = listOf(
+            EpisodeEvidence(34L, "Dos temas", ChatRole.USER, "Hablamos de meteorología local.", 5_000L),
+            EpisodeEvidence(34L, "Dos temas", ChatRole.USER, "Revisamos programación Kotlin.", 5_000L)
+        )
+        val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
+        assertEquals(2, grouped.map { it.episodeId }.distinct().size)
+    }
+
+    @Test
+    fun selectorCapsReturnedMessagesPerEpisodeAtThree() {
+        val messages = (1..5).map { n ->
+            EpisodeEvidence(35L, "Memoria", ChatRole.USER, "Decisión sobre memoria local número $n.", n * 1_000L)
+        }
+        val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
+        val selected = EpisodicMemorySelector.select("decisión memoria local", grouped, maxResults = 1)
+        assertTrue(selected.size <= 3)
+        assertTrue(selected.all { it.episodeMessageCount == 5 })
+    }
 }
