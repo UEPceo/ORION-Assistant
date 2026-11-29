@@ -21,7 +21,7 @@ android {
         buildConfigField(
             "String",
             "ORION_GITHUB_CLIENT_ID",
-            "\"\${githubClientId}\""
+            "\"${githubClientId}\""
         )
 
         val socialBrokerBaseUrl = providers.gradleProperty("ORION_SOCIAL_BROKER_BASE_URL").orNull
@@ -36,7 +36,7 @@ android {
         buildConfigField(
             "String",
             "ORION_SOCIAL_BROKER_BASE_URL",
-            "\"\${socialBrokerBaseUrl}\""
+            "\"${socialBrokerBaseUrl}\""
         )
         manifestPlaceholders["orionSocialBrokerHost"] = socialBrokerUri?.host ?: "orion.example.com"
 
