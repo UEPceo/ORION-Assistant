@@ -8,10 +8,10 @@ object ConversationSummaryHierarchy {
     private const val DETAIL_WINDOW_MESSAGES = 8
     private const val RECENT_LAYER_MESSAGES = 8
     private const val SESSION_LAYER_MESSAGES = 24
-    private const val LONG_TERM_MAX_CHARS = 420
-    private const val SESSION_MAX_CHARS = 520
-    private const val RECENT_MAX_CHARS = 520
-    private const val TOTAL_MAX_CHARS = 1_500
+    private const val LONG_TERM_MAX_CHARS = 1_000
+    private const val SESSION_MAX_CHARS = 700
+    private const val RECENT_MAX_CHARS = 700
+    private const val TOTAL_MAX_CHARS = 2_400
     private const val SNIPPET_MAX_CHARS = 150
 
     private val durableSignal = Regex(
@@ -39,7 +39,7 @@ object ConversationSummaryHierarchy {
             .filter { durableSignal.containsMatchIn(it.text) }
             .filterNot { isSensitive(it.text) }
             .distinctBy { deduplicationKey(it.role, it.text) }
-            .take(8)
+            .take(16)
             .toList()
             .asReversed()
         val longTermKeys = longTermLayer.map { deduplicationKey(it.role, it.text) }.toSet()
