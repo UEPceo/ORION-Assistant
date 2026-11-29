@@ -144,11 +144,14 @@ object OrionCrashDiagnostics {
             if (separator <= 0 || separator == token.lastIndex) return@mapNotNull null
             val key = token.substring(0, separator)
             val value = token.substring(separator + 1)
-            if (key !in allowedKeys || !value.matches(Regex("[A-Za-z0-9_.-]{1,64}"))) {
-                null
-            } else {
-                "$key=$value"
+            val validValue = when (key) {
+                "source" -> value == "VOICE_RECOGNITION"
+                "session_id" -> value.matches(Regex("\\d{1,12}"))
+                "aec_available", "ns_available", "aec_attached", "ns_attached" ->
+                    value == "true" || value == "false"
+                else -> value.matches(Regex("\\d{1,12}"))
             }
+            if (key !in allowedKeys || !validValue) null else "$key=$value"
         }.joinToString(" ").take(500)
     }
 
