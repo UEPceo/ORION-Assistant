@@ -223,6 +223,12 @@ fun OrionSettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (usageFeedback.sampleCount > 0) {
+                TextButton(onClick = {
+                    ResponseFeedbackStore.clear(context)
+                    usageFeedback = ResponseFeedbackStore.snapshot(context)
+                }) { Text("Borrar valoraciones locales") }
+            }
             if (improvementProposals.isEmpty()) {
                 Text("No hay propuestas pendientes a partir del baseline actual.", style = MaterialTheme.typography.bodySmall)
             } else {
