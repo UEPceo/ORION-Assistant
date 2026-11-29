@@ -73,30 +73,31 @@ internal fun OrionConversationTurnCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    if (feedback == null) {
-                        Text("¿Te ha resultado útil?", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = {
-                            ResponseFeedbackStore.record(
-                                context, turn.id.toString(), true,
-                                turn.latency?.responseDurationMs ?: turn.latency?.llmTotalMs ?: 0L
-                            )
-                            feedback = true
-                        }) { Text("Sí") }
-                        TextButton(onClick = {
-                            ResponseFeedbackStore.record(
-                                context, turn.id.toString(), false,
-                                turn.latency?.responseDurationMs ?: turn.latency?.llmTotalMs ?: 0L
-                            )
-                            feedback = false
-                        }) { Text("No") }
-                    } else {
-                        Text(
-                            if (feedback == true) "Valoración guardada" else "Valoración guardada · se revisará como señal de mejora",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary
+                    Text(
+                        when (feedback) {
+                            true -> "Valoración: útil"
+                            false -> "Valoración: no útil"
+                            null -> "¿Te ha resultado útil?"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(onClick = {
+                        ResponseFeedbackStore.record(
+                            context, turn.id.toString(), true,
+                            turn.latency?.responseDurationMs?.takeIf { it > 0L }
+                                ?: turn.latency?.llmTotalMs ?: 0L
                         )
-                    }
+                        feedback = true
+                    }) { Text(if (feedback == true) "Sí ✓" else "Sí") }
+                    TextButton(onClick = {
+                        ResponseFeedbackStore.record(
+                            context, turn.id.toString(), false,
+                            turn.latency?.responseDurationMs?.takeIf { it > 0L }
+                                ?: turn.latency?.llmTotalMs ?: 0L
+                        )
+                        feedback = false
+                    }) { Text(if (feedback == false) "No ✓" else "No") }
                 }
             }
         }
