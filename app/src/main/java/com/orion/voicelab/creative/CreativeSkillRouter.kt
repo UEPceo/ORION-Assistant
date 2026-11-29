@@ -12,8 +12,8 @@ object CreativeSkillRouter {
             any(value, "analiza este vídeo", "analiza este video", "interpreta el vídeo", "interpreta el video", "resume el vídeo", "resume el video", "resume este vídeo", "resume este video", "qué ocurre en el vídeo", "que ocurre en el video") -> CreativeSkill.VIDEO_UNDERSTANDING
             any(value, "genera un vídeo", "genera un video", "crea un vídeo", "crea un video", "haz un vídeo", "haz un video", "produce un vídeo", "produce un video", "anima esta imagen") -> CreativeSkill.VIDEO_GENERATION
             any(value, "genera una imagen", "crea una imagen", "haz una imagen", "dibuja", "ilustra", "renderiza") -> CreativeSkill.IMAGE_GENERATION
+            any(value, "analiza las métricas", "analiza las metricas", "rendimiento de publicaciones", "estadísticas de redes", "estadisticas de redes", "analítica de contenido", "analitica de contenido", "analiza el rendimiento", "informe de métricas", "informe de metricas") -> CreativeSkill.CONTENT_ANALYTICS
             any(value, "marketing", "seo", "sem", "cro", "campaña", "campana", "publicidad", "posicionamiento", "embudo de ventas", "funnel", "buyer persona", "segmentación", "segmentacion", "adquisición de clientes", "adquisicion de clientes", "conversiones", "email marketing", "marketing digital", "estrategia comercial", "go to market") -> CreativeSkill.MARKETING_STRATEGY
-            any(value, "analiza las métricas", "rendimiento de publicaciones", "estadísticas de redes", "estadisticas de redes") -> CreativeSkill.CONTENT_ANALYTICS
             any(value, "storyboard", "guion visual", "secuencia de planos") -> CreativeSkill.STORYBOARD
             any(value, "instagram", "tiktok", "youtube", "redes sociales", "reel", "shorts", "publicación", "publicacion", "publicaciones", "contenido", "calendario editorial", "algoritmo") -> CreativeSkill.SOCIAL_STRATEGY
             any(value, "branding", "identidad visual", "marca", "logotipo", "logo") -> CreativeSkill.BRANDING
