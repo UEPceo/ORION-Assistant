@@ -121,6 +121,11 @@ object OrionCrashDiagnostics {
         else -> "UNKNOWN"
     }
 
+    /** Records a bounded startup-stage breadcrumb so abrupt native exits can be localized. */
+    fun recordStartupStage(context: Context, component: String, stage: String) {
+        record(context.applicationContext, "STARTUP", "component=$component stage=$stage")
+    }
+
     /** Records a recoverable runtime error with a stable event identifier and full technical cause. */
     fun recordOperationalError(
         context: Context,
