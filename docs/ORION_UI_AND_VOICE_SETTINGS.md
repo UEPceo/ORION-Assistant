@@ -13,6 +13,15 @@ La navegación superior se ha reducido a cinco destinos:
 
 El hub Más agrupa Conversaciones, Memoria, Conectores y Laboratorio/diagnóstico para evitar una barra principal saturada.
 
+## Criterios de simplificación visual (fase actual)
+- Mantener la pantalla inicial de Contactos/agenda y el flujo de llamada a ORION sin rediseñarlos en esta fase.
+- No alterar identificación del contacto, confirmación previa a la llamada, permisos, cancelación ni fallback al marcador nativo.
+- Simplificar las pantallas secundarias mediante grupos funcionales, filas de navegación compactas, jerarquía tipográfica clara y desplazamiento vertical en pantallas pequeñas.
+- Mantener el tema oscuro navy/cian, contraste legible, objetivos táctiles accesibles y todos los destinos funcionales.
+- No eliminar funciones para reducir complejidad visual; priorizar agrupación, etiquetas breves y revelación progresiva.
+
+La primera aplicación de estos criterios es el hub «Más»: dos grupos («Tu espacio» y «Herramientas») con filas de navegación compactas para Conversaciones, Memoria, Conectores, herramientas telefónicas y Laboratorio.
+
 ## Pantalla de llamada
 
 La llamada es una sesión de voz dentro de ORION, representada con una interfaz de llamada. No es una llamada celular ni permite escuchar el audio de llamadas telefónicas normales.
