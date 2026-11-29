@@ -4,7 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.SystemClock
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicBoolean\nimport java.util.concurrent.atomic.AtomicLong
 
 private const val MAX_PCM_WRITE_CHUNK_SAMPLES = 2048
 private const val AUDIO_DRAIN_POLL_MS = 5L
@@ -37,6 +37,28 @@ internal fun writePcmSamples(
     return offset == sampleCount && !isCancelled()
 }
 
+/**
+ * Polls a playback-head counter with a deterministic timeout/cancellation contract.
+ * Returns true only if all target frames were consumed before the deadline.
+ */
+internal fun awaitPlaybackDrain(
+    targetFrames: Long,
+    timeoutMs: Long,
+    shouldContinue: () -> Boolean,
+    playbackHeadFrames: () -> Long,
+    elapsedRealtimeMs: () -> Long,
+    sleep: (Long) -> Unit
+): Boolean {
+    if (targetFrames <= 0L) return true
+    val deadline = elapsedRealtimeMs() + timeoutMs.coerceAtLeast(0L)
+    while (shouldContinue()) {
+        if (playbackHeadFrames() >= targetFrames) return true
+        if (elapsedRealtimeMs() >= deadline) return false
+        sleep(AUDIO_DRAIN_POLL_MS)
+    }
+    return false
+}
+
 interface AudioOutputSink {
     val isPlaying: Boolean
     fun setPlaybackStateListener(listener: ((Boolean) -> Unit)?)
@@ -53,7 +75,7 @@ class AudioPlaybackEngine(
 
     private val lock = Any()
     private val cancelled = AtomicBoolean(false)
-    private val playing = AtomicBoolean(false)
+    private val playing = AtomicBoolean(false)\n    private val sessionGeneration = AtomicLong(0L)
 
     @Volatile
     private var playbackStateListener: ((Boolean) -> Unit)? = onPlaybackStateChanged
@@ -164,34 +186,36 @@ class AudioPlaybackEngine(
         val track: AudioTrack?
         val framesToDrain: Long
         val sampleRate: Int
+        val generation: Long
         synchronized(lock) {
             track = audioTrack
             framesToDrain = sessionFramesWritten
             sampleRate = currentSampleRate
+            generation = sessionGeneration.get()
         }
 
-        if (track != null && sampleRate > 0 && framesToDrain > 0L && !cancelled.get()) {
+        if (track != null && sampleRate > 0 && framesToDrain > 0L) {
             val estimatedAudioMs = framesToDrain * 1_000L / sampleRate
-            val deadlineMs = SystemClock.elapsedRealtime() +
-                estimatedAudioMs + AUDIO_DRAIN_TIMEOUT_MARGIN_MS
-            while (!cancelled.get()) {
-                val playedFrames = try {
-                    track.playbackHeadPosition.toLong() and 0xFFFF_FFFFL
-                } catch (_: Exception) {
-                    break
+            awaitPlaybackDrain(
+                targetFrames = framesToDrain,
+                timeoutMs = estimatedAudioMs + AUDIO_DRAIN_TIMEOUT_MARGIN_MS,
+                shouldContinue = { !cancelled.get() && sessionGeneration.get() == generation },
+                playbackHeadFrames = { track.playbackHeadPosition.toLong() and 0xFFFF_FFFFL },
+                elapsedRealtimeMs = SystemClock::elapsedRealtime,
+                sleep = { delayMs ->
+                    try {
+                        Thread.sleep(delayMs)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    }
                 }
-                if (playedFrames >= framesToDrain || SystemClock.elapsedRealtime() >= deadlineMs) break
-                try {
-                    Thread.sleep(AUDIO_DRAIN_POLL_MS)
-                } catch (_: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    break
-                }
-            }
+            )
         }
 
         synchronized(lock) {
-            if (audioTrack === track) {
+            // A new session may begin while the previous session is draining. Its
+            // generation/track must not be paused or flushed by this stale finisher.
+            if (audioTrack === track && sessionGeneration.get() == generation) {
                 if (!cancelled.get()) {
                     try {
                         audioTrack?.pause()
@@ -203,8 +227,8 @@ class AudioPlaybackEngine(
                     }
                 }
                 sessionFramesWritten = 0L
+                setPlayingState(false)
             }
-            setPlayingState(false)
         }
     }
 
