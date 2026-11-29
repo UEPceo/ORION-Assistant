@@ -2509,6 +2509,7 @@ class VoiceLabUnitTest {
         val listeningLatch = CountDownLatch(1)
         val listeningStateCount = AtomicInteger(0)
         val secondListening = CompletableDeferred<Unit>()
+        val thirdListening = CompletableDeferred<Unit>()
         val firstCommitted = CompletableDeferred<String>()
         val secondCommitted = CompletableDeferred<String>()
         val committedCount = AtomicInteger(0)
@@ -2517,8 +2518,11 @@ class VoiceLabUnitTest {
         engine.attachCallbacks(object : ConversationEngine.Callbacks {
             override fun onStateChanged(state: ConversationState, statusText: String) {
                 if (state == ConversationState.LISTENING) {
-                    if (listeningStateCount.incrementAndGet() == 1) listeningLatch.countDown()
-                    else secondListening.complete(Unit)
+                    when (listeningStateCount.incrementAndGet()) {
+                        1 -> listeningLatch.countDown()
+                        2 -> secondListening.complete(Unit)
+                        3 -> thirdListening.complete(Unit)
+                    }
                 }
             }
             override fun onSpeechDetectedChanged(detected: Boolean) {}
@@ -2556,6 +2560,7 @@ class VoiceLabUnitTest {
         fakeVad.enqueueSegment(FloatArray(8_000) { 0.2f })
         fakeInput.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
         assertTrue(secondCommitted.awaitWithTimeout(15_000L).contains("listo para ayudarte"))
+        thirdListening.awaitWithTimeout(15_000L)
         assertEquals(1, fakeLlm.generateCount.get())
         // Both consecutive turns must traverse the complete pipeline and return to listening.
         assertTrue(diagnosticStages.count { it == "turn_started" } >= 2)
