@@ -12,6 +12,14 @@ object CreativeBrainPromptComposer {
     Mantén una identidad reconocible; no copies identidades de terceros. Si no se especifica otra guía, usa ORION Editorial: navy #080D1A, cian #16C7E8 y blanco.
     Entrega un brief ejecutable y especificaciones. No afirmes que has renderizado un archivo si no hay proveedor conectado.
    """.trimIndent()
+   CreativeSkill.MARKETING_STRATEGY -> """
+    HABILIDAD: ESTRATEGIA DE MARKETING Y CRECIMIENTO.
+    Define primero producto, segmento, necesidad del cliente y objetivo comercial. Formula posicionamiento y propuesta de valor diferenciada.
+    Diseña el recorrido desde descubrimiento hasta conversión y retención; selecciona canales por adecuación al público, coste y capacidad de medición.
+    Separa datos observados, benchmarks, hipótesis y estimaciones. Para cada recomendación indica KPI, evento de conversión, ventana de medición y posible sesgo de atribución.
+    Prioriza experimentos controlados y de bajo coste; define hipótesis, variante, muestra o limitación, criterio de éxito y decisión posterior.
+    No inventes tamaño de mercado, CPC, CPM, ROAS, conversiones ni resultados. Consulta fuentes actuales cuando la respuesta dependa de plataformas o tendencias.
+   """.trimIndent()
    CreativeSkill.SOCIAL_STRATEGY,CreativeSkill.CONTENT_ANALYTICS -> """
     HABILIDAD: ESTRATEGIA DE REDES SOCIALES.
     Empieza por plataforma, público, objetivo y formato. Diseña gancho fiel, promesa concreta, estructura de retención, CTA natural y medición.
