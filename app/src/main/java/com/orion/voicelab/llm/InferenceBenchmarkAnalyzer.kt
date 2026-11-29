@@ -34,6 +34,8 @@ data class InferenceBenchmarkSummary(
     val backendName: String,
     val comparisonKey: String,
     val contextTokens: Int,
+    val device: String,
+    val androidSdk: Int,
     val successfulTurns: Int,
     val medianFirstTokenMs: Long,
     val medianTotalMs: Long,
@@ -41,7 +43,8 @@ data class InferenceBenchmarkSummary(
     val medianDecodeTokensPerSecond: Double,
     /** Highest before/after PSS snapshot, not a continuous peak measurement. */
     val maxObservedPssKb: Long,
-    val thermalWorsenedTurns: Int
+    val thermalWorsenedTurns: Int,
+    val maxThermalStatus: Int?
 )
 
 enum class BackendComparisonStatus {
@@ -66,7 +69,8 @@ object InferenceBenchmarkAnalyzer {
         }
         if (valid.isEmpty()) return null
         return InferenceBenchmarkSummary(
-            report.backendName, report.comparisonKey, report.contextTokens, valid.size,
+            report.backendName, report.comparisonKey, report.contextTokens,
+            report.device, report.androidSdk, valid.size,
             medianLong(valid.map { it.firstTokenMs }),
             medianLong(valid.map { it.totalMs }),
             medianDouble(valid.map { it.tokensPerSecond }),
@@ -75,7 +79,8 @@ object InferenceBenchmarkAnalyzer {
             valid.count { s ->
                 s.thermalStatusBefore != null && s.thermalStatusAfter != null &&
                     s.thermalStatusAfter > s.thermalStatusBefore && s.thermalStatusAfter >= 3
-            }
+            },
+            valid.flatMap { listOfNotNull(it.thermalStatusBefore, it.thermalStatusAfter) }.maxOrNull()
         )
     }
 
@@ -91,7 +96,9 @@ object InferenceBenchmarkAnalyzer {
         val candidate = summarize(candidateReport)
         if (cpu == null || candidate == null ||
             cpu.comparisonKey != candidate.comparisonKey ||
-            cpu.contextTokens != candidate.contextTokens
+            cpu.contextTokens != candidate.contextTokens ||
+            cpu.device != candidate.device ||
+            cpu.androidSdk != candidate.androidSdk
         ) return BackendComparison(
             BackendComparisonStatus.NOT_COMPARABLE, cpu, candidate, null, null, null,
             "No se comparan modelos/configuraciones/contextos distintos ni resultados vacíos."
@@ -106,10 +113,14 @@ object InferenceBenchmarkAnalyzer {
         val latencyGain = (cpu.medianTotalMs - candidate.medianTotalMs) * 100.0 / cpu.medianTotalMs
         val firstTokenRegression = if (cpu.medianFirstTokenMs <= 0L) Double.POSITIVE_INFINITY
             else (candidate.medianFirstTokenMs - cpu.medianFirstTokenMs) * 100.0 / cpu.medianFirstTokenMs
+        val thermalComparable = (cpu.maxThermalStatus == null && candidate.maxThermalStatus == null) ||
+            (cpu.maxThermalStatus != null && candidate.maxThermalStatus != null &&
+                candidate.maxThermalStatus <= cpu.maxThermalStatus)
         val passes = latencyGain >= requiredTotalLatencyImprovementPercent &&
             firstTokenRegression <= maximumFirstTokenRegressionPercent &&
             pssIncrease <= maximumAdditionalPssKb &&
-            candidate.thermalWorsenedTurns <= cpu.thermalWorsenedTurns
+            candidate.thermalWorsenedTurns <= cpu.thermalWorsenedTurns &&
+            thermalComparable
         return BackendComparison(
             if (passes) BackendComparisonStatus.CANDIDATE_FASTER_NEEDS_ENDURANCE_TEST
             else BackendComparisonStatus.CPU_RETAINS,
