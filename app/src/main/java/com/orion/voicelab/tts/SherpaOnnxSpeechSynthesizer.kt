@@ -42,6 +42,16 @@ class SherpaOnnxSpeechSynthesizer(
                 isInstalled = true
             ),
             VoiceProfile(
+                id = "rajoy_style",
+                displayName = "Estilo Rajoy · voz genérica",
+                speakerId = 1,
+                description = "Voz masculina genérica con ritmo pausado; no reproduce ni clona la voz real de Mariano Rajoy.",
+                modelDirectoryName = ModelManager.TTS_DIR_NAME,
+                modelFileName = ModelManager.TTS_MODEL_FILE,
+                isInstalled = true,
+                speed = 0.88f
+            ),
+            VoiceProfile(
                 id = "davefx_es",
                 displayName = "DaveFX",
                 speakerId = 0,
@@ -187,7 +197,7 @@ class SherpaOnnxSpeechSynthesizer(
                 activeTts.generateWithCallback(
                     text = cleanText,
                     sid = speakerId,
-                    speed = 1.0f
+                    speed = currentVoice.speed.coerceIn(0.75f, 1.25f)
                 ) { chunk ->
                     if (cancellationEpoch.get() != synthesisEpoch || destroyed.get()) {
                         0
