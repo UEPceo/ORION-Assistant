@@ -56,6 +56,7 @@ test("OAuth state is single-use, hashed at rest and produces a short-lived app h
 
   const callback = await broker.completeProviderCallback({ provider: "YOUTUBE", state, code: "authorization-code" });
   assert.equal(new URL(callback.redirectUrl).origin, appLinkBaseUrl);
+  assert.equal(new URL(callback.redirectUrl).pathname, "/social/connected");
   assert.ok(callback.accountId);
 
   const handoffCode = new URL(callback.redirectUrl).searchParams.get("code");
