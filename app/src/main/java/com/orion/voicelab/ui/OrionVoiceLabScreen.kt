@@ -1295,7 +1295,7 @@ fun OrionPresenceStage(
                 val startX = (size.width - totalWidth) / 2f
                 for (index in 0 until barCount) {
                     val phase = pulse * (if (state.conversationState == ConversationState.SPEAKING) 6.28f else 3.14f)
-                    val wave = (0.25f + 0.75f * kotlin.math.abs(sin(phase + index * 0.72f))).toFloat()
+                    val wave = (0.25 + 0.75 * kotlin.math.abs(sin((phase + index * 0.72f).toDouble()))).toFloat()
                     val levelFactor = when (state.conversationState) {
                         ConversationState.LISTENING -> 0.18f + animatedLevel.coerceIn(0f, 1f) * 2.6f
                         ConversationState.SPEAKING -> 0.45f + wave * 1.65f
