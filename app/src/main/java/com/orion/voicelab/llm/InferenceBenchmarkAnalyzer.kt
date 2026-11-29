@@ -65,7 +65,10 @@ data class BackendComparison(
 object InferenceBenchmarkAnalyzer {
     fun summarize(report: InferenceBenchmarkReport): InferenceBenchmarkSummary? {
         val valid = report.samples.filter {
-            !it.cancelled && it.totalMs > 0L && it.firstTokenMs >= 0L && it.tokensGenerated > 0
+            !it.cancelled && it.totalMs > 0L && it.firstTokenMs in 0L..it.totalMs &&
+                it.tokensGenerated > 0 && it.pssBeforeKb >= 0L && it.pssAfterKb >= 0L &&
+                it.tokensPerSecond.isFinite() && it.tokensPerSecond >= 0.0 &&
+                it.decodeTokensPerSecond.isFinite() && it.decodeTokensPerSecond >= 0.0
         }
         if (valid.isEmpty()) return null
         return InferenceBenchmarkSummary(
@@ -92,6 +95,10 @@ object InferenceBenchmarkAnalyzer {
         maximumFirstTokenRegressionPercent: Double = 10.0,
         maximumAdditionalPssKb: Long = 128L * 1024L
     ): BackendComparison {
+        require(minimumSuccessfulTurns >= 1)
+        require(requiredTotalLatencyImprovementPercent >= 0.0 && requiredTotalLatencyImprovementPercent.isFinite())
+        require(maximumFirstTokenRegressionPercent >= 0.0 && maximumFirstTokenRegressionPercent.isFinite())
+        require(maximumAdditionalPssKb >= 0L)
         val cpu = summarize(cpuReport)
         val candidate = summarize(candidateReport)
         if (cpu == null || candidate == null ||
@@ -133,7 +140,8 @@ object InferenceBenchmarkAnalyzer {
     private fun medianLong(values: List<Long>): Long {
         val sorted = values.sorted()
         val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2L
+        return if (sorted.size % 2 == 1) sorted[mid] else sorted[mid - 1] / 2L + sorted[mid] / 2L +
+            (sorted[mid - 1] % 2L + sorted[mid] % 2L) / 2L
     }
 
     private fun medianDouble(values: List<Double>): Double {
