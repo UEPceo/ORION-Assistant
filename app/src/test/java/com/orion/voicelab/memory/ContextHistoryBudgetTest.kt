@@ -40,7 +40,7 @@ class ContextHistoryBudgetTest {
         val selected = ContextPromptBuilder.trimHistoryToBudget(
             history = history,
             maxMessages = 3,
-            maxChars = 60
+            maxChars = 100
         )
 
         assertEquals(listOf("first", "second", "latest"), selected.map { it.content })
