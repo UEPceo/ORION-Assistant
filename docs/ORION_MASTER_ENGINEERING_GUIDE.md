@@ -482,3 +482,13 @@ Hasta superar esta puerta, clasificar la estabilidad de voz como **corrección d
 - Inspección binaria independiente con `readelf`: en `arm64-v8a` y `x86_64`, `libonnxruntime.so` exporta `OrtGetApiBase@@VERS_1.28.2`; `libsherpa-onnx-jni.so` y `libonnxruntime4j_jni.so` solicitan `OrtGetApiBase@VERS_1.28.2`. Se confirma que el APK actual conserva la alineación ABI de ONNX Runtime 1.28.2.
 - Archivo de pruebas generado en el entorno de trabajo: `/mnt/data/ORION-debug-main-ec580.apk`. Es un APK debug de validación, no una release estable ni certificación de ejecución en el Samsung.
 - Siguiente paso obligatorio: instalación y pruebas físicas del apartado 20.5. No es posible declarar resuelto el cierre al abrir el micrófono sin confirmar captura y transcripción reales en el SM-A176B.
+
+
+### 20.8 Endurecimiento final del diagnóstico y memoria (29-11-2026)
+
+- **PR #105 integrada** en `main`: merge commit `e8dabbb1dfb65512faf4f1843745f073c333c28c`. Añade regresiones para Android `TRIM_MEMORY_BACKGROUND` (nivel 40), `onLowMemory`, llamadas/inferencias activas y el límite exacto de 700 MB. No cambia la política ni el umbral.
+- **PR #106 integrada** en `main`: merge commit `aa1fc01714ee051f6e2ead1b077f55814afa07c1`. `recordVoiceEvent` solo acepta nombres de evento y pares clave/valor de una lista cerrada; los valores también se validan por tipo (métricas numéricas, flags booleanos, fuente `VOICE_RECOGNITION`, ID de sesión numérico). Texto de transcripción, frases, teléfonos y campos arbitrarios se descartan. Se añaden tests unitarios.
+- **PR #107 integrada** en `main`: merge commit `cd86399836e42d2e584aab56dfcb96654f0db2f9`. Se eliminan los overrides duplicados `MainActivity.onTrimMemory/onLowMemory`: `OrionApplication` ya registra y distribuye ambos callbacks. El dispatcher recibe ahora una sola notificación por callback de proceso y el log evita duplicados artificiales.
+- Los tres PRs superaron los checks exigidos: Unit/Robolectric, R8/JNI, APK debug y checks aislados.
+- Auditoría estática de ciclo de vida: `MainActivity.onStop()` llama a `onAppBackgrounded()` solo si no hay cambio de configuración; el ViewModel termina la sesión conversacional activa y detiene el reconocimiento independiente del micrófono. La acción es deliberada por privacidad/recursos; no descarga modelos instalados. `executeCallInternal()` libera el micrófono de ORION antes de transferir el foco al marcador telefónico. No hay evidencia estática de que esto cause el `UnsatisfiedLinkError`; la prueba de segundo plano/llamada sigue siendo física.
+- La causa JNI queda corregida en el empaquetado y la telemetría ahora es segura por construcción. La aplicación todavía no se considera validada en hardware hasta completar el protocolo 20.5 en el Samsung SM-A176B.
