@@ -1,6 +1,6 @@
 # ORION — Aprendizaje continuo y mantenimiento del conocimiento
 
-Estado: captura explícita, cuarentena, revisión humana, publicación versionada con rollback y gate de regresión de recuperación conectados. No existe entrenamiento automático de pesos ni auto-mejora del programa.
+Estado: captura explícita de conocimiento, cuarentena, revisión humana, publicación versionada con rollback y gate de regresión conectados. Se añade un primer bucle de mejora por uso mediante valoraciones explícitas locales, agregadas y sin texto conversacional. No existe entrenamiento automático de pesos ni auto-modificación del programa.
 
 ## Qué significa aprender
 No reentrena automáticamente pesos del LLM. Mejora el corpus recuperable, mantiene correcciones, fuentes, versiones y pruebas. Memoria personal, conocimiento general y datos de proyectos permanecen separados.
@@ -14,6 +14,16 @@ No reentrena automáticamente pesos del LLM. Mejora el corpus recuperable, manti
 - Evaluador `KnowledgeRegressionEvaluator`: evidencia esperada recuperada, citas no recuperadas, frescura, dominio, evidencia primaria requerida y respuesta vacía. Resultado reproducible y score por conjunto; pruebas cubren éxito y regresiones.
 - Gate de publicación conectado a la bandeja de revisión: antes de publicar (verificado o no verificado) ejecuta una suite determinista sobre una vista candidata de solo lectura, compara la recuperación anterior y posterior, exige que el candidato sea recuperable y bloquea cualquier regresión detectada. Mantiene casos de referencia de hasta ocho documentos recientes por dominio (máximo 120), conserva también el caso de la versión anterior cuando se actualiza un documento y muestra puntuación anterior/nueva y motivos del bloqueo. La vista candidata no escribe en el corpus ni en los índices semántico/ONNX. Se puede reintentar tras corregir el documento; la aprobación humana sigue siendo obligatoria.
 - No se incorpora automáticamente correo, conversaciones ni información privada. Pegar un enlace o hacer una pregunta no activa el aprendizaje: exige una orden explícita.
+
+## Mejora de respuestas basada en uso (primer nivel)
+- Cada respuesta completada puede recibir una valoración explícita «Sí/No útil» en su tarjeta.
+- Las valoraciones se guardan únicamente en almacenamiento privado local; se limita el histórico a 100 registros y 30 días.
+- No se almacenan prompts, texto de respuesta, transcripciones, nombres, contactos ni fuentes en este registro.
+- El usuario puede valorar de nuevo la misma respuesta; se actualiza el registro en vez de contar dos veces.
+- El panel de mejora supervisada muestra el volumen y la proporción de valoraciones útiles. Solo genera una propuesta cuando hay al menos diez valoraciones y la tasa útil cae por debajo del 65%.
+- La propuesta pide revisar causas con el usuario y crear pruebas de regresión sin incorporar texto personal ni entrenar pesos.
+- Las métricas son señales de experiencia, no medidas de verdad factual. Una valoración positiva no demuestra exactitud; una negativa no identifica por sí sola la causa.
+- Próxima fase: segmentar señales por tipo de tarea, perfil de modelo, latencia y resultado verificado, con consentimiento y minimización de datos; mantener conjuntos de evaluación independientes de los datos de uso.
 
 ## Límites
 - El manifiesto de packs no es crawler universal.
