@@ -160,3 +160,90 @@ test("TikTok Direct Post stays pending until status endpoint confirms publicatio
   assert.equal(completed.externalId, "post-123");
   assert.equal(statusCalls, 1);
 });
+
+
+test("Instagram image publishing waits for container readiness before publishing", async () => {
+  const repository = new MemoryBrokerRepository();
+  const broker = {
+    async requireSession() { return { ownerId: "owner-0001", installationId: "install-0001" }; },
+    async getAccountSummary() {
+      return { id: accountId, ownerId: "owner-0001", installationId: "install-0001",
+        provider: "INSTAGRAM", providerAccountId: "ig-user-1", displayName: "PescaIA" };
+    },
+    async getValidAccessToken() { return "instagram-token"; }
+  };
+  const calls = [];
+  const publisher = new SocialPublishingService({
+    broker, repository, encryptionKey: key, mediaSourceHosts: ["media.example.com"],
+    sleep: async () => {},
+    fetchImpl: async (url, init) => {
+      calls.push(String(url));
+      if (String(url).endsWith("/media")) return new Response(JSON.stringify({ id: "container-1" }), { status: 200 });
+      if (String(url).includes("container-1?fields=status_code")) return new Response(JSON.stringify({ status_code: "FINISHED" }), { status: 200 });
+      if (String(url).endsWith("/media_publish")) return new Response(JSON.stringify({ id: "ig-media-1" }), { status: 200 });
+      if (String(url).includes("ig-media-1?fields=id,permalink")) {
+        return new Response(JSON.stringify({ id: "ig-media-1", permalink: "https://www.instagram.com/p/abc123/" }), { status: 200 });
+      }
+      throw new Error("Unexpected Instagram endpoint");
+    }
+  });
+  const preview = await publisher.createPreview({
+    sessionToken, accountId,
+    content: { type: "IMAGE", mediaUrl: "https://media.example.com/post.jpg", caption: "Pesca responsable" }
+  });
+  const approval = await publisher.approveDraft({
+    sessionToken, draftId: preview.draftId, contentHash: preview.contentHash, userConfirmed: true
+  });
+  const receipt = await publisher.publish({ sessionToken, approvalId: approval.approvalId });
+  assert.equal(receipt.status, "PUBLISHED");
+  assert.equal(receipt.canonicalUrl, "https://www.instagram.com/p/abc123/");
+  assert.ok(calls.some(url => url.endsWith("/media_publish")));
+});
+
+test("YouTube resumable upload uses only Google upload host and a bounded video stream", async () => {
+  const repository = new MemoryBrokerRepository();
+  const broker = {
+    async requireSession() { return { ownerId: "owner-0001", installationId: "install-0001" }; },
+    async getAccountSummary() {
+      return { id: accountId, ownerId: "owner-0001", installationId: "install-0001",
+        provider: "YOUTUBE", providerAccountId: "channel-1", displayName: "ORION Channel" };
+    },
+    async getValidAccessToken() { return "youtube-token"; }
+  };
+  const calls = [];
+  const publisher = new SocialPublishingService({
+    broker, repository, encryptionKey: key, mediaSourceHosts: ["media.example.com"],
+    fetchImpl: async (url, init = {}) => {
+      calls.push({ url: String(url), init });
+      if (String(url).includes("uploadType=resumable")) {
+        return new Response("", {
+          status: 200,
+          headers: { location: "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=abc" }
+        });
+      }
+      if (String(url).startsWith("https://media.example.com/")) {
+        return new Response(new Uint8Array([1, 2, 3, 4]), {
+          status: 200, headers: { "content-type": "video/mp4", "content-length": "4" }
+        });
+      }
+      if (String(url).includes("upload_id=abc")) {
+        return new Response(JSON.stringify({ id: "youtube-video-1" }), { status: 200 });
+      }
+      throw new Error("Unexpected YouTube endpoint");
+    }
+  });
+  const preview = await publisher.createPreview({
+    sessionToken, accountId,
+    content: {
+      type: "VIDEO", mediaUrl: "https://media.example.com/clip.mp4",
+      title: "Surfcasting", description: "Consejos", privacyStatus: "private", mimeType: "video/mp4"
+    }
+  });
+  const approval = await publisher.approveDraft({
+    sessionToken, draftId: preview.draftId, contentHash: preview.contentHash, userConfirmed: true
+  });
+  const receipt = await publisher.publish({ sessionToken, approvalId: approval.approvalId });
+  assert.equal(receipt.status, "PUBLISHED");
+  assert.equal(receipt.externalId, "youtube-video-1");
+  assert.ok(calls.some(call => call.init.method === "PUT" && call.url.includes("www.googleapis.com")));
+});
