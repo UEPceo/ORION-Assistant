@@ -186,7 +186,7 @@ export class SocialOAuthBroker {
       codeHash: sha256(appCode),
       ownerId: transaction.ownerId,
       installationId: transaction.installationId,
-      accountId: storedAccountId,
+      accountId: primaryAccountId,
       expiresAt: this.now() + MAX_APP_CODE_AGE_MS
     });
     const returnUrl = new URL(`${this.appLinkBaseUrl}/social/connected`);
