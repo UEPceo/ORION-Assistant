@@ -321,7 +321,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                         conversationRepository.retrieveHistoricalEpisodes(
                             query = userText,
                             excludedConversationId = activeConversationIdSnapshot,
-                            limit = 400
+                            limit = 1_200
                         )
                     } catch (cancelled: CancellationException) {
                         throw cancelled
