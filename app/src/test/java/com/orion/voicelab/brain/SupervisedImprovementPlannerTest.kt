@@ -95,5 +95,59 @@ class SupervisedImprovementPlannerTest {
         assertTrue(hypothesis.requiresHumanApproval)
     }
 
+    @Test
+    fun poorExplicitUsageFeedbackCreatesReviewableQualityImprovementProposal() {
+        val feedback = UsageFeedbackSnapshot(
+            sampleCount = 20,
+            helpfulCount = 10,
+            unhelpfulCount = 10,
+            helpfulRate = 0.5,
+            averageResponseDurationMs = 1_200L
+        )
+        val proposals = SupervisedImprovementPlanner.propose(
+            evaluation = CapabilityEvaluator.evaluate(emptyMap()),
+            usageFeedback = feedback
+        )
+        val proposal = proposals.single { it.id == "usage-feedback:response-quality" }
+        assertEquals(ImprovementEvidenceKind.USER_FEEDBACK, proposal.evidenceKind)
+        assertEquals(ImprovementPriority.MEDIUM, proposal.priority)
+        assertTrue(proposal.requiresHumanApproval)
+        assertTrue(proposal.recommendedTask.contains("No reutilizar texto"))
+    }
+
+    @Test
+    fun plannerSurfacesDominantNegativeFeedbackReasons() {
+        val feedback = UsageFeedbackSnapshot(
+            sampleCount = 20,
+            helpfulCount = 8,
+            unhelpfulCount = 12,
+            helpfulRate = 0.4,
+            averageResponseDurationMs = 1_200L,
+            reasonCounts = mapOf(
+                ResponseFeedbackReason.MISSING_CONTEXT to 7,
+                ResponseFeedbackReason.TOO_LONG to 3
+            )
+        )
+        val proposal = SupervisedImprovementPlanner.propose(
+            evaluation = CapabilityEvaluator.evaluate(emptyMap()),
+            usageFeedback = feedback
+        ).single { it.id == "usage-feedback:response-quality" }
+        assertTrue(proposal.evidence.contains("Faltó contexto: 7"))
+        assertTrue(proposal.recommendedTask.contains("Faltó contexto: 7"))
+    }
+
+    @Test
+    fun insufficientOrHealthyFeedbackDoesNotCreateQualityAlarm() {
+        val insufficient = UsageFeedbackSnapshot(9, 0, 9, 0.0, 900L)
+        val healthy = UsageFeedbackSnapshot(20, 18, 2, 0.9, 900L)
+        listOf(insufficient, healthy).forEach { feedback ->
+            val proposals = SupervisedImprovementPlanner.propose(
+                evaluation = CapabilityEvaluator.evaluate(emptyMap()),
+                usageFeedback = feedback
+            )
+            assertFalse(proposals.any { it.id == "usage-feedback:response-quality" })
+        }
+    }
+
 
 }

@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +70,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.R
+import com.orion.voicelab.brain.ResponseFeedbackStore
+import com.orion.voicelab.brain.ResponseFeedbackReason
 import com.orion.voicelab.data.AssistantIdentity
 import com.orion.voicelab.data.ConversationSummary
 import com.orion.voicelab.data.FormalityLevel
@@ -337,6 +340,80 @@ fun ConversationsHistoryScreen(
     }
 }
 
+
+@Composable
+private fun ConversationFeedbackRow(conversationId: Long) {
+    val context = LocalContext.current
+    val feedbackId = "conversation:$conversationId"
+    var feedback by remember(conversationId) {
+        mutableStateOf(ResponseFeedbackStore.feedbackFor(context, feedbackId))
+    }
+    var feedbackReason by remember(conversationId) {
+        mutableStateOf(ResponseFeedbackStore.reasonFor(context, feedbackId))
+    }
+    var showReasonDialog by remember(conversationId) { mutableStateOf(false) }
+
+    if (showReasonDialog) {
+        AlertDialog(
+            onDismissRequest = { showReasonDialog = false },
+            title = { Text("¿Qué debería mejorar ORION?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ResponseFeedbackReason.entries.forEach { reason ->
+                        TextButton(
+                            onClick = {
+                                ResponseFeedbackStore.record(
+                                    context,
+                                    feedbackId,
+                                    helpful = false,
+                                    responseDurationMs = 0L,
+                                    reason = reason
+                                )
+                                feedback = false
+                                feedbackReason = reason
+                                showReasonDialog = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(reason.label, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showReasonDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            when (feedback) {
+                true -> "Valoración: útil"
+                false -> "No útil" + (feedbackReason?.let { " · ${it.label}" } ?: "")
+                null -> "¿Cómo fue esta conversación?"
+            },
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        TextButton(onClick = {
+            ResponseFeedbackStore.record(context, feedbackId, true, 0L)
+            feedback = true
+            feedbackReason = null
+        }) { Text(if (feedback == true) "Sí ✓" else "Sí") }
+        TextButton(onClick = { showReasonDialog = true }) {
+            Text(if (feedback == false) "Cambiar" else "No")
+        }
+    }
+}
+
 @Composable
 private fun ConversationSummaryCard(
     summary: ConversationSummary,
@@ -410,6 +487,8 @@ private fun ConversationSummaryCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                ConversationFeedbackRow(conversationId = summary.id)
+
             }
 
             IconButton(

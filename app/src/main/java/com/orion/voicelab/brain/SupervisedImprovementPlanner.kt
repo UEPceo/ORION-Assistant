@@ -1,7 +1,7 @@
 package com.orion.voicelab.brain
 
 enum class ImprovementPriority { CRITICAL, HIGH, MEDIUM, LOW }
-enum class ImprovementEvidenceKind { CAPABILITY_GAP, OBSERVED_DIAGNOSTIC, HEURISTIC_DIAGNOSTIC, DIAGNOSTIC_HYPOTHESIS }
+enum class ImprovementEvidenceKind { USER_FEEDBACK, CAPABILITY_GAP, OBSERVED_DIAGNOSTIC, HEURISTIC_DIAGNOSTIC, DIAGNOSTIC_HYPOTHESIS }
 
 data class DiagnosticFinding(
     val id: String,
@@ -45,6 +45,7 @@ private fun diagnosticHypothesisProposals(findings: List<DiagnosticFinding>): Li
 
 /** Converts capability gaps and diagnostic findings into reviewable work. Never edits code or executes tools. */
 object SupervisedImprovementPlanner {
+    private const val MIN_ACCEPTABLE_HELPFUL_RATE = 0.65
     private data class Recommendation(
         val title: String,
         val priority: ImprovementPriority,
@@ -115,7 +116,8 @@ object SupervisedImprovementPlanner {
     fun propose(
         evaluation: OverallCapabilityEvaluation,
         diagnosticFindings: List<DiagnosticFinding> = emptyList(),
-        limit: Int = 10
+        limit: Int = 10,
+        usageFeedback: UsageFeedbackSnapshot? = null
     ): List<SupervisedImprovementProposal> {
         require(limit in 1..50)
         val proposals = mutableListOf<SupervisedImprovementProposal>()
@@ -134,6 +136,30 @@ object SupervisedImprovementPlanner {
                     recommendedTask = recommendation.task, acceptanceCriteria = recommendation.checks
                 )
             }
+        }
+        usageFeedback?.takeIf { it.hasEnoughFeedback && it.helpfulRate < MIN_ACCEPTABLE_HELPFUL_RATE }?.let { feedback ->
+            val leadingReasons = feedback.reasonCounts.entries
+                .sortedByDescending { it.value }
+                .take(2)
+                .joinToString(" · ") { "${it.key.label}: ${it.value}" }
+            proposals += SupervisedImprovementProposal(
+                id = "usage-feedback:response-quality",
+                title = "Investigar la calidad de las conversaciones según valoración de uso",
+                area = CapabilityArea.REASONING_AND_MODEL,
+                priority = if (feedback.helpfulRate < 0.45) ImprovementPriority.HIGH else ImprovementPriority.MEDIUM,
+                evidenceKind = ImprovementEvidenceKind.USER_FEEDBACK,
+                evidence = "${feedback.sampleCount} valoraciones explícitas de conversaciones en 30 días; ${feedback.unhelpfulCount} negativas; tasa útil ${(feedback.helpfulRate * 100).toInt()}%." +
+                    if (leadingReasons.isBlank()) "" else " Motivos principales: $leadingReasons.",
+                rationale = "Las valoraciones negativas de conversaciones superan el umbral configurado. Es una señal de experiencia, no una prueba automática de error factual.",
+                recommendedTask = "Priorizar los motivos observados (${leadingReasons.ifBlank { "aún sin clasificación" }}). Revisar una muestra con el usuario y añadir casos de regresión anonimizados. No reutilizar texto de conversaciones ni entrenar pesos automáticamente.",
+                acceptanceCriteria = listOf(
+                    "Causa de insatisfacción confirmada por revisión humana",
+                    "Conjunto de evaluación sin contenido personal identificable",
+                    "Métrica antes/después para la categoría afectada",
+                    "Sin regresión en precisión, privacidad ni latencia",
+                    "Cambio revisado y CI verde sobre el SHA exacto"
+                )
+            )
         }
         proposals += diagnosticHypothesisProposals(diagnosticFindings)
         diagnosticFindings.filter { it.evidence.isNotBlank() && it.summary.isNotBlank() }.forEach { finding ->
@@ -159,8 +185,9 @@ object SupervisedImprovementPlanner {
         // Heuristic findings remain last and LOW priority by construction.
         val evidenceRank = mapOf(
             ImprovementEvidenceKind.OBSERVED_DIAGNOSTIC to 0,
-            ImprovementEvidenceKind.CAPABILITY_GAP to 1,
-            ImprovementEvidenceKind.HEURISTIC_DIAGNOSTIC to 2
+            ImprovementEvidenceKind.USER_FEEDBACK to 1,
+            ImprovementEvidenceKind.CAPABILITY_GAP to 2,
+            ImprovementEvidenceKind.HEURISTIC_DIAGNOSTIC to 3
         )
         return proposals.distinctBy { it.id }
             .sortedWith(

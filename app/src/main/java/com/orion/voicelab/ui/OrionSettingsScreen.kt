@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import com.orion.voicelab.brain.CapabilityBaseline
 import com.orion.voicelab.brain.SupervisedImprovementPlanner
 import com.orion.voicelab.brain.DiagnosticFindingExtractor
+import com.orion.voicelab.brain.ResponseFeedbackStore
 import com.orion.voicelab.OrionCrashDiagnostics
 import com.orion.voicelab.knowledge.KnowledgeReviewItem
 import com.orion.voicelab.knowledge.LearningDecision
@@ -117,14 +118,21 @@ fun OrionSettingsScreen(
     val capabilityEvaluation = remember { CapabilityBaseline.current() }
     val context = LocalContext.current
     var diagnosticFindings by remember { mutableStateOf(emptyList<com.orion.voicelab.brain.DiagnosticFinding>()) }
+    var usageFeedback by remember { mutableStateOf(ResponseFeedbackStore.snapshot(context)) }
     LaunchedEffect(context) {
         val log = withContext(Dispatchers.IO) {
             OrionCrashDiagnostics.readRecentDiagnostics(context.applicationContext, maxChars = 24_000)
         }
         diagnosticFindings = DiagnosticFindingExtractor.extract(log, limit = 5)
+        usageFeedback = ResponseFeedbackStore.snapshot(context)
     }
-    val improvementProposals = remember(capabilityEvaluation, diagnosticFindings) {
-        SupervisedImprovementPlanner.propose(capabilityEvaluation, diagnosticFindings, limit = 20)
+    val improvementProposals = remember(capabilityEvaluation, diagnosticFindings, usageFeedback) {
+        SupervisedImprovementPlanner.propose(
+            evaluation = capabilityEvaluation,
+            diagnosticFindings = diagnosticFindings,
+            limit = 20,
+            usageFeedback = usageFeedback
+        )
     }
     val embeddingManager = remember(context) { NeuralEmbeddingModelManager(context) }
     val scope = rememberCoroutineScope()
@@ -205,6 +213,32 @@ fun OrionSettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Text(
+                if (usageFeedback.sampleCount == 0) {
+                    "Aprendizaje por uso: aún no hay valoraciones explícitas. ORION no almacena el contenido de las respuestas para este análisis."
+                } else {
+                    "Últimos 30 días: ${usageFeedback.sampleCount} valoraciones · ${usageFeedback.helpfulCount} útiles · ${usageFeedback.unhelpfulCount} no útiles" +
+                        if (usageFeedback.hasEnoughFeedback) " · tasa útil ${(usageFeedback.helpfulRate * 100).toInt()}%" else " · faltan valoraciones para extraer tendencias"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (usageFeedback.reasonCounts.isNotEmpty()) {
+                val reasonSummary = usageFeedback.reasonCounts.entries
+                    .sortedByDescending { it.value }
+                    .joinToString(" · ") { "${it.key.label}: ${it.value}" }
+                Text(
+                    "Motivos indicados: $reasonSummary",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (usageFeedback.sampleCount > 0) {
+                TextButton(onClick = {
+                    ResponseFeedbackStore.clear(context)
+                    usageFeedback = ResponseFeedbackStore.snapshot(context)
+                }) { Text("Borrar valoraciones locales") }
+            }
             if (improvementProposals.isEmpty()) {
                 Text("No hay propuestas pendientes a partir del baseline actual.", style = MaterialTheme.typography.bodySmall)
             } else {
