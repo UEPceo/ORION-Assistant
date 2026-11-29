@@ -1,0 +1,67 @@
+package com.orion.voicelab.connectors
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VercelChangeAuthorizationTest {
+    @Test
+    fun permitIsConsumedOnlyAfterConfirmationAndCannotBeReused() = runBlocking {
+        val connector = FakeVercelConnector()
+        val dispatcher = ConnectorDispatcher(ConnectorRegistry(listOf(connector)))
+        val action = ConnectorAction(
+            connectorId = ConnectorId.VERCEL,
+            operation = "deploy",
+            arguments = mapOf("project_id" to "prj_123", "target" to "production"),
+            risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT
+        )
+        val permit = VercelChangeAuthorization.issuePermit(
+            VercelChangeAuthorization.REQUIRED_PHRASE,
+            action
+        ) ?: error("Expected a scoped permit")
+
+        val pending = dispatcher.dispatch(
+            action = action,
+            userRequestedExactAction = true,
+            userConfirmed = false,
+            vercelMutationPermit = permit
+        )
+        assertTrue(pending is ConnectorResult.ConfirmationRequired)
+        assertEquals(0, connector.executions)
+
+        val confirmed = dispatcher.dispatch(
+            action = action,
+            userRequestedExactAction = true,
+            userConfirmed = true,
+            vercelMutationPermit = permit
+        )
+        assertTrue(confirmed is ConnectorResult.Success)
+        assertEquals(1, connector.executions)
+
+        val replay = dispatcher.dispatch(
+            action = action,
+            userRequestedExactAction = true,
+            userConfirmed = true,
+            vercelMutationPermit = permit
+        )
+        assertTrue(replay is ConnectorResult.Failure)
+        assertEquals(1, connector.executions)
+    }
+
+    private class FakeVercelConnector : OrionConnector {
+        var executions = 0
+        override val descriptor = ConnectorDescriptor(
+            id = ConnectorId.VERCEL,
+            displayName = "Vercel",
+            description = "Test adapter",
+            capabilities = setOf(ConnectorCapability.UPDATE),
+            isImplemented = true
+        )
+        override suspend fun connectionState() = ConnectorConnectionState.CONNECTED
+        override suspend fun execute(action: ConnectorAction): ConnectorResult {
+            executions++
+            return ConnectorResult.Success("Executed")
+        }
+    }
+}
