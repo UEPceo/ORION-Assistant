@@ -130,14 +130,40 @@ internal object EpisodicMemorySelector {
             listOf("que paso", "que ocurrio", "hecho", "cuando sucedio").any(normalizedQuery::contains) -> EpisodicType.FACT
             else -> null
         }
-        val wantsRecent = listOf("ultimo", "ultimos", "reciente", "recientemente", "actual", "ahora").any(normalizedQuery::contains)
-        val wantsOldest = listOf("primero", "inicial", "al principio", "antiguo", "antes").any(normalizedQuery::contains)
-        val minimumTimestamp = episodes.minOfOrNull { it.timestampMs } ?: 0L
-        val timeRange = (episodes.maxOfOrNull { it.timestampMs } ?: 0L) - minimumTimestamp
+        val isAnaphoricRecall = listOf(
+            "sobre eso", "sobre aquello", "lo anterior", "aquello que",
+            "eso que", "lo que hablamos", "lo que acordamos", "te acuerdas",
+            "lo que decidimos", "de que hablamos"
+        ).any(normalizedQuery::contains)
         val episodeGroups = episodes.groupBy {
             it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" }
         }
 
+        if (isAnaphoricRecall && typeIntent != null) {
+            // Resolve an explicit conversational reference through the requested
+            // episode type, without inventing a topic or accepting unrelated evidence.
+            return episodeGroups.values.mapNotNull { messages ->
+                val matching = messages.filter { it.episodeType == typeIntent }
+                if (matching.isEmpty()) return@mapNotNull null
+                val selected = matching.sortedByDescending { it.timestampMs }.take(3)
+                    .sortedBy { it.timestampMs }
+                    .map { message ->
+                        message.copy(
+                            matchedTerms = message.matchedTerms + "intent:${typeIntent.name.lowercase(Locale.ROOT)}",
+                            queryCoverage = 0.0,
+                            semanticCoverage = 0.0
+                        )
+                    }
+                Triple(selected, 0.06, matching.maxOf { it.timestampMs })
+            }.sortedWith(
+                compareByDescending<Triple<List<EpisodeEvidence>, Double, Long>> { it.second }
+                    .thenByDescending { it.third }
+            ).take(maxResults.coerceIn(1, 8)).flatMap { it.first }
+        }
+        val wantsRecent = listOf("ultimo", "ultimos", "reciente", "recientemente", "actual", "ahora").any(normalizedQuery::contains)
+        val wantsOldest = listOf("primero", "inicial", "al principio", "antiguo", "antes").any(normalizedQuery::contains)
+        val minimumTimestamp = episodes.minOfOrNull { it.timestampMs } ?: 0L
+        val timeRange = (episodes.maxOfOrNull { it.timestampMs } ?: 0L) - minimumTimestamp
         return episodeGroups.values.mapNotNull { messages ->
             // For an explicitly negative recall, score and return only messages that
             // contain negative evidence. A nearby affirmative statement in the same

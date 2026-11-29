@@ -315,4 +315,40 @@ class EpisodicMemorySelectorTest {
         assertEquals(82L, result.first().conversationId)
     }
 
+    @Test
+    fun resolvesAnaphoricDecisionRecallUsingEpisodeIntentAndKeepsProvenance() {
+        val unrelated = EpisodeEvidence(
+            91L, "Preferencia", ChatRole.USER,
+            "Prefiero que ORION mantenga el almacenamiento completamente local.",
+            9_000L, episodeType = EpisodicType.PREFERENCE
+        )
+        val decision = EpisodeEvidence(
+            92L, "Decisión de privacidad", ChatRole.USER,
+            "Decidimos que ORION no enviará conversaciones privadas a servidores externos.",
+            8_000L, episodeType = EpisodicType.DECISION
+        )
+        val result = EpisodicMemorySelector.select(
+            "¿Qué decidimos sobre eso?",
+            listOf(unrelated, decision)
+        )
+        assertEquals(1, result.size)
+        assertEquals(92L, result.single().conversationId)
+        assertTrue(result.single().text.contains("no enviará conversaciones privadas"))
+        assertTrue("intent:decision" in result.single().matchedTerms)
+        assertEquals(0.0, result.single().queryCoverage, 0.001)
+    }
+
+    @Test
+    fun anaphoricRecallWithoutExplicitIntentDoesNotGuessAnEpisodeType() {
+        val decision = EpisodeEvidence(
+            93L, "Decisión", ChatRole.USER,
+            "Decidimos mantener la memoria cifrada.",
+            8_000L, episodeType = EpisodicType.DECISION
+        )
+        assertTrue(
+            EpisodicMemorySelector.select("¿Qué hablamos sobre aquello?", listOf(decision)).isEmpty()
+        )
+    }
+
+
 }
