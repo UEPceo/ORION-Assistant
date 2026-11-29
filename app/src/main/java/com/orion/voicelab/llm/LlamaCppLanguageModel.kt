@@ -209,7 +209,6 @@ class LlamaCppLanguageModel internal constructor(
                 modelLicense = artifact.license
             )
         }
-        private const val MAX_PREDICT_TOKENS = 180
         private const val TEMPERATURE = 0.65
         private const val TOP_P = 0.90
         private const val REPEAT_PENALTY = 1.12
@@ -385,6 +384,16 @@ class LlamaCppLanguageModel internal constructor(
                     }
 
                 try {
+                    val latestUserText = history.lastOrNull { it.role == ChatRole.USER }?.content.orEmpty()
+                    val taskClass = InferenceRoutingPolicy.decide(
+                        localProfileId = profileId,
+                        userText = latestUserText,
+                        remoteConfiguredAndConsented = false
+                    ).taskClass
+                    val outputTokenBudget = GenerationBudgetPolicy.maxOutputTokens(
+                        taskClass,
+                        contextWindowTokens
+                    )
                     val params = mapOf(
                         "prompt" to prompt,
                         "temperature" to TEMPERATURE,
@@ -392,7 +401,7 @@ class LlamaCppLanguageModel internal constructor(
                         "top_p" to TOP_P,
                         "min_p" to 0.05,
                         "n_threads" to threadCount,
-                        "n_predict" to MAX_PREDICT_TOKENS,
+                        "n_predict" to outputTokenBudget,
                         "penalty_last_n" to 64,
                         "penalty_repeat" to REPEAT_PENALTY,
                         "emit_partial_completion" to true,
