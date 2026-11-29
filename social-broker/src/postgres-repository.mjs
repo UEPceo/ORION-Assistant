@@ -162,6 +162,20 @@ export class PostgresBrokerRepository {
     );
   }
 
+  async getApproval(id) {
+    const r = await this.pool.query(
+      \`SELECT * FROM social_publish_approvals WHERE id=$1 LIMIT 1\`, [id]
+    );
+    const x = r.rows[0];
+    return x ? {
+      id: x.id, ownerId: x.owner_id, installationId: x.installation_id,
+      accountId: x.account_id, contentHash: x.content_hash,
+      idempotencyKey: x.idempotency_key,
+      expiresAt: new Date(x.expires_at).getTime(),
+      approvedAt: new Date(x.approved_at).getTime()
+    } : null;
+  }
+
   async consumeApproval(id) {
     const r = await this.pool.query(
       `DELETE FROM social_publish_approvals WHERE id=$1 AND expires_at > NOW()
