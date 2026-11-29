@@ -91,8 +91,8 @@ class ConversationEngine internal constructor(
         fun onSpeechDetectedChanged(detected: Boolean)
         fun onAudioLevel(level: Float)
         fun onTurnsUpdated(turns: List<ConversationTurn>)
-        fun onUserTurnCommitted(turn: ConversationTurn) {}
-        fun onAssistantTurnCommitted(turn: ConversationTurn) {}
+        suspend fun onUserTurnCommitted(turn: ConversationTurn) {}
+        suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {}
         fun onStreamingText(text: String)
         fun onTelemetryUpdated(telemetry: CallTelemetry)
         fun onModelsInRamChanged(loaded: Boolean)
