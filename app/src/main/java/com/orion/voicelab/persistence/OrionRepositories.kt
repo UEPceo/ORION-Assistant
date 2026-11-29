@@ -21,8 +21,6 @@ class ConversationRepository(
 ) {
     companion object {
         const val DEFAULT_CONVERSATION_TITLE = "Nueva conversación"
-        private const val RECENT_DETAIL_WINDOW = 8
-        private const val MAX_SUMMARY_CHARS = 480
     }
 
     fun observeConversations(): Flow<List<ConversationSummary>> =
@@ -175,23 +173,8 @@ class ConversationRepository(
         dao.updateTimestampAndSummary(conversationId, now, summary)
     }
 
-    private fun buildRollingSummary(messages: List<ConversationMessageEntity>): String {
-        if (messages.size <= RECENT_DETAIL_WINDOW) return ""
-        val older = messages.dropLast(RECENT_DETAIL_WINDOW)
-        val snippets = mutableListOf<String>()
-        var totalChars = 0
-        for (msg in older.takeLast(6)) {
-            val prefix = if (msg.role == ChatRole.USER.name) "U" else "A"
-            val clipped = msg.text.replace('\n', ' ').trim().let {
-                if (it.length > 90) it.take(87) + "…" else it
-            }
-            val line = "$prefix: $clipped"
-            if (totalChars + line.length + 3 > MAX_SUMMARY_CHARS) break
-            snippets.add(line)
-            totalChars += line.length + 3
-        }
-        return snippets.joinToString(" | ")
-    }
+    private fun buildRollingSummary(messages: List<ConversationMessageEntity>): String =
+        ConversationSummaryHierarchy.build(messages)
 
     private fun deriveTitle(firstMessage: String): String {
         val normalized = firstMessage.replace('\n', ' ').trim()
