@@ -13,7 +13,8 @@ enum class ConnectorAuthorizationDecision {
  */
 object ConnectorActionGate {
     private val writeOperationsByConnector = mapOf(
-        ConnectorId.GITHUB to setOf("create_branch", "commit_changes", "create_pull_request")
+        ConnectorId.GITHUB to setOf("create_branch", "commit_changes", "create_pull_request"),
+        ConnectorId.PESCAIA to setOf("click", "fill", "select", "submit")
     )
 
     private val readOnlyOperationsByConnector = mapOf(
@@ -23,7 +24,7 @@ object ConnectorActionGate {
             "list_commits", "list_workflow_runs", "list_files", "get_file"
         ),
         ConnectorId.GOOGLE_MAPS to setOf("search_place", "navigate"),
-        ConnectorId.PESCAIA to setOf("search_public")
+        ConnectorId.PESCAIA to setOf("search_public", "inspect", "scroll")
     )
 
     fun evaluate(
