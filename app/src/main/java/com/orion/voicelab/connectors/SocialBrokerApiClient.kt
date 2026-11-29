@@ -248,6 +248,7 @@ class SocialBrokerApiClient(
                 credentialStore.delete(provider.connectorId)
             }
         }
+        Unit
     }
 
     override suspend fun hasSession(provider: SocialBrokerProvider): Boolean = withContext(Dispatchers.IO) {
