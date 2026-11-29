@@ -23,6 +23,30 @@ the specific operation.
 - Node HTTP handler, PostgreSQL repository adapter, dedicated SQL migration and Node tests.
 - Android OAuth handoff, connection/disconnection controls, publish preview and confirmation UI.
 
+## Local zero-cost development stack
+
+A local Docker Compose stack is provided for development and integration testing. It runs PostgreSQL and the broker on loopback-only ports; it does not create cloud resources, deploy to Vercel or contact provider APIs unless provider credentials are deliberately configured.
+
+1. Copy the template: `cp social-broker/.env.example social-broker/.env`.
+2. Generate a local database password with `openssl rand -hex 24` and a 32-byte encryption key with `openssl rand -base64 32`; place them in the local `.env`. Never commit this file.
+3. Set `ORION_APP_LINK_BASE_URL` to the verified HTTPS App Link before testing real OAuth. The placeholder in the template is not a working callback.
+4. Start the local stack from the repository root:
+
+   ```sh
+   docker compose --env-file social-broker/.env -f social-broker/compose.yaml up --build -d
+   ```
+
+5. Apply the migration once:
+
+   ```sh
+   docker compose --env-file social-broker/.env -f social-broker/compose.yaml exec -T db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < social-broker/migrations/001_social_broker.sql
+   ```
+
+6. Check health at `http://127.0.0.1:8787/healthz`. The database is bound only to `127.0.0.1:55432` by default.
+7. Stop the services with `docker compose --env-file social-broker/.env -f social-broker/compose.yaml down`. This preserves the local database volume. `down -v` deletes it.
+
+The Compose file disables PostgreSQL TLS only inside this local development network. Production must use a managed/dedicated PostgreSQL service with TLS verification enabled. The template leaves all provider credentials blank, so no provider login or publication is possible until explicitly configured.
+
 ## Secure configuration
 
 For each provider to enable, configure all three values in a secure server environment:
