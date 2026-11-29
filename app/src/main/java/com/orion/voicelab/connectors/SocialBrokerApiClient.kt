@@ -1,0 +1,213 @@
+package com.orion.voicelab.connectors
+
+import android.content.Context
+import android.net.Uri
+import com.orion.voicelab.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.SecureRandom
+import java.util.Base64
+
+enum class SocialBrokerProvider(val connectorId: ConnectorId, val route: String) {
+    INSTAGRAM(ConnectorId.INSTAGRAM, "instagram"),
+    TIKTOK(ConnectorId.TIKTOK, "tiktok"),
+    YOUTUBE(ConnectorId.YOUTUBE, "youtube"),
+    FACEBOOK(ConnectorId.FACEBOOK, "facebook")
+}
+
+data class SocialBrokerAccount(
+    val id: String,
+    val provider: SocialBrokerProvider,
+    val providerAccountId: String,
+    val displayName: String,
+    val scopes: List<String>
+)
+
+/**
+ * Android client for ORION's server-side social broker.
+ * Provider access and refresh tokens never enter Android.
+ */
+class SocialBrokerApiClient(
+    context: Context,
+    private val credentialStore: ConnectorCredentialStore,
+    private val baseUrl: String = BuildConfig.ORION_SOCIAL_BROKER_BASE_URL
+) {
+    private val appContext = context.applicationContext
+
+    suspend fun beginConnection(provider: SocialBrokerProvider): String = withContext(Dispatchers.IO) {
+        val response = request(
+            method = "POST",
+            path = "/v1/social/\${provider.route}/connect",
+            installationSecret = installationSecret(),
+            body = JSONObject()
+        )
+        response.getString("authorizationUrl").also(::requireHttps)
+    }
+
+    suspend fun consumeAppLink(uri: Uri): SocialBrokerAccount = withContext(Dispatchers.IO) {
+        val base = brokerBaseUrl()
+        require(uri.scheme.equals("https", ignoreCase = true)) { "Retorno OAuth no seguro." }
+        require(uri.host.equals(base.host, ignoreCase = true)) { "El dominio de retorno no coincide." }
+        require(uri.path == "/social/connected") { "Ruta de retorno OAuth no válida." }
+        val provider = SocialBrokerProvider.entries.firstOrNull {
+            it.route.equals(uri.getQueryParameter("provider"), ignoreCase = true)
+        } ?: throw IllegalArgumentException("Proveedor OAuth no válido.")
+        val code = uri.getQueryParameter("code").orEmpty()
+        require(code.isNotBlank() && code.length <= 256) { "Código de conexión no válido." }
+
+        val response = request(
+            method = "POST",
+            path = "/v1/social/session/exchange",
+            installationSecret = installationSecret(),
+            body = JSONObject().put("code", code)
+        )
+        val sessionToken = response.getString("sessionToken")
+        val accountId = response.getString("accountId")
+        require(sessionToken.length in 32..128 && accountId.length in 8..128) {
+            "El servidor devolvió una sesión no válida."
+        }
+        val stored = JSONObject()
+            .put("sessionToken", sessionToken)
+            .put("accountId", accountId)
+        credentialStore.save(provider.connectorId, stored.toString().toByteArray(Charsets.UTF_8))
+
+        SocialBrokerAccount(
+            id = accountId,
+            provider = provider,
+            providerAccountId = accountId,
+            displayName = provider.name.lowercase().replaceFirstChar { it.uppercase() },
+            scopes = emptyList()
+        )
+    }
+
+    suspend fun listAccounts(provider: SocialBrokerProvider): List<SocialBrokerAccount> = withContext(Dispatchers.IO) {
+        val session = readSession(provider)
+        val response = request(
+            method = "GET",
+            path = "/v1/social/accounts",
+            sessionToken = session.first
+        )
+        val accounts = response.optJSONArray("accounts") ?: JSONArray()
+        buildList {
+            for (index in 0 until accounts.length()) {
+                val item = accounts.optJSONObject(index) ?: continue
+                if (!item.optString("provider").equals(provider.name, ignoreCase = true)) continue
+                val scopes = item.optJSONArray("scopes") ?: JSONArray()
+                add(
+                    SocialBrokerAccount(
+                        id = item.optString("id"),
+                        provider = provider,
+                        providerAccountId = item.optString("providerAccountId"),
+                        displayName = item.optString("displayName"),
+                        scopes = (0 until scopes.length()).mapNotNull { scopes.optString(it).takeIf(String::isNotBlank) }
+                    )
+                )
+            }
+        }
+    }
+
+    suspend fun disconnect(provider: SocialBrokerProvider, accountId: String) = withContext(Dispatchers.IO) {
+        val session = readSession(provider)
+        request(
+            method = "DELETE",
+            path = "/v1/social/accounts/\${encodePathSegment(accountId)}",
+            sessionToken = session.first
+        )
+        credentialStore.delete(provider.connectorId)
+    }
+
+    suspend fun isConfigured(): Boolean = withContext(Dispatchers.IO) {
+        runCatching { brokerBaseUrl(); true }.getOrDefault(false)
+    }
+
+    private suspend fun readSession(provider: SocialBrokerProvider): Pair<String, String> {
+        val bytes = credentialStore.read(provider.connectorId)
+            ?: throw IllegalStateException("El conector \${provider.name} no está conectado.")
+        val stored = JSONObject(bytes.toString(Charsets.UTF_8))
+        val token = stored.optString("sessionToken")
+        val accountId = stored.optString("accountId")
+        require(token.length in 32..128 && accountId.isNotBlank()) {
+            "La sesión local del conector no es válida."
+        }
+        return token to accountId
+    }
+
+    private suspend fun installationSecret(): String {
+        val existing = credentialStore.read(ConnectorId.SOCIAL_BROKER_INSTALLATION)
+            ?.toString(Charsets.UTF_8)
+            ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{40,128}")) }
+        if (existing != null) return existing
+        val bytes = ByteArray(32).also(SecureRandom()::nextBytes)
+        val generated = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        credentialStore.save(ConnectorId.SOCIAL_BROKER_INSTALLATION, generated.toByteArray(Charsets.UTF_8))
+        return generated
+    }
+
+    private fun request(
+        method: String,
+        path: String,
+        installationSecret: String? = null,
+        sessionToken: String? = null,
+        body: JSONObject? = null
+    ): JSONObject {
+        val endpoint = URL(brokerBaseUrl().toString().trimEnd('/') + path)
+        val connection = (endpoint.openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            instanceFollowRedirects = false
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Accept", "application/json")
+            installationSecret?.let { setRequestProperty("X-Orion-Installation", it) }
+            sessionToken?.let { setRequestProperty("Authorization", "Bearer \$it") }
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+        }
+        try {
+            if (body != null) {
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(MAX_RESPONSE_CHARS) }.orEmpty()
+            val json = runCatching { JSONObject(responseText) }
+                .getOrElse { throw IllegalStateException("El servicio social devolvió una respuesta no válida.") }
+            if (status !in 200..299) {
+                throw IllegalStateException(json.optString("message").ifBlank { "El servicio social no pudo completar la operación." })
+            }
+            return json
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun brokerBaseUrl(): URL {
+        require(baseUrl.isNotBlank()) { "El servicio social todavía no está configurado." }
+        val url = URL(baseUrl)
+        require(url.protocol == "https" && url.host.isNotBlank() && url.userInfo == null) {
+            "La URL del servicio social debe usar HTTPS."
+        }
+        return url
+    }
+
+    private fun requireHttps(value: String) {
+        val url = URL(value)
+        require(url.protocol == "https" && url.host.isNotBlank() && url.userInfo == null) {
+            "El proveedor devolvió una URL de autorización no segura."
+        }
+    }
+
+    private fun encodePathSegment(value: String): String =
+        java.net.URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
+
+    private companion object {
+        const val CONNECT_TIMEOUT_MS = 10_000
+        const val READ_TIMEOUT_MS = 20_000
+        const val MAX_RESPONSE_CHARS = 64 * 1024
+    }
+}
