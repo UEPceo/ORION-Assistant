@@ -1,0 +1,75 @@
+# ORION — Roadmap de estabilidad de voz
+
+Fecha de revisión: 2026-11-29  
+Rama base: `main`  
+Commit base auditado: `6ca36aab9e74b0d3180cacf16162d2478c473c1f`  
+Estado de esta intervención: PR #28 abierta en draft; no fusionada.
+
+## Objetivo de fase
+
+Priorizar que ORION complete turnos de voz repetidos sin cierre del proceso, que TTS reproduzca el audio íntegro y que los errores de salida no interrumpan la respuesta textual. No modificar UI ni eliminar capacidades existentes.
+
+## Fase 0.8.2 — Audio playback reliability (en curso)
+
+### Cambios implementados en la rama
+
+- El bucle PCM ahora considera fallo los resultados de escritura de AudioTrack iguales a cero, negativos, mayores que el tamaño solicitado o excepciones. No puede informar éxito después de truncar un bloque.
+- Los writes parciales positivos se reintentan hasta completar el bloque.
+- La escritura y el acceso a AudioTrack se serializan con el lock de sesión; el stop/release no puede liberar el track en medio de una llamada de escritura. La cancelación se comprueba entre bloques.
+- `finishSessionGracefully()` espera, con timeout, a que el playback head consuma las muestras aceptadas antes de pausar y vaciar. Esto evita descartar el buffer final inmediatamente después de la síntesis. Si el dispositivo no avanza el playback head, el drenaje termina por timeout.
+- Cada sesión tiene un generation ID: si comienza, se detiene o se libera una sesión nueva mientras la anterior está drenando, el fin de sesión obsoleto no puede pausar ni vaciar el AudioTrack nuevo. Stop/release y el cambio de sesión se serializan con el lock.
+- Las excepciones de inicialización/salida de audio se capturan en el consumidor TTS y se notifican mediante el callback de diagnóstico. Se conserva el texto generado y el turno no se cancela solo por un error de salida de audio.
+- Los cambios se limitan al motor de audio y al pipeline de conversación; no hay cambios de interfaz.
+
+### Pruebas automatizadas añadidas
+
+Archivo: `app/src/test/java/com/orion/voicelab/audio/AudioPlaybackEngineTest.kt`
+
+- PCM vacío y conteo negativo inválido.
+- Chunking limitado y completo.
+- Writes parciales y continuación.
+- Resultado cero, negativo, mayor que el solicitado y excepción.
+- Cancelación entre bloques.
+
+CI ejecutó `testDebugUnitTest` en el commit `ba78eb43712bb715b2ecefdd63edc75a7c769a0c`: **447 pruebas, 0 fallos, 0 omitidas, 12.687 s**. El reporte se subió como artefacto `ORION-test-reports` (run 46237446112). La ampliación de tests de drain y la protección de generation están pendientes de CI en el HEAD nuevo (19 pruebas específicas de AudioPlaybackEngine).
+
+### Criterios de salida de fase
+
+1. CI unit/Robolectric completo verde. Cumplido en HEAD actual.
+2. Build debug APK exitoso y artefacto disponible. Cumplido.
+3. Build release minificado y verificación JNI/R8 verde. Cumplido.
+4. Prueba física con al menos diez turnos consecutivos, voz audible íntegra, interrupción y recuperación tras error de audio. Pendiente.
+5. Exportación de diagnóstico después de una sesión y revisión de errores/memoria; ningún cierre no explicado. Pendiente.
+
+La fase no se considera terminada hasta cumplir la validación física; CI por sí solo no prueba la reproducción en un dispositivo real.
+
+## Auditoría de CI durante esta revisión
+
+- PR #27 (episodic memory), head 890da133f9e51799a74405171f1a2634e1a51bc7: todos los workflows verdes (Unit/Robolectric, R8/JNI, APK debug y checks aislados). Se corrigieron los test builders para incluir migración 5→6 y el atributo includeSubdomains=false de IPs en network security XML.
+- PR #28 (esta rama), head 66055f75a5c0ee1a86149a196a13d15b51dd8617: todos los workflows verdes. R8 minificado/JNI, Unit/Robolectric, APK debug y checks aislados correctos.
+- No se declara validación física. Los workflows prueban compilación y pruebas automatizadas, no el audio real del dispositivo.
+
+## Pendiente
+
+- Mantener CI verde si hay nuevos commits de documentación o código.
+- Probar físicamente el audio y exportar el informe de diagnóstico.
+- Auditar por separado `MainActivity.onStop()` / `VoiceLabViewModel.onAppBackgrounded()` con registros del dispositivo; no se ha demostrado que sean la causa del cierre.
+- Investigar cierres nativos/OOM con `ApplicationExitInfo`, PSS y trazas del último evento ASR → LLM → TTS → playback.
+- Mantener la UI congelada durante esta fase.
+
+## Registro de cambios
+
+- Base remota auditada: `6ca36aab9e74b0d3180cacf16162d2478c473c1f`.
+- Primer commit de implementación: `f8f96b5e02c1a08dd3e107844ab9695133d0c531` (AudioTrack).
+- Segundo commit: `c152976942a10d4216ec8d1b5ea983fcc9776b89` (errores TTS conservando texto).
+- Tercer commit: `41e7acf04a248f8475bb1dacf1f14cd7927a8cf4` (pruebas PCM iniciales).
+- Cuarto commit: `f8b56fb3cac38e2aa59a17b78f1e54a743f76253` (assertions exactas y cancelación previa).
+- Quinto commit: `f78ba027530749ebdb5b6d4bc7009abc8f400054` (diagnósticos etiquetados como Voz TTS).
+- Sexto commit: `83ce3bf6643321b628146b9e3c2fd4c32ac42c54` (rechazar sampleCount negativo).
+- Séptimo commit: `724f2a9b1a9e3b8c94f0d67b2a8e57bcf097a422` (regresión para sampleCount inválido). 
+- Unit/Robolectric: 447/447 correctas, 0 fallos (run 46237446112).
+- Debug APK: build y upload correctos (run 46237446126; artefacto 15300163012, 88.9 MB).
+- APK extraído y verificado: `app-debug.apk`, SHA-256 `dc9e29806594ce6a8fe14866d9847eb555e6cb4417d5fb5d3da5faef9fa789dc`.
+- Release minificado/R8/JNI: verde en el HEAD actual (run 46237781322).
+- Checks aislados: correctos (run 46237446143). 
+- Validación física: pendiente.

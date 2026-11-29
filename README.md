@@ -20,6 +20,16 @@
 - Se conserva el orden TTS → ASR → LLM, el progreso, la cancelación, la reanudación de descargas parciales y la verificación de integridad existente.
 - Una descarga fallida no bloquea los demás módulos de la aplicación: muestra el error y permite reintentar.
 
+## Fase 0.8.2 — Estabilización de salida de voz (en desarrollo)
+
+- Los writes PCM parciales se completan; los resultados cero/negativos y excepciones se consideran fallos de reproducción.
+- La salida serializa las operaciones de AudioTrack y drena el buffer final antes de cerrar una sesión normal.
+- Los errores de TTS/audio se registran y la respuesta generada se conserva en texto.
+- Se añadieron pruebas automatizadas de escritura PCM, cancelación y errores: **447 pruebas CI, 0 fallos** (incluye 10 nuevas pruebas de AudioPlaybackEngine).
+- El APK debug se compiló y subió como artefacto CI; la compilación minificada R8/JNI sigue pendiente.
+- No se modifica la interfaz durante esta fase. La validación física de diez turnos consecutivos, audio íntegro y diagnóstico de cierres sigue pendiente.
+- Seguimiento: [Roadmap de estabilidad](docs/ORION_STABILITY_ROADMAP.md).
+
 ## Estabilidad y diagnóstico de memoria
 
 - La aplicación registra eventos Android `onTrimMemory` y `onLowMemory` en el registro local de diagnóstico para correlacionar cierres y degradación con presión de memoria.
