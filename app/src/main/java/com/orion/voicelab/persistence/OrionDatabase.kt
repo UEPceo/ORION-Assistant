@@ -211,11 +211,12 @@ interface ConversationDao {
         WHERE m.conversationId != :excludedConversationId
           AND length(trim(m.text)) >= 12
         ORDER BY m.createdAtMs DESC, m.id DESC
-        LIMIT :limit
+        LIMIT :limit OFFSET :offset
     """)
     suspend fun getHistoricalEpisodeMessages(
         excludedConversationId: Long,
-        limit: Int
+        limit: Int,
+        offset: Int
     ): List<ConversationEpisodeRow>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
