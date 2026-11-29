@@ -79,6 +79,7 @@ class SocialBrokerApiClient(
         val stored = JSONObject()
             .put("sessionToken", sessionToken)
             .put("accountId", accountId)
+            .put("expiresAt", System.currentTimeMillis() + response.optLong("expiresIn", 900L) * 1_000L)
         credentialStore.save(provider.connectorId, stored.toString().toByteArray(Charsets.UTF_8))
         val accountsResponse = request(
             method = "GET",
@@ -208,10 +209,27 @@ class SocialBrokerApiClient(
         val stored = JSONObject(bytes.toString(Charsets.UTF_8))
         val token = stored.optString("sessionToken")
         val accountId = stored.optString("accountId")
+        val expiresAt = stored.optLong("expiresAt", 0L)
         require(token.length in 32..128 && accountId.isNotBlank()) {
             "La sesión local del conector no es válida."
         }
-        return token to accountId
+        if (expiresAt > System.currentTimeMillis() + SESSION_REFRESH_SKEW_MS) {
+            return token to accountId
+        }
+        val refreshed = request(
+            method = "POST",
+            path = "/v1/social/session/refresh",
+            installationSecret = installationSecret(),
+            body = JSONObject().put("accountId", accountId)
+        )
+        val nextToken = refreshed.getString("sessionToken")
+        require(nextToken.length in 32..128) { "El servicio devolvió una sesión no válida." }
+        val updated = JSONObject()
+            .put("sessionToken", nextToken)
+            .put("accountId", accountId)
+            .put("expiresAt", System.currentTimeMillis() + refreshed.optLong("expiresIn", 900L) * 1_000L)
+        credentialStore.save(provider.connectorId, updated.toString().toByteArray(Charsets.UTF_8))
+        return nextToken to accountId
     }
 
     private suspend fun installationSecret(): String {
@@ -296,5 +314,6 @@ class SocialBrokerApiClient(
         const val CONNECT_TIMEOUT_MS = 10_000
         const val READ_TIMEOUT_MS = 20_000
         const val MAX_RESPONSE_CHARS = 64 * 1024
+        const val SESSION_REFRESH_SKEW_MS = 60_000L
     }
 }
