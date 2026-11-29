@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.orion.voicelab.connectors.AndroidKeystoreConnectorCredentialStore
 import com.orion.voicelab.connectors.SocialBrokerApiClient
+import com.orion.voicelab.connectors.SocialBrokerConnectionEvents
 import com.orion.voicelab.tasks.AndroidTaskReminderScheduler
 import com.orion.voicelab.ui.OrionVoiceLabScreen
 import com.orion.voicelab.ui.VoiceLabViewModel
@@ -76,6 +77,7 @@ class MainActivity : ComponentActivity() {
                 val store = AndroidKeystoreConnectorCredentialStore(applicationContext)
                 SocialBrokerApiClient(store).consumeAppLink(uri)
             }.onSuccess { account ->
+                SocialBrokerConnectionEvents.notifyChanged(account.provider)
                 Toast.makeText(
                     this@MainActivity,
                     "\${account.provider.name}: cuenta conectada correctamente.",
