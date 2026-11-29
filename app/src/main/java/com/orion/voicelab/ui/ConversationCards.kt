@@ -1,18 +1,27 @@
 package com.orion.voicelab.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.data.ChatRole
 import com.orion.voicelab.data.ConversationTurn
+import com.orion.voicelab.brain.ResponseFeedbackStore
 import java.util.Locale
 
 @Composable
@@ -54,6 +63,41 @@ internal fun OrionConversationTurnCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary
                 )
+            }
+            if (!isUser) {
+                val context = LocalContext.current
+                var feedback by remember(turn.id) {
+                    mutableStateOf(ResponseFeedbackStore.feedbackFor(context, turn.id.toString()))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    if (feedback == null) {
+                        Text("¿Te ha resultado útil?", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = {
+                            ResponseFeedbackStore.record(
+                                context, turn.id.toString(), true,
+                                turn.latency?.responseDurationMs ?: turn.latency?.llmTotalMs ?: 0L
+                            )
+                            feedback = true
+                        }) { Text("Sí") }
+                        TextButton(onClick = {
+                            ResponseFeedbackStore.record(
+                                context, turn.id.toString(), false,
+                                turn.latency?.responseDurationMs ?: turn.latency?.llmTotalMs ?: 0L
+                            )
+                            feedback = false
+                        }) { Text("No") }
+                    } else {
+                        Text(
+                            if (feedback == true) "Valoración guardada" else "Valoración guardada · se revisará como señal de mejora",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
+                }
             }
         }
     }
