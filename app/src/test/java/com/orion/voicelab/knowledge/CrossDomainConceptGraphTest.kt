@@ -18,3 +18,18 @@ class CrossDomainConceptGraphTest {
   assertTrue(CrossDomainConceptGraph.conceptsForText("diseño y composición").contains("creativity"))
  }
 }
+
+ @Test fun marketingConnectsToBusinessCommunicationDataWebAndCreativity() {
+  assertTrue(CrossDomainConceptGraph.directConcepts("seo").contains("marketing"))
+  val links = CrossDomainConceptGraph.associatedConcepts(setOf("marketing")).keys
+  assertTrue(links.containsAll(setOf("business", "communication", "data", "web", "creativity")))
+ }
+ @Test fun artificialIntelligenceConnectsToTechnicalAndCreativeDomains() {
+  assertTrue(CrossDomainConceptGraph.directConcepts("llm").contains("artificial_intelligence"))
+  val links = CrossDomainConceptGraph.associatedConcepts(setOf("artificial_intelligence")).keys
+  assertTrue(links.containsAll(setOf("programming", "mathematics", "data", "engineering", "multimedia")))
+ }
+ @Test fun associationsRemainLowConfidenceDiscoveryHints() {
+  assertTrue(CrossDomainConceptGraph.ASSOCIATION_WEIGHT < 0.5)
+  assertTrue(CrossDomainConceptGraph.ASSOCIATION_WEIGHT > 0.0)
+ }
