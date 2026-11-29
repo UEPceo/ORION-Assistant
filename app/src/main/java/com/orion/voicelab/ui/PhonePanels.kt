@@ -351,7 +351,7 @@ fun PhoneSectionScreen(
         item(key = "phone_header") {
             PhoneStatusBannerCard(
                 state = state,
-                onRequestCallPhonePermission = onRequestCallPhonePermission,
+                    onRequestCallPhonePermission = onRequestCallPhonePermission,
                 onRequestPhoneStatePermission = onRequestPhoneStatePermission
             )
         }
@@ -434,6 +434,21 @@ fun PhoneSectionScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(text = stringResource(R.string.phone_pick_native))
+                        }
+
+                        if (!state.hasContactsPermission) {
+                            OutlinedButton(
+                                onClick = onRequestContactsPermission,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("request_contacts_permission_button"),
+                                shape = MaterialTheme.shapes.small
+                            ) {
+                                Text(text = stringResource(R.string.phone_allow_contacts))
+                            }
+                        }
+
                         OutlinedButton(
                             onClick = { showManualForm = !showManualForm },
                             modifier = Modifier
