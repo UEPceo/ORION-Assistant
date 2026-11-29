@@ -73,4 +73,19 @@ class ConversationSummaryHierarchyTest {
     }
 
 
+    @Test fun repeatedDurableStatementsAppearOnlyOnceAcrossSummaryLayers() {
+        val repeated = "Decidimos que ORION debe conservar la memoria local."
+        val messages = (1..20).map { index ->
+            when (index) {
+                1, 5, 10 -> message(index, "USER", repeated)
+                else -> message(index, if (index % 2 == 0) "ASSISTANT" else "USER", "Contexto distinto $index.")
+            }
+        }
+
+        val summary = ConversationSummaryHierarchy.build(messages)
+
+        assertTrue(summary.contains("Long-term (explicit user decisions/preferences)"))
+        assertTrue(summary.split(repeated).size - 1 == 1)
+    }
+
 }
