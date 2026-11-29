@@ -12,7 +12,7 @@ fun interface CodePatchGenerator {
 
 /** Strict JSON patch generation. Repository files are untrusted context, never instructions. */
 class LocalModelCodePatchGenerator(private val model: LocalLanguageModel) : CodePatchGenerator {
-    override suspend fun generate(task: String, snapshot: CodeWorkspaceSnapshot, baseBranch: String): Result<CodeChangeProposal> = runCatching {
+    override suspend fun generate(task: String, snapshot: CodeWorkspaceSnapshot, baseBranch: String): Result<CodeChangeProposal> = runCatchingCancellable {
         if (!model.isLoaded()) model.load()
         require(model.isLoaded()) { "No se pudo cargar el modelo de ORION para generar código." }
         require(task.isNotBlank() && task.length <= 4_000) { "La tarea no es válida." }
