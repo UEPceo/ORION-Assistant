@@ -64,6 +64,7 @@ CREATE INDEX IF NOT EXISTS social_publish_drafts_expiry_idx
 
 CREATE TABLE IF NOT EXISTS social_publish_approvals (
   id TEXT PRIMARY KEY,
+  draft_id TEXT NOT NULL REFERENCES social_publish_drafts(id) ON DELETE CASCADE,
   owner_id TEXT NOT NULL,
   installation_id TEXT NOT NULL,
   account_id TEXT NOT NULL REFERENCES social_accounts(id) ON DELETE CASCADE,
