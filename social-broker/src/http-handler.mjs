@@ -39,7 +39,7 @@ export function createSocialBrokerHandler({ broker, authenticateAppRequest }) {
       }
 
       if (method === "POST" && /^\/v1\/social\/(instagram|tiktok|youtube|facebook)\/connect$/.test(url.pathname)) {
-        const identity = await authenticateAppRequest(request);
+        const identity = await authenticate(request);
         const provider = url.pathname.split("/")[3].toUpperCase();
         const result = await broker.beginConnection({
           ownerId: identity.ownerId,
