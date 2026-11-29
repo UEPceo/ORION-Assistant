@@ -1,0 +1,88 @@
+package com.orion.voicelab.audio
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AudioPlaybackEngineTest {
+
+    @Test
+    fun emptyPcmIsSuccessfulWithoutCallingWriter() {
+        var calls = 0
+
+        assertTrue(writePcmSamples(0, { false }) { _, _ ->
+            calls++
+            1
+        })
+        assertEquals(0, calls)
+    }
+
+    @Test
+    fun writesLargePcmInBoundedChunksAndCompletes() {
+        val chunks = mutableListOf<Pair<Int, Int>>()
+
+        val result = writePcmSamples(5_000, { false }) { offset, size ->
+            chunks += offset to size
+            size
+        }
+
+        assertTrue(result)
+        assertEquals(listOf(0 to 2_048, 2_048 to 2_048, 4_096 to 904), chunks)
+    }
+
+    @Test
+    fun retriesPartialWritesUntilEverySampleIsAccepted() {
+        val offsets = mutableListOf<Int>()
+        var writtenSamples = 0
+
+        val result = writePcmSamples(4_000, { false }) { offset, size ->
+            offsets += offset
+            val accepted = minOf(size, 777)
+            writtenSamples += accepted
+            accepted
+        }
+
+        assertTrue(result)
+        assertEquals(4_000, writtenSamples)
+        assertEquals(0, offsets.first())
+        assertEquals(4_000, offsets.last() + 777.coerceAtMost(4_000 - offsets.last()))
+    }
+
+    @Test
+    fun zeroWriteIsFailureRatherThanSuccessfulTruncation() {
+        assertFalse(writePcmSamples(10, { false }) { _, _ -> 0 })
+    }
+
+    @Test
+    fun negativeAudioTrackErrorIsFailure() {
+        assertFalse(writePcmSamples(10, { false }) { _, _ -> -6 })
+    }
+
+    @Test
+    fun oversizedWriteResultIsRejected() {
+        assertFalse(writePcmSamples(10, { false }) { _, size -> size + 1 })
+    }
+
+    @Test
+    fun writerExceptionIsFailure() {
+        assertFalse(writePcmSamples(10, { false }) { _, _ ->
+            throw IllegalStateException("AudioTrack released")
+        })
+    }
+
+    @Test
+    fun cancellationBetweenChunksStopsWriting() {
+        var cancelled = false
+        var calls = 0
+
+        val result = writePcmSamples(5_000, { cancelled }) { _, size ->
+            calls++
+            cancelled = true
+            size
+        }
+
+        assertFalse(result)
+        assertEquals(1, calls)
+    }
+}
