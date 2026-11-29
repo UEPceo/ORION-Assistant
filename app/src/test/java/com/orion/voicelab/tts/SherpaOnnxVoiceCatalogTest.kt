@@ -1,6 +1,6 @@
 package com.orion.voicelab.tts
 
-import com.orion.voicelab.data.VoiceProfile
+import com.orion.voicelab.model.ModelManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
