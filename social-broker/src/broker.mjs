@@ -26,7 +26,14 @@ export class MemoryBrokerRepository {
   publishDrafts = new Map();
   publishApprovals = new Map();
   publishReceipts = new Map();
+  rateLimits = new Map();
 
+  async consumeRateLimit(bucketKey, windowStart, limit) {
+    const key = `${bucketKey}:${windowStart}`;
+    const count = (this.rateLimits.get(key) || 0) + 1;
+    this.rateLimits.set(key, count);
+    return count <= limit;
+  }
   async createTransaction(value) { this.transactions.set(value.stateHash, structuredClone(value)); }
   async consumeTransaction(stateHash) {
     const value = this.transactions.get(stateHash);
@@ -117,6 +124,10 @@ export class SocialOAuthBroker {
     requireIdentity(ownerId, "ownerId");
     requireIdentity(installationId, "installationId");
     const config = this.provider(provider);
+    const rateWindow = Math.floor(this.now() / (10 * 60 * 1000));
+    if (!(await this.repository.consumeRateLimit(`oauth-connect:${installationId}`, rateWindow, 5))) {
+      throw new BrokerError("RATE_LIMITED", "Demasiados intentos de conexión. Espera unos minutos.", 429);
+    }
     const state = randomToken(32);
     const codeVerifier = randomToken(48);
     const expiresAt = this.now() + MAX_CODE_AGE_MS;
