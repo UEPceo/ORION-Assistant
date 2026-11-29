@@ -44,6 +44,8 @@ class SocialOrionConnector(
         if (!api.isConfigured()) ConnectorConnectionState.NOT_CONFIGURED
         else if (api.hasSession(provider)) ConnectorConnectionState.CONNECTED
         else ConnectorConnectionState.NOT_CONFIGURED
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
     } catch (_: Exception) {
         ConnectorConnectionState.ERROR
     }
