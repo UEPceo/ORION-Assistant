@@ -22,7 +22,8 @@ object PlanSecretGuard {
     )
     private val sensitiveKeyMarkers = listOf(
         "password", "passwd", "secret", "token", "authorization",
-        "api_key", "apikey", "credential", "private_key"
+        "proxy_authorization", "cookie", "set_cookie", "jwt", "session_key",
+        "id_token", "api_key", "apikey", "credential", "private_key"
     )
 
     fun containsSecret(value: String): Boolean =
