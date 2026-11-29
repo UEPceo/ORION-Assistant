@@ -124,3 +124,11 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - Inspección del APK debug: bibliotecas ONNX Runtime y Sherpa JNI presentes para arm64-v8a y x86_64; `libonnxruntime.so` exporta `OrtGetApiBase@@VERS_1.28.2`.
 - El smoke APK release minificado también pasó R8/JNI (artifact ID `15329822595`); es un APK unsigned de validación y no debe instalarse como build de usuario.
 - La validación en el Samsung SM-A176B continúa pendiente. El APK debug anterior es candidato de prueba, no una versión certificada por prueba física.
+
+
+## APK de main actualizado y verificación ELF (29-11-2026)
+
+- HEAD de código/documentación probado: `ec5801135d3e271dfcaa8b28a9d15af91ea24025`; CI quality `46311697109` y APK debug `46311697083` verdes.
+- Artefacto `ORION-debug-apk` ID `15330665791`; APK 84,692,735 bytes; SHA-256 `809503e70071781d38423ff9a8bec22c293dd18d92f8aee168998af2eb4cbabe`.
+- Verificación independiente `readelf`: las arquitecturas arm64-v8a y x86_64 incluyen ONNX Runtime 1.28.2; `libonnxruntime.so` exporta `OrtGetApiBase@@VERS_1.28.2`, y Sherpa JNI lo requiere como `OrtGetApiBase@VERS_1.28.2`.
+- La compatibilidad ELF del APK actual está confirmada. La activación del micrófono, transcripción repetida, segundo turno y pruebas de fondo en Samsung SM-A176B siguen pendientes de confirmación física.
