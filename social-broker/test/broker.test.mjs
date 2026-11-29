@@ -281,6 +281,7 @@ test("disconnect scopes account lookup to the authenticated installation", async
 
   const broker = new SocialOAuthBroker({
     repository, providerConfigurations: config(), encryptionKey: key, appLinkBaseUrl,
+    now: () => 1_000_000,
     fetchImpl: async () => new Response("{}", { status: 200 })
   });
   const result = await broker.disconnect({ sessionToken, accountId });
