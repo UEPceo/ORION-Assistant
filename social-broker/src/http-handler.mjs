@@ -27,6 +27,17 @@ export function createSocialBrokerHandler({ broker, publisher, authenticateAppRe
         return;
       }
 
+      if (method === "POST" && url.pathname === "/v1/social/session/refresh") {
+        const identity = await authenticate(request);
+        const body = await readJsonBody(request);
+        const result = await broker.refreshSession({
+          ownerId: identity.ownerId,
+          installationId: identity.installationId,
+          accountId: body.accountId
+        });
+        return sendJson(response, 200, result);
+      }
+
       if (method === "POST" && url.pathname === "/v1/social/session/exchange") {
         const identity = await authenticate(request);
         const body = await readJsonBody(request);
