@@ -164,13 +164,8 @@ private fun PescaIAEmbeddedBrowser(
                             settings.safeBrowsingEnabled = true
                         }
                         webViewClient = object : WebViewClient() {
-                            private fun allowed(address: String): Boolean = runCatching {
-                                val uri = android.net.Uri.parse(address)
-                                uri.scheme.equals("https", true) &&
-                                    (uri.port == -1 || uri.port == 443) &&
-                                    uri.host?.lowercase() in setOf("pescaisurfcasting.company", "www.pescaisurfcasting.company") &&
-                                    uri.userInfo == null
-                            }.getOrDefault(false)
+                            private fun allowed(address: String): Boolean =
+                                com.orion.voicelab.connectors.PescaIABrowserInteraction.isAllowedPageUrl(address)
 
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                 val safe = allowed(request.url.toString())
