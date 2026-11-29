@@ -24,7 +24,7 @@ class ConversationSummaryHierarchyTest {
         assertTrue(summary.contains("Session (older context)"))
         assertTrue(summary.contains("Recent context (before detailed history)"))
         assertTrue(summary.contains("No usar tokens en texto plano"))
-        assertFalse(summary.substringBefore("\\nSession").contains("Sugiero guardar todos los tokens sin cifrar"))
+        assertFalse(summary.substringBefore("\nSession").contains("Sugiero guardar todos los tokens sin cifrar"))
         assertTrue(summary.length <= 1_500)
     }
 
