@@ -239,11 +239,10 @@ class AudioPlaybackEngine(
     }
 
     override fun stopImmediately() {
-        sessionGeneration.incrementAndGet()
-        cancelled.set(true)
-        setPlayingState(false)
         synchronized(lock) {
+            sessionGeneration.incrementAndGet()
             cancelled.set(true)
+            setPlayingState(false)
             try {
                 audioTrack?.pause()
                 audioTrack?.flush()
@@ -255,11 +254,10 @@ class AudioPlaybackEngine(
     }
 
     override fun release() {
-        sessionGeneration.incrementAndGet()
-        cancelled.set(true)
-        setPlayingState(false)
         synchronized(lock) {
+            sessionGeneration.incrementAndGet()
             cancelled.set(true)
+            setPlayingState(false)
             releaseLocked()
         }
     }
