@@ -447,7 +447,7 @@ Esta sección complementa el registro histórico anterior y refleja las integrac
 ### 20.4 UI y aceleración
 
 - **PR #103 integrada** mediante merge commit `13e6c7ac66dcedfc1ff2a18cfc7bf62774c1d865`. «Más» es una lista compacta de destinos; «Ajustes» conserva voz, personalidad y memoria en primer nivel y agrupa configuración técnica en «Ajustes avanzados». No eliminar opciones ni callbacks al simplificar la interfaz.
-- El wrapper `llamacpp-kotlin 0.4.0` integrado en ORION sigue siendo CPU-only (`n_gpu_layers=0)); detectar GPU/Vulkan en el dispositivo no demuestra que exista un backend utilizable dentro del APK.
+- El wrapper `llamacpp-kotlin 0.4.0` integrado en ORION sigue siendo CPU-only (`n_gpu_layers=0`); detectar GPU/Vulkan en el dispositivo no demuestra que exista un backend utilizable dentro del APK.
 - Mantener CPU como fallback. GPU/Vulkan/OpenCL y LiteRT-LM requieren prototipo separado, artefactos/versiones/checksums/licencias fijados, detección real del backend, inferencia de prueba, benchmark térmico y de memoria y rollback. No añadir una dependencia de pago ni un servicio facturable. NPU no verificada en el Exynos 1330 del dispositivo de referencia.
 
 ### 20.5 Puerta de validación física obligatoria
@@ -471,3 +471,14 @@ Hasta superar esta puerta, clasificar la estabilidad de voz como **corrección d
 - Inspección binaria del APK: ONNX Runtime y Sherpa JNI incluidos para arm64-v8a y x86_64; el runtime arm64 exporta `OrtGetApiBase@@VERS_1.28.2`.
 - Smoke release minificado R8/JNI: artifact ID `15329822595`; APK unsigned SHA-256 `d2bd37067ddf784f21c1ddb2c6095d2c2294c9e32ee9ab6933d2b56277eee15e`. Solo para validación de empaquetado; no distribuir ni instalar como APK de usuario.
 - El debug APK es un build de pruebas. No etiquetarlo como estable ni como release de producción hasta que el propietario complete los escenarios físicos del apartado 20.5 y devuelva el informe diagnóstico.
+
+
+### 20.7 APK debug más reciente de main (29-11-2026)
+
+- HEAD exacto: `ec5801135d3e271dfcaa8b28a9d15af91ea24025`.
+- CI: quality run `46311697109` y APK debug run `46311697083`, ambos completados con éxito. Unit/Robolectric, R8/JNI y compilación APK debug correctos.
+- Artefacto GitHub Actions: `ORION-debug-apk`, ID `15330665791`, ZIP de 82,579,653 bytes; APK extraído de 84,692,735 bytes.
+- SHA-256 APK: `809503e70071781d38423ff9a8bec22c293dd18d92f8aee168998af2eb4cbabe`.
+- Inspección binaria independiente con `readelf`: en `arm64-v8a` y `x86_64`, `libonnxruntime.so` exporta `OrtGetApiBase@@VERS_1.28.2`; `libsherpa-onnx-jni.so` y `libonnxruntime4j_jni.so` solicitan `OrtGetApiBase@VERS_1.28.2`. Se confirma que el APK actual conserva la alineación ABI de ONNX Runtime 1.28.2.
+- Archivo de pruebas generado en el entorno de trabajo: `/mnt/data/ORION-debug-main-ec580.apk`. Es un APK debug de validación, no una release estable ni certificación de ejecución en el Samsung.
+- Siguiente paso obligatorio: instalación y pruebas físicas del apartado 20.5. No es posible declarar resuelto el cierre al abrir el micrófono sin confirmar captura y transcripción reales en el SM-A176B.
