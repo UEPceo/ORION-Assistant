@@ -44,7 +44,7 @@ class SocialBrokerApiClient(
     suspend fun beginConnection(provider: SocialBrokerProvider): String = withContext(Dispatchers.IO) {
         val response = request(
             method = "POST",
-            path = "/v1/social/\${provider.route}/connect",
+            path = "/v1/social/${provider.route}/connect",
             installationSecret = installationSecret(),
             body = JSONObject()
         )
@@ -175,7 +175,7 @@ class SocialBrokerApiClient(
         val session = readSession(provider)
         request(
             method = "DELETE",
-            path = "/v1/social/accounts/\${encodePathSegment(accountId)}",
+            path = "/v1/social/accounts/${encodePathSegment(accountId)}",
             sessionToken = session.first
         )
         credentialStore.delete(provider.connectorId)
@@ -187,7 +187,7 @@ class SocialBrokerApiClient(
 
     private suspend fun readSession(provider: SocialBrokerProvider): Pair<String, String> {
         val bytes = credentialStore.read(provider.connectorId)
-            ?: throw IllegalStateException("El conector \${provider.name} no está conectado.")
+            ?: throw IllegalStateException("El conector ${provider.name} no está conectado.")
         val stored = JSONObject(bytes.toString(Charsets.UTF_8))
         val token = stored.optString("sessionToken")
         val accountId = stored.optString("accountId")
