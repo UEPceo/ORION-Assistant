@@ -78,6 +78,8 @@ internal object EpisodicMemorySelector {
         return grouped.sortedByDescending { it.timestampMs }
     }
 
+    private const val MINIMUM_SEMANTIC_COVERAGE = 0.5
+
     fun select(query: String, episodes: List<EpisodeEvidence>, maxResults: Int = 4): List<EpisodeEvidence> {
         val queryTokens = tokens(query)
         val queryConcepts = concepts(query)
@@ -99,10 +101,12 @@ internal object EpisodicMemorySelector {
             val conceptMatches = queryConcepts.intersect(evidenceConcepts)
             val semanticCoverage = conceptMatches.size.toDouble() / queryConcepts.size.coerceAtLeast(1)
             val lexicalPass = lexicalMatches.size >= minimumOverlap && lexicalCoverage >= 0.34
-            val semanticPass = lexicalMatches.isEmpty() &&
-                queryTokens.size <= 3 &&
+            // A partial lexical hit must not suppress a stronger curated semantic match.
+            // Semantic aliases remain discovery hints; the returned evidence is still verbatim.
+            val semanticPass = !lexicalPass &&
                 queryConcepts.isNotEmpty() &&
-                conceptMatches.isNotEmpty()
+                conceptMatches.isNotEmpty() &&
+                semanticCoverage >= MINIMUM_SEMANTIC_COVERAGE
             if (!lexicalPass && !semanticPass) return@mapNotNull null
 
             val precision = lexicalMatches.size.toDouble() / evidenceTokens.size.coerceAtLeast(1)
