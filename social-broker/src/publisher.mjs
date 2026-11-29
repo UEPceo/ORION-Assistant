@@ -122,6 +122,7 @@ export class SocialPublishingService {
     const pendingReceipt = {
       ownerId: session.ownerId,
       accountId: draft.accountId,
+      idempotencyKey: draft.idempotencyKey,
       status: "PENDING",
       externalId: null,
       canonicalUrl: null,
@@ -165,6 +166,63 @@ export class SocialPublishingService {
     return receipt;
   }
 
+
+  async getPublishStatus({ sessionToken, idempotencyKey }) {
+    const session = await this.broker.requireSession(sessionToken);
+    if (!/^[A-Za-z0-9_-]{24,64}$/.test(String(idempotencyKey || ""))) {
+      throw new BrokerError("INVALID_RECEIPT_ID", "Identificador de publicación no válido.");
+    }
+    const receipt = await this.repository.getReceipt(idempotencyKey);
+    if (!receipt || receipt.ownerId !== session.ownerId) {
+      throw new BrokerError("RECEIPT_NOT_FOUND", "Publicación no encontrada.", 404);
+    }
+    if (receipt.status !== "PENDING" || receipt.result?.provider !== "TIKTOK") return receipt;
+    const account = await this.broker.getAccountSummary({
+      sessionToken,
+      accountId: receipt.accountId
+    });
+    const accessToken = await this.broker.getValidAccessToken({
+      sessionToken,
+      accountId: receipt.accountId
+    });
+    const publishId = receipt.externalId;
+    if (!publishId) return receipt;
+    const result = await this.requestJson("https://open.tiktokapis.com/v2/post/publish/status/fetch/", {
+      method: "POST",
+      headers: { authorization: \`Bearer \${accessToken}\`, "content-type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({ publish_id: publishId })
+    });
+    const status = result.data?.status;
+    let updated = receipt;
+    if (status === "PUBLISH_COMPLETE") {
+      const publicIds = result.data?.publicaly_available_post_id || [];
+      updated = {
+        ...receipt,
+        status: "PUBLISHED",
+        externalId: publicIds[0] ? String(publicIds[0]) : publishId,
+        result: { provider: "TIKTOK", message: "TikTok ha completado la publicación." }
+      };
+    } else if (status === "FAILED") {
+      updated = {
+        ...receipt,
+        status: "FAILED",
+        result: { provider: "TIKTOK", message: "TikTok no pudo publicar el contenido." }
+      };
+    } else {
+      updated = {
+        ...receipt,
+        status: "PENDING",
+        result: {
+          provider: "TIKTOK",
+          message: status === "PROCESSING_DOWNLOAD"
+            ? "TikTok está descargando el vídeo."
+            : "TikTok sigue procesando el contenido."
+        }
+      };
+    }
+    await this.repository.saveReceipt(idempotencyKey, updated);
+    return updated;
+  }
 
   async publishProvider({ provider, providerAccountId, accessToken, content }) {
     switch (provider) {
