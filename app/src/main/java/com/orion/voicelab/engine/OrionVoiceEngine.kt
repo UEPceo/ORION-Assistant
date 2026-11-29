@@ -281,8 +281,10 @@ class OrionVoiceEngine {
                         val decodeMs = SystemClock.elapsedRealtime() - t0
                         listener.onTranscriptReady(text, audioMs, decodeMs)
                     } finally {
-                        try { stream.release() } catch (_: Exception) {}
+                        try { stream.release() } catch (_: Exception) {} catch (_: LinkageError) {}
                     }
+                } catch (e: LinkageError) {
+                    listener.onError("Error de enlace nativo durante el reconocimiento: ${e.javaClass.simpleName}: ${e.message ?: "biblioteca incompatible"}")
                 } catch (e: Exception) {
                     listener.onError("Error de reconocimiento: ${e.message ?: "desconocido"}")
                 }
@@ -298,7 +300,7 @@ class OrionVoiceEngine {
     ) {
         try {
             asrExecutor.execute {
-                try { toRelease?.release() } catch (_: Exception) {}
+                try { toRelease?.release() } catch (_: Exception) {} catch (_: LinkageError) {}
                 if (shutdownOnComplete) {
                     asrExecutor.shutdown()
                 }
