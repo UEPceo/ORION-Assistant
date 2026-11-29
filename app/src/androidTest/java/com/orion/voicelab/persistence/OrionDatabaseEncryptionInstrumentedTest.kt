@@ -109,7 +109,7 @@ class OrionDatabaseEncryptionInstrumentedTest {
         assertEquals(firstEncryptedHeader.toList(), secondEncryptedHeader.toList())
 
         CipherDatabase.openDatabase(
-            databaseFile.absolutePath, passphrase, null, CipherDatabase.OPENREADWRITE, null
+            databaseFile.absolutePath, passphrase, null, CipherDatabase.OPEN_READWRITE, null
         ).use { db ->
             db.rawQuery("SELECT value FROM sample", null).use { cursor ->
                 assertTrue(cursor.moveToFirst())
