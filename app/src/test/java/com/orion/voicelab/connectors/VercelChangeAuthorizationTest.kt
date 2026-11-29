@@ -7,6 +7,21 @@ import org.junit.Test
 
 class VercelChangeAuthorizationTest {
     @Test
+    fun exactPhraseIsValidOnlyForTheNextTwoMinuteAuthorizationWindow() {
+        val phrase = VercelChangeAuthorization.REQUIRED_PHRASE
+        assertTrue(VercelChangeAuthorization.isRecentAuthorizationMessage(phrase, 1_000L, 1_001L))
+        assertTrue(VercelChangeAuthorization.isRecentAuthorizationMessage(
+            phrase, 1_000L, 1_000L + VercelChangeAuthorization.PERMIT_TTL_MS
+        ))
+        assertTrue(!VercelChangeAuthorization.isRecentAuthorizationMessage(
+            phrase, 1_000L, 1_001L + VercelChangeAuthorization.PERMIT_TTL_MS
+        ))
+        assertTrue(!VercelChangeAuthorization.isRecentAuthorizationMessage(
+            "Autorizo Vercel", 1_000L, 1_001L
+        ))
+    }
+
+    @Test
     fun permitIsConsumedOnlyAfterConfirmationAndCannotBeReused() = runBlocking {
         val connector = FakeVercelConnector()
         val dispatcher = ConnectorDispatcher(ConnectorRegistry(listOf(connector)))
