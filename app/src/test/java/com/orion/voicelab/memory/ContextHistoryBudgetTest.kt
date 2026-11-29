@@ -9,11 +9,12 @@ import org.junit.Test
 
 class ContextHistoryBudgetTest {
     @Test
-    fun oversizedLatestTurnIsTailClippedWithinHardBudget() {
+    fun oversizedLatestUserTurnIsPreservedWholeAndOlderContextIsDropped() {
+        val latestText = "x".repeat(500) + " pregunta final"
         val history = listOf(
             ChatMessage(ChatRole.USER, "Earlier context"),
             ChatMessage(ChatRole.ASSISTANT, "Earlier answer"),
-            ChatMessage(ChatRole.USER, "x".repeat(500) + " pregunta final")
+            ChatMessage(ChatRole.USER, latestText)
         )
 
         val selected = ContextPromptBuilder.trimHistoryToBudget(
@@ -23,13 +24,12 @@ class ContextHistoryBudgetTest {
         )
 
         assertEquals(1, selected.size)
-        assertTrue(selected.single().content.startsWith("…"))
+        assertEquals(latestText, selected.single().content)
         assertTrue(selected.single().content.endsWith("pregunta final"))
-        assertTrue(selected.sumOf { it.content.length + 16 } <= 100)
     }
 
     @Test
-    fun systemMessagesAreExcludedAndNewestMessagesAreRetained() {
+    fun priorHistoryFitsBudgetAndCurrentUserTurnIsRetained() {
         val history = listOf(
             ChatMessage(ChatRole.SYSTEM, "system"),
             ChatMessage(ChatRole.USER, "first"),
@@ -39,20 +39,37 @@ class ContextHistoryBudgetTest {
 
         val selected = ContextPromptBuilder.trimHistoryToBudget(
             history = history,
-            maxMessages = 2,
-            maxChars = 1_000
+            maxMessages = 3,
+            maxChars = 60
         )
 
-        assertEquals(listOf("second", "latest"), selected.map { it.content })
+        assertEquals(listOf("first", "second", "latest"), selected.map { it.content })
         assertFalse(selected.any { it.role == ChatRole.SYSTEM })
+        assertTrue(selected.dropLast(1).sumOf { it.content.length + 16 } +
+            selected.last().content.length + 16 <= 60)
     }
 
     @Test
-    fun budgetSmallerThanMessageOverheadReturnsNoMessages() {
+    fun currentUserTurnIsRetainedWhenItConsumesTheEntireBudget() {
+        val latestText = "question".repeat(20)
         val selected = ContextPromptBuilder.trimHistoryToBudget(
-            history = listOf(ChatMessage(ChatRole.USER, "question")),
+            history = listOf(
+                ChatMessage(ChatRole.ASSISTANT, "older answer"),
+                ChatMessage(ChatRole.USER, latestText)
+            ),
             maxMessages = 4,
             maxChars = 16
+        )
+
+        assertEquals(listOf(latestText), selected.map { it.content })
+    }
+
+    @Test
+    fun systemOnlyHistoryReturnsNoMessages() {
+        val selected = ContextPromptBuilder.trimHistoryToBudget(
+            history = listOf(ChatMessage(ChatRole.SYSTEM, "system")),
+            maxMessages = 4,
+            maxChars = 100
         )
 
         assertTrue(selected.isEmpty())
