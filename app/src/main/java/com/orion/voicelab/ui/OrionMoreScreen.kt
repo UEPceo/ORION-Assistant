@@ -53,18 +53,12 @@ fun OrionMoreScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
-                Text(
-                    "Accede a tus conversaciones y a la memoria de ORION.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
         item {
             DestinationGroup {
                 MoreDestinationRow(
                     title = "Conversaciones",
-                    subtitle = "Historial y chats anteriores",
                     icon = Icons.Outlined.Forum,
                     onClick = onOpenConversations,
                     testTag = "tab_conversations"
@@ -72,7 +66,6 @@ fun OrionMoreScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
                 MoreDestinationRow(
                     title = "Memoria",
-                    subtitle = "Recuerdos e identidad de ORION",
                     icon = Icons.Outlined.Memory,
                     onClick = onOpenMemory,
                     testTag = "tab_memory"
@@ -86,18 +79,12 @@ fun OrionMoreScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
-                Text(
-                    "Conexiones, teléfono y estado del sistema.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
         item {
             DestinationGroup {
                 MoreDestinationRow(
                     title = "Conectores",
-                    subtitle = "Aplicaciones y servicios autorizados",
                     icon = Icons.Outlined.Lock,
                     onClick = onOpenConnectors,
                     testTag = "tab_connectors"
@@ -105,7 +92,6 @@ fun OrionMoreScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
                 MoreDestinationRow(
                     title = "Contactos del dispositivo y llamadas",
-                    subtitle = "Contactos del móvil y llamadas recientes",
                     icon = Icons.Outlined.PhoneInTalk,
                     onClick = onOpenPhoneTools,
                     testTag = "more_phone_tools"
@@ -113,7 +99,6 @@ fun OrionMoreScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
                 MoreDestinationRow(
                     title = "Laboratorio y diagnóstico",
-                    subtitle = "Modelos, rendimiento e informes técnicos",
                     icon = Icons.Outlined.Science,
                     onClick = onOpenLab,
                     testTag = "tab_lab"
@@ -138,7 +123,6 @@ private fun DestinationGroup(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun MoreDestinationRow(
     title: String,
-    subtitle: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
     testTag: String
@@ -172,11 +156,6 @@ private fun MoreDestinationRow(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Text(
