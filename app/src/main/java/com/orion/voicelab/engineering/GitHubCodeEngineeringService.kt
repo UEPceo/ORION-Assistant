@@ -32,7 +32,7 @@ class GitHubCodeEngineeringService(
         workBranch: String,
         task: String,
         userConfirmed: Boolean
-    ): Result<CodeEngineeringSession> = runCatching {
+    ): Result<CodeEngineeringSession> = runCatchingCancellable {
         require(userConfirmed) { "Confirma la sesión de ingeniería antes de crear la rama." }
         val grant = authority.grant(repository, task, workBranch, userConfirmed = true)
         val branch = try {
@@ -48,7 +48,7 @@ class GitHubCodeEngineeringService(
         session: CodeEngineeringSession,
         task: String,
         selectedPaths: List<String>
-    ): Result<PreparedCodeChange> = runCatching {
+    ): Result<PreparedCodeChange> = runCatchingCancellable {
         require(authority.isTaskAuthorized(session.grant.id, task)) {
             "La tarea no coincide con la autorización de esta sesión."
         }
@@ -76,7 +76,7 @@ class GitHubCodeEngineeringService(
         prepared: PreparedCodeChange,
         userConfirmedExactDiff: Boolean,
         reviewedDiffDigest: String
-    ): Result<GitHubCommitResult> = runCatching {
+    ): Result<GitHubCommitResult> = runCatchingCancellable {
         require(authority.isTaskAuthorized(session.grant.id, prepared.task)) {
             "La tarea preparada no pertenece a esta sesión."
         }
@@ -100,7 +100,7 @@ class GitHubCodeEngineeringService(
         title: String,
         body: String,
         userConfirmed: Boolean
-    ): Result<GitHubPullRequestSummary> = runCatching {
+    ): Result<GitHubPullRequestSummary> = runCatchingCancellable {
         require(userConfirmed) { "La creación del pull request necesita confirmación expresa." }
         require(authority.isActive(session.grant.id)) { "La sesión de ingeniería ha caducado o se ha revocado." }
         val head = api.getBranchHead(session.grant.repository, session.grant.workBranch).getOrThrow()
