@@ -95,5 +95,38 @@ class SupervisedImprovementPlannerTest {
         assertTrue(hypothesis.requiresHumanApproval)
     }
 
+    @Test
+    fun poorExplicitUsageFeedbackCreatesReviewableQualityImprovementProposal() {
+        val feedback = UsageFeedbackSnapshot(
+            sampleCount = 20,
+            helpfulCount = 10,
+            unhelpfulCount = 10,
+            helpfulRate = 0.5,
+            averageResponseDurationMs = 1_200L
+        )
+        val proposals = SupervisedImprovementPlanner.propose(
+            evaluation = CapabilityEvaluator.evaluate(emptyMap()),
+            usageFeedback = feedback
+        )
+        val proposal = proposals.single { it.id == "usage-feedback:response-quality" }
+        assertEquals(ImprovementEvidenceKind.USER_FEEDBACK, proposal.evidenceKind)
+        assertEquals(ImprovementPriority.MEDIUM, proposal.priority)
+        assertTrue(proposal.requiresHumanApproval)
+        assertTrue(proposal.recommendedTask.contains("No reutilizar el texto"))
+    }
+
+    @Test
+    fun insufficientOrHealthyFeedbackDoesNotCreateQualityAlarm() {
+        val insufficient = UsageFeedbackSnapshot(9, 0, 9, 0.0, 900L)
+        val healthy = UsageFeedbackSnapshot(20, 18, 2, 0.9, 900L)
+        listOf(insufficient, healthy).forEach { feedback ->
+            val proposals = SupervisedImprovementPlanner.propose(
+                evaluation = CapabilityEvaluator.evaluate(emptyMap()),
+                usageFeedback = feedback
+            )
+            assertFalse(proposals.any { it.id == "usage-feedback:response-quality" })
+        }
+    }
+
 
 }
