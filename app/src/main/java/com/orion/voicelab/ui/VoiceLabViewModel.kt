@@ -81,6 +81,7 @@ import com.orion.voicelab.knowledge.OrionBrainRuntime
 import com.orion.voicelab.knowledge.BrainContext
 import com.orion.voicelab.knowledge.verifyGeneratedAnswer
 import com.orion.voicelab.brain.PlanningPromptComposer
+import com.orion.voicelab.brain.CriticalReasoningPromptComposer
 import com.orion.voicelab.brain.OrionPlan
 import com.orion.voicelab.brain.PlanProposalParser
 import com.orion.voicelab.brain.PlanProposalParseResult
