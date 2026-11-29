@@ -11,6 +11,8 @@ class CrossDomainConceptGraphTest {
         assertTrue(CrossDomainConceptGraph.directConcepts("mareas").contains("fishing"))
         assertTrue(CrossDomainConceptGraph.directConcepts("wind").contains("weather"))
         assertTrue(CrossDomainConceptGraph.directConcepts("kotlin").contains("programming"))
+        assertTrue(CrossDomainConceptGraph.directConcepts("diseño").contains("creativity"))
+        assertTrue(CrossDomainConceptGraph.directConcepts("redes neuronales").contains("artificial_intelligence"))
     }
 
     @Test
