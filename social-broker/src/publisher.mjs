@@ -1,3 +1,4 @@
+import { readBoundedResponseText } from "./http-utils.mjs";
 import { decryptJson, encryptJson, randomToken, sha256, validateEncryptionKey } from "./crypto.mjs";
 import { BrokerError } from "./broker.mjs";
 
@@ -405,7 +406,7 @@ export class SocialPublishingService {
       duplex: "half",
       signal: AbortSignal.timeout(10 * 60_000)
     });
-    const text = await upload.text();
+    const text = await readBoundedResponseText(upload, 64 * 1024);
     let result = {};
     try { result = JSON.parse(text); } catch { /* handled below */ }
     if (!upload.ok || !result.id) throw new ProviderApiError(upload.status || 502, "youtube_upload_failed");
@@ -423,7 +424,7 @@ export class SocialPublishingService {
       redirect: "error",
       signal: AbortSignal.timeout(30_000)
     });
-    const text = await response.text();
+    const text = await readBoundedResponseText(response, 1024 * 1024);
     let value;
     try { value = JSON.parse(text); } catch { throw new ProviderApiError(response.status || 502, "invalid_provider_response"); }
     const providerError = value.error && typeof value.error === "object"
