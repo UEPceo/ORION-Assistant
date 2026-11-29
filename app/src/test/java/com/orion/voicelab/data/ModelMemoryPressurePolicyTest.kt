@@ -52,8 +52,10 @@ class ModelMemoryPressurePolicyTest {
 
     @Test
     fun ramThresholdIsStrictlyBelowSevenHundredMegabytes() {
-        assertTrue(decide(availableRamMb = 699))
-        assertFalse(decide(availableRamMb = 700))
+        // Isolate the RAM threshold from the default UI_HIDDEN trim signal,
+        // which independently requires releasing idle native models.
+        assertTrue(decide(trimLevel = 0, availableRamMb = 699))
+        assertFalse(decide(trimLevel = 0, availableRamMb = 700))
     }
 
     @Test
