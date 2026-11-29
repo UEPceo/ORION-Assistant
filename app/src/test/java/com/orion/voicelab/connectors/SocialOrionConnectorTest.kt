@@ -24,6 +24,26 @@ class SocialOrionConnectorTest {
     }
 
     @Test
+    fun previewHandoffContainsTheExactDraftAndContentHash() = runBlocking {
+        val connector = SocialOrionConnector(SocialBrokerProvider.INSTAGRAM, FakeSocialBroker())
+        val result = connector.execute(
+            ConnectorAction(
+                connectorId = ConnectorId.INSTAGRAM,
+                operation = "create_publish_preview",
+                arguments = mapOf(
+                    "account_id" to "account-12345678",
+                    "content_json" to """{"type":"IMAGE","mediaUrl":"https://media.example.com/image.jpg","caption":"Test"}"""
+                ),
+                risk = ConnectorRisk.REVERSIBLE_WRITE
+            )
+        )
+        assertTrue(result is ConnectorResult.Success)
+        val handoff = JSONObject((result as ConnectorResult.Success).externalId!!)
+        assertEquals("draft-12345678", handoff.getString("draftId"))
+        assertEquals("hash-123456", handoff.getString("contentHash"))
+    }
+
+    @Test
     fun socialPublicationRequiresDispatcherConfirmationAndUsesSingleApproval() = runBlocking {
         val api = FakeSocialBroker()
         val connector = SocialOrionConnector(SocialBrokerProvider.TIKTOK, api)
@@ -45,6 +65,8 @@ class SocialOrionConnectorTest {
             userConfirmed = true
         )
         assertTrue(confirmed is ConnectorResult.Success)
+        val receipt = JSONObject((confirmed as ConnectorResult.Success).externalId!!)
+        assertEquals("PUBLISHED", receipt.getString("status"))
         assertEquals(1, api.publishCalls)
     }
 
