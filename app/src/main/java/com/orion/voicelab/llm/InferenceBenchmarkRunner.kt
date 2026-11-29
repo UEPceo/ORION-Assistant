@@ -39,6 +39,7 @@ class InferenceBenchmarkRunner(
         require(warmupRuns in 0..5)
         require(measuredRuns in 3..30)
         check(model.isModelInstalled()) { "El modelo no está instalado." }
+        check(!model.isGenerating) { "No se puede iniciar el benchmark mientras ORION está generando." }
 
         val loadStarted = clockMs()
         if (!model.isLoaded()) model.load()
@@ -51,6 +52,7 @@ class InferenceBenchmarkRunner(
 
         val samples = ArrayList<InferenceBenchmarkSample>(measuredRuns)
         repeat(measuredRuns) {
+            check(!model.isGenerating) { "Hay otra generación activa; se cancela el benchmark." }
             val pssBefore = processPssKb()
             val thermalBefore = thermalStatus()
             val started = clockMs()
@@ -59,15 +61,24 @@ class InferenceBenchmarkRunner(
             val pssAfter = processPssKb()
             val thermalAfter = thermalStatus()
             check(!result.cancelled) { "Una medición fue cancelada; informe incompleto." }
+            val effectiveTotalMs = maxOf(result.totalMs, wallMs)
+            val measuredTokensPerSecond = if (effectiveTotalMs > 0L && result.tokensGenerated > 0) {
+                result.tokensGenerated * 1000.0 / effectiveTotalMs
+            } else 0.0
+            val decodeMs = (effectiveTotalMs - result.firstTokenMs).coerceAtLeast(0L)
+            val measuredDecodeTokensPerSecond =
+                if (decodeMs > 0L && result.tokensGenerated > 1) {
+                    (result.tokensGenerated - 1) * 1000.0 / decodeMs
+                } else 0.0
             samples += InferenceBenchmarkSample(
                 backendName = backendName,
                 comparisonKey = comparisonKey,
                 contextTokens = model.contextWindowTokens,
                 firstTokenMs = result.firstTokenMs,
-                totalMs = maxOf(result.totalMs, wallMs),
+                totalMs = effectiveTotalMs,
                 tokensGenerated = result.tokensGenerated,
-                tokensPerSecond = result.tokensPerSecond,
-                decodeTokensPerSecond = result.decodeTokensPerSecond,
+                tokensPerSecond = measuredTokensPerSecond,
+                decodeTokensPerSecond = measuredDecodeTokensPerSecond,
                 pssBeforeKb = pssBefore,
                 pssAfterKb = pssAfter,
                 thermalStatusBefore = thermalBefore,
