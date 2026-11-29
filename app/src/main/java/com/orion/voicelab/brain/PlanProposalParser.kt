@@ -143,6 +143,9 @@ object PlanProposalParser {
                     if (pageVersion != null && pageVersion.toLongOrNull()?.let { it > 0L } != true) {
                         return invalid("El page_version de $id no es válido.")
                     }
+                    if (nodeId != null && pageVersion == null) {
+                        return invalid("El node_id de $id necesita page_version.")
+                    }
                 } else if (kind in localKinds) {
                     if (connectorId != null || operation != null) return invalid("Los pasos locales no admiten conectores.")
                     if (kind != PlanStepKind.LOCAL_CREATE_NOTE && arguments["title"].isNullOrBlank()) return invalid("El paso local $id necesita título.")
