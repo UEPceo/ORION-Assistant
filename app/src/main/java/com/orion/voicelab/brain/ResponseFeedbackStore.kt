@@ -56,8 +56,9 @@ object ResponseFeedbackStore {
 
     @Synchronized
     fun feedbackFor(context: Context, turnId: String, nowMs: Long = System.currentTimeMillis()): Boolean? {
-        val retained = readEntries(context).filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }
-        if (retained.size < readEntries(context).size) persist(context, retained)
+        val stored = readEntries(context)
+        val retained = stored.filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }
+        if (retained.size < stored.size) persist(context, retained)
         return retained.lastOrNull { it.turnId == turnId }?.helpful
     }
 
