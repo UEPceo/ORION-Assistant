@@ -3541,7 +3541,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             val versionName = runCatching {
                 appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
             }.getOrNull() ?: "desconocida"
-            appendLine("ORION Voice Lab $versionName — informe técnico de diagnóstico")
+            appendLine("ORION $versionName — informe de diagnóstico de conversación")
             appendLine("Generado: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())}")
             appendLine("Formato: texto UTF-8 · exportación local solicitada por el usuario")
             appendLine("Privacidad: no se incluyen intencionadamente transcripciones, nombres ni números de contacto; los registros de errores pueden contener detalles técnicos de excepciones.")
@@ -3563,11 +3563,22 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     "memoria=${if (state.assistantIdentity.memoryEnabled) "activa" else "desactivada"}"
             )
             val crashLog = java.io.File(appContext.filesDir, "orion_diagnostics.log")
-            if (crashLog.exists()) {
-                appendLine("Diagnóstico de cierres y presión de memoria (registro local):")
-                appendLine(crashLog.readText().takeLast(256 * 1024))
+            val diagnosticEvents = if (crashLog.exists()) {
+                crashLog.readLines().filter { line ->
+                    line.contains("event=conversation_turn_stage") ||
+                        line.contains(" ERROR: ") ||
+                        line.contains(" FATAL: ") ||
+                        line.contains(" PROCESS_EXIT: ") ||
+                        line.contains(" MEMORY: ")
+                }.takeLast(160)
             } else {
-                appendLine("Diagnóstico de cierres: sin eventos registrados todavía")
+                emptyList()
+            }
+            appendLine("Eventos de conversaciones ORION y errores de ejecución:")
+            if (diagnosticEvents.isEmpty()) {
+                appendLine("Sin eventos de conversación registrados todavía")
+            } else {
+                diagnosticEvents.forEach(::appendLine)
             }
             appendLine(
                 "Descarga automática inicial: activa=${state.isAutoDownloadingInitialModels} · " +
@@ -3599,26 +3610,15 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     "AEC=${hw.aecActive}/${hw.aecAvailable} · NS=${hw.nsActive}/${hw.nsAvailable} · " +
                     "reproducción=${hw.isPlaying} · ruta=${hw.audioOutputRoute}"
             )
+            val userTurnCount = state.conversationTurns.count { it.role == ChatRole.USER }
+            val assistantTurnCount = state.conversationTurns.count { it.role == ChatRole.ASSISTANT }
             appendLine(
-                if (state.modelLoadMs >= 0) {
-                    "Carga ASR + VAD (Lab): ${state.modelLoadMs} ms"
-                } else {
-                    "Carga ASR + VAD (Lab): sin medir"
-                }
+                "Conversación actual: usuarios=$userTurnCount · respuestasORION=$assistantTurnCount · " +
+                    "turnosCompletados=${callTel.llmTurnsCount} · activa=${state.isCallActive}"
             )
             if (callTel.asrLoadMs >= 0 || callTel.llmLoadMs >= 0 || callTel.ttsLoadMs >= 0) {
                 appendLine(
-                    "Carga llamada — ASR: ${callTel.asrLoadMs} ms · LLM: ${callTel.llmLoadMs} ms · TTS: ${callTel.ttsLoadMs} ms"
-                )
-            }
-            appendLine(state.asrStats.summaryLine())
-            if (state.asrStats.count > 0) {
-                appendLine(
-                    String.format(
-                        Locale.getDefault(),
-                        "Audio total reconocido: %.1f s",
-                        state.asrStats.audioMs / 1000.0
-                    )
+                    "Carga de conversación — ASR: ${callTel.asrLoadMs} ms · LLM: ${callTel.llmLoadMs} ms · TTS: ${callTel.ttsLoadMs} ms"
                 )
             }
             if (callTel.llmTurnsCount > 0) {
@@ -3640,42 +3640,13 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     )
                 )
             }
-            val begin = state.startSnapshot
-            if (begin != null) {
-                val end = state.endSnapshot
-                val endMs = if (end != null && state.sessionEndMs > 0) {
-                    state.sessionEndMs
-                } else {
-                    SystemClock.elapsedRealtime()
-                }
-                val seconds = (endMs - state.sessionStartMs) / 1000
-                appendLine("Sesión activa: $seconds s${if (end == null) " (en curso)" else ""}")
-                val minAvailText = if (state.minAvailMb == Long.MAX_VALUE) {
-                    "n/d"
-                } else {
-                    "${state.minAvailMb} MB"
-                }
-                appendLine("Pico de memoria de ORION (PSS): ${state.peakPssMb} MB · mínimo de RAM libre: $minAvailText")
-                appendLine(
-                    "Batería inicio: ${begin.batteryPercent} % · temp. ${DeviceMetrics.formatTemp(begin.batteryTempC)}"
-                )
-                if (end != null) {
-                    appendLine(
-                        "Batería fin: ${end.batteryPercent} % · temp. ${DeviceMetrics.formatTemp(end.batteryTempC)} · térmico: ${end.thermalStatus}"
-                    )
-                }
-            } else {
-                appendLine("Sesión de escucha: sin datos todavía")
-            }
+            appendLine(
+                "Recursos durante la conversación: PSS actual=${now.appPssMb} MB · RAM disponible=${now.availRamMb} MB"
+            )
             if (state.recentErrors.isNotEmpty()) {
                 appendLine("Últimos errores:")
                 state.recentErrors.forEach { appendLine("  $it") }
             }
-            appendLine(
-                "Parámetros VAD: umbral ${OrionVoiceEngine.VAD_THRESHOLD} · " +
-                    "pausa de cierre ${OrionVoiceEngine.VAD_MIN_SILENCE_S} s · " +
-                    "máx. frase ${OrionVoiceEngine.VAD_MAX_SPEECH_S} s"
-            )
         }
     }
 
