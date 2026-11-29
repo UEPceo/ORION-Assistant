@@ -137,6 +137,26 @@ class EpisodicMemorySelectorTest {
     }
 
     @Test
+    fun mixedLexicalAndSemanticQueryCanRetrieveCuratedAliasEvidence() {
+        val episode = EpisodeEvidence(
+            conversationId = 36L,
+            conversationTitle = "Previsión en la costa",
+            role = ChatRole.USER,
+            text = "Mañana habrá viento fuerte en la costa.",
+            timestampMs = 2_000L
+        )
+        val selected = EpisodicMemorySelector.select(
+            "¿Qué hablamos sobre meteorología en la costa?",
+            listOf(episode)
+        )
+
+        assertEquals(36L, selected.single().conversationId)
+        assertTrue(selected.single().queryCoverage > 0.0)
+        assertTrue(selected.single().semanticCoverage >= 0.5)
+        assertTrue(selected.single().text.contains("viento fuerte"))
+    }
+
+    @Test
     fun explicitNegativeRecallDoesNotSelectAffirmativeOnlyEpisode() {
         val affirmative = EpisodeEvidence(
             conversationId = 32L,
