@@ -38,7 +38,8 @@ internal object PescaIABrowserInteraction {
         val pageVersion: Long,
         val nodeId: String? = null,
         val value: String? = null,
-        val userRequestedExactAction: Boolean = false
+        val userRequestedExactAction: Boolean = false,
+        val confirmationGranted: Boolean = false
     )
 
     fun decide(snapshot: PageSnapshot, request: Request): Decision {
@@ -58,7 +59,7 @@ internal object PescaIABrowserInteraction {
             ActionKind.CLICK -> {
                 val href = element.href
                 if (href != null && !isAllowedPageUrl(resolveUrl(snapshot.url, href))) Decision.DENY
-                else if (element.role == "submit" || type == "submit" || type == "image") Decision.REQUIRE_CONFIRMATION
+                else if ((element.role == "submit" || type == "submit" || type == "image") && !request.confirmationGranted) Decision.REQUIRE_CONFIRMATION
                 else if (request.userRequestedExactAction) Decision.ALLOW else Decision.REQUIRE_CONFIRMATION
             }
             ActionKind.FILL -> {
@@ -70,7 +71,7 @@ internal object PescaIABrowserInteraction {
                 if (element.tag.lowercase() != "select" || request.value == null) Decision.DENY
                 else if (request.userRequestedExactAction) Decision.ALLOW else Decision.REQUIRE_CONFIRMATION
             }
-            ActionKind.SUBMIT -> if (request.userRequestedExactAction) Decision.ALLOW else Decision.REQUIRE_CONFIRMATION
+            ActionKind.SUBMIT -> if (request.confirmationGranted) Decision.ALLOW else Decision.REQUIRE_CONFIRMATION
         }
     }
 
