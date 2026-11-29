@@ -601,7 +601,7 @@ private fun SocialPublishingSecurityCard() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "La base del broker OAuth ya está en desarrollo. Para conectar cuentas reales faltan la configuración del servicio y la aprobación de las aplicaciones oficiales. La publicación seguirá bloqueada hasta completar sus controles y pruebas.",
+                "El cliente Android, el broker OAuth y los flujos de vista previa y aprobación están preparados en el código. Las conexiones reales siguen desactivadas hasta configurar y desplegar el servicio, registrar las aplicaciones oficiales y superar las pruebas con cuentas reales.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.tertiary
             )
