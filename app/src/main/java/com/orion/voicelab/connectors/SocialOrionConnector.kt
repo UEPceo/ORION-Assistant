@@ -61,7 +61,18 @@ class SocialOrionConnector(
                     val accounts = api.listAccounts(provider)
                     val summary = if (accounts.isEmpty()) "No hay cuentas conectadas en " + provider.name + "."
                     else accounts.joinToString("\n") { it.displayName + " — cuenta " + it.id }
-                    ConnectorResult.Success(summary)
+                    val accountData = org.json.JSONArray().apply {
+                        accounts.forEach { account ->
+                            put(
+                                JSONObject()
+                                    .put("id", account.id)
+                                    .put("providerAccountId", account.providerAccountId)
+                                    .put("displayName", account.displayName)
+                                    .put("scopes", org.json.JSONArray(account.scopes))
+                            )
+                        }
+                    }
+                    ConnectorResult.Success(summary, accountData.toString())
                 }
                 "create_publish_preview" -> {
                     val accountId = action.arguments["account_id"].orEmpty()
