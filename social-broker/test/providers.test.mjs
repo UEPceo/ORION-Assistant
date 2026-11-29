@@ -10,7 +10,7 @@ test("Instagram Login defaults to the current content publishing permission", ()
   });
   assert.deepEqual(providers.INSTAGRAM.scopes, [
     "instagram_business_basic",
-    "instagram_business_content_publishing"
+    "instagram_business_content_publish"
   ]);
 });
 
@@ -19,10 +19,10 @@ test("Instagram Login allows an explicit scope override without changing default
     ORION_INSTAGRAM_CLIENT_ID: "instagram-client",
     ORION_INSTAGRAM_CLIENT_SECRET: "not-a-real-secret",
     ORION_INSTAGRAM_REDIRECT_URI: "https://example.test/oauth/instagram/callback",
-    ORION_INSTAGRAM_SCOPES: "instagram_business_basic,instagram_business_content_publishing"
+    ORION_INSTAGRAM_SCOPES: "instagram_business_basic,instagram_business_content_publish"
   });
   assert.deepEqual(providers.INSTAGRAM.scopes, [
     "instagram_business_basic",
-    "instagram_business_content_publishing"
+    "instagram_business_content_publish"
   ]);
 });
