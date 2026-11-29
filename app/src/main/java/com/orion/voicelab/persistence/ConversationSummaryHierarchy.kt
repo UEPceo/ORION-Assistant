@@ -23,7 +23,7 @@ object ConversationSummaryHierarchy {
         RegexOption.IGNORE_CASE
     )
     private val emailPattern = Regex("[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE)
-    private val phonePattern = Regex("(?<!\\d)(?:\\+?\\d{1,3}[\\s.-]?)?(?:\\d[\\s.-]?){8,12}(?!\\d)")
+    private val phonePattern = Regex("(?<!\\d)(?:\\+?\\d{1,3}[\\s.-]?)?(?:\\d[\\s.-]?){9,12}(?!\\d)")
     private val secretPattern = Regex(
         "\\b(password|contrase[nñ]a|token|api.?key)\\s*[:=]\\s*[^\\s,;]+",
         RegexOption.IGNORE_CASE
@@ -38,8 +38,8 @@ object ConversationSummaryHierarchy {
             .filter { it.role == "USER" }
             .filter { durableSignal.containsMatchIn(it.text) }
             .filterNot { sensitiveSignal.containsMatchIn(it.text) }
-            .takeLast(8)
             .toList()
+            .takeLast(8)
 
         val longTerm = render(longTermLayer, LONG_TERM_MAX_CHARS)
         val session = render(sessionLayer, SESSION_MAX_CHARS)
@@ -56,7 +56,7 @@ object ConversationSummaryHierarchy {
         if (messages.isEmpty() || maxChars <= 0) return ""
         val lines = mutableListOf<String>()
         var used = 0
-        for (message in messages) {
+        for (message in messages.asReversed()) {
             val prefix = if (message.role == "USER") "U" else "A"
             val clipped = sanitize(message.text)
                 .replace(Regex("\\s+"), " ")
@@ -68,7 +68,7 @@ object ConversationSummaryHierarchy {
             lines += line
             used += line.length + 3
         }
-        return lines.joinToString(" | ")
+        return lines.asReversed().joinToString(" | ")
     }
 
     private fun sanitize(text: String): String = text
