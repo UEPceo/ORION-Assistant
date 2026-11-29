@@ -51,18 +51,18 @@ export class PostgresBrokerRepository {
     return result.rows[0]?.id || v.id;
   }
 
-  async getAccount(id, ownerId) {
+  async getAccount(id, ownerId, installationId) {
     const r = await this.pool.query(
-      `SELECT * FROM social_accounts WHERE id=$1 AND owner_id=$2 LIMIT 1`, [id, ownerId]
+      `SELECT * FROM social_accounts WHERE id=$1 AND owner_id=$2 AND installation_id=$3 LIMIT 1`, [id, ownerId, installationId]
     );
     return r.rows[0] ? mapAccount(r.rows[0]) : null;
   }
 
-  async listAccounts(ownerId) {
+  async listAccounts(ownerId, installationId) {
     const r = await this.pool.query(
       `SELECT id, owner_id, installation_id, provider, provider_account_id, display_name,
               scopes, created_at, updated_at
-       FROM social_accounts WHERE owner_id=$1 ORDER BY created_at DESC`, [ownerId]
+       FROM social_accounts WHERE owner_id=$1 AND installation_id=$2 ORDER BY created_at DESC`, [ownerId, installationId]
     );
     return r.rows.map(x => ({
       id: x.id, ownerId: x.owner_id, installationId: x.installation_id,
@@ -72,9 +72,9 @@ export class PostgresBrokerRepository {
     }));
   }
 
-  async deleteAccount(id, ownerId) {
+  async deleteAccount(id, ownerId, installationId) {
     const r = await this.pool.query(
-      `DELETE FROM social_accounts WHERE id=$1 AND owner_id=$2 RETURNING id`, [id, ownerId]
+      `DELETE FROM social_accounts WHERE id=$1 AND owner_id=$2 AND installation_id=$3 RETURNING id`, [id, ownerId, installationId]
     );
     return r.rowCount === 1;
   }
@@ -87,10 +87,10 @@ export class PostgresBrokerRepository {
     );
   }
 
-  async consumeAppCode(codeHash) {
+  async consumeAppCode(codeHash, ownerId, installationId) {
     const r = await this.pool.query(
-      `DELETE FROM social_app_codes WHERE code_hash=$1 AND expires_at > NOW()
-       RETURNING owner_id, installation_id, account_id, expires_at`, [codeHash]
+      `DELETE FROM social_app_codes WHERE code_hash=$1 AND owner_id=$2 AND installation_id=$3 AND expires_at > NOW()
+       RETURNING owner_id, installation_id, account_id, expires_at`, [codeHash, ownerId, installationId]
     );
     const x = r.rows[0];
     return x ? {
