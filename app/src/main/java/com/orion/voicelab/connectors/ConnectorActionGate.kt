@@ -17,6 +17,16 @@ object ConnectorActionGate {
         ConnectorId.PESCAIA to setOf("click", "fill", "select", "submit")
     )
 
+    private val vercelMutationOperations = setOf(
+        "create_project", "update_project", "delete_project",
+        "create_deployment", "deploy", "promote_deployment", "rollback_deployment",
+        "cancel_deployment", "trigger_build", "trigger_deployment",
+        "create_environment_variable", "update_environment_variable", "delete_environment_variable",
+        "create_domain", "update_domain", "delete_domain",
+        "create_database", "create_storage", "create_integration",
+        "run_function", "execute_function"
+    )
+
     private val readOnlyOperationsByConnector = mapOf(
         ConnectorId.GMAIL to setOf("search_messages", "get_message", "read_latest_message"),
         ConnectorId.GITHUB to setOf(
@@ -41,8 +51,12 @@ object ConnectorActionGate {
                 return if (userRequestedExactAction) ConnectorAuthorizationDecision.ALLOW
                     else ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
             }
-            return if (vercelMutationAuthorized) ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
-                else ConnectorAuthorizationDecision.DENY
+            val operation = action.operation.trim().lowercase()
+            return if (vercelMutationAuthorized && operation in vercelMutationOperations) {
+                ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
+            } else {
+                ConnectorAuthorizationDecision.DENY
+            }
         }
 
         return when (action.risk) {
