@@ -145,11 +145,21 @@ object DraftCoverageGuard {
         val citationFreeValue = value.replace(Regex("\\[\\d{1,2}]"), " ")
         val normalized = normalize(citationFreeValue)
         val numbers = Regex("\\d+(?:[.,]\\d+)?").findAll(citationFreeValue).map { it.value.replace(',', '.') }.toSet()
+        // Preserve signs and percentage units: "-5" is not interchangeable with "5",
+        // and "50%" is not interchangeable with the bare number "50".
+        val negativeNumbers = Regex("(?<![\\p{L}\\p{N}])-(\\d+(?:[.,]\\d+)?)")
+            .findAll(citationFreeValue)
+            .map { "negative:" + it.groupValues[1].replace(',', '.') }
+            .toSet()
+        val percentages = Regex("(\\d+(?:[.,]\\d+)?)\\s*%")
+            .findAll(citationFreeValue)
+            .map { "percent:" + it.groupValues[1].replace(',', '.') }
+            .toSet()
         val markers = Regex("[\\p{L}\\p{N}]+").findAll(normalized)
             .map { it.value }
             .filter { it in criticalSemanticMarkers }
             .toSet()
-        return numbers + markers
+        return numbers + markers + negativeNumbers + percentages
     }
 
     private fun meaningfulTokens(value: String): List<String> =
