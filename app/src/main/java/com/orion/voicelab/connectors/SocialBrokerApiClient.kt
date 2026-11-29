@@ -7,6 +7,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.SecureRandom
@@ -270,7 +272,7 @@ class SocialBrokerApiClient(
             }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(MAX_RESPONSE_CHARS) }.orEmpty()
+            val responseText = stream?.use { readBoundedUtf8(it, MAX_RESPONSE_BYTES) }.orEmpty()
             val json = runCatching { JSONObject(responseText) }
                 .getOrElse { throw IllegalStateException("El servicio social devolvió una respuesta no válida.") }
             if (status !in 200..299) {
@@ -313,7 +315,27 @@ class SocialBrokerApiClient(
     private companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
         const val READ_TIMEOUT_MS = 20_000
-        const val MAX_RESPONSE_CHARS = 64 * 1024
+        const val MAX_RESPONSE_BYTES = 64 * 1024
         const val SESSION_REFRESH_SKEW_MS = 60_000L
     }
+}
+
+
+/** Reads at most maxBytes from an untrusted HTTP response, failing closed on overflow. */
+internal fun readBoundedUtf8(input: InputStream, maxBytes: Int): String {
+    require(maxBytes > 0) { "Response limit must be positive." }
+    val output = ByteArrayOutputStream(minOf(maxBytes, 8 * 1024))
+    val buffer = ByteArray(8 * 1024)
+    var total = 0
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        if (count == 0) continue
+        if (total + count > maxBytes) {
+            throw IllegalStateException("El servicio social superó el tamaño máximo de respuesta.")
+        }
+        output.write(buffer, 0, count)
+        total += count
+    }
+    return output.toString(Charsets.UTF_8.name())
 }
