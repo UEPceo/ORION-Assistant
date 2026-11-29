@@ -60,11 +60,11 @@ class PescaIAOrionConnector : OrionConnector {
             return ConnectorResult.Failure("Operación pública de PescaIA no disponible.", false)
         }
         if (action.operation in setOf("inspect", "click", "fill", "select", "submit", "scroll")) {
-            val view = PescaIABrowserSessionRegistry.current()
+            val session = PescaIABrowserSessionRegistry.current()
                 ?: return ConnectorResult.NeedsUserInput("Abre primero el navegador integrado de PescaIA y deja la página que quieres controlar en pantalla.")
             // This provider is reached only after ConnectorDispatcher has passed its
             // authorization gate and, for writes, the current plan step was approved.
-            return PescaIABrowserSession(view).execute(action.operation, action.arguments, confirmed = true)
+            return session.execute(action.operation, action.arguments, confirmed = true)
         }
         if (action.operation != "search_public") {
             return ConnectorResult.Failure("Operación pública de PescaIA no disponible.", false)
