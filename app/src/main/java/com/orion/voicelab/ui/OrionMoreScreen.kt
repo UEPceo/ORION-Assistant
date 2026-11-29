@@ -1,6 +1,5 @@
 package com.orion.voicelab.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.item
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Lock
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.outlined.PhoneInTalk
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,48 +38,151 @@ fun OrionMoreScreen(
     onOpenLab: () -> Unit,
     onOpenPhoneTools: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            horizontal = 18.dp,
+            vertical = 18.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Más herramientas", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Historial, memoria, contactos del dispositivo, llamadas y conexiones.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    "Tu espacio",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Accede a tus conversaciones y a la memoria de ORION.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
-        MoreDestinationCard("Conversaciones", "Consulta y recupera tus conversaciones anteriores.", Icons.Outlined.Forum, onOpenConversations, "tab_conversations")
-        MoreDestinationCard("Memoria", "Gestiona los recuerdos y la identidad de ORION.", Icons.Outlined.Memory, onOpenMemory, "tab_memory")
-        MoreDestinationCard("Conectores", "Administra las aplicaciones y servicios autorizados.", Icons.Outlined.Lock, onOpenConnectors, "tab_connectors")
-        MoreDestinationCard("Contactos del dispositivo y llamadas", "Buscar contactos del móvil, consultar llamadas y gestionar devoluciones de llamada.", Icons.Outlined.PhoneInTalk, onOpenPhoneTools, "more_phone_tools")
-        MoreDestinationCard("Laboratorio y diagnóstico", "Estado de modelos, rendimiento e informes técnicos.", Icons.Outlined.Science, onOpenLab, "tab_lab")
+        item {
+            DestinationGroup {
+                MoreDestinationRow(
+                    title = "Conversaciones",
+                    subtitle = "Historial y chats anteriores",
+                    icon = Icons.Outlined.Forum,
+                    onClick = onOpenConversations,
+                    testTag = "tab_conversations"
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                MoreDestinationRow(
+                    title = "Memoria",
+                    subtitle = "Recuerdos e identidad de ORION",
+                    icon = Icons.Outlined.Memory,
+                    onClick = onOpenMemory,
+                    testTag = "tab_memory"
+                )
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    "Herramientas",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Conexiones, teléfono y estado del sistema.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        item {
+            DestinationGroup {
+                MoreDestinationRow(
+                    title = "Conectores",
+                    subtitle = "Aplicaciones y servicios autorizados",
+                    icon = Icons.Outlined.Lock,
+                    onClick = onOpenConnectors,
+                    testTag = "tab_connectors"
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                MoreDestinationRow(
+                    title = "Contactos del dispositivo y llamadas",
+                    subtitle = "Contactos del móvil y llamadas recientes",
+                    icon = Icons.Outlined.PhoneInTalk,
+                    onClick = onOpenPhoneTools,
+                    testTag = "more_phone_tools"
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                MoreDestinationRow(
+                    title = "Laboratorio y diagnóstico",
+                    subtitle = "Modelos, rendimiento e informes técnicos",
+                    icon = Icons.Outlined.Science,
+                    onClick = onOpenLab,
+                    testTag = "tab_lab"
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun MoreDestinationCard(
+private fun DestinationGroup(content: @Composable () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+private fun MoreDestinationRow(
     title: String,
     subtitle: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
     testTag: String
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+            .padding(horizontal = 16.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp).testTag(testTag),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.primaryContainer
         ) {
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) {
-                Icon(icon, contentDescription = null, modifier = Modifier.padding(12.dp).size(22.dp), tint = MaterialTheme.colorScheme.primary)
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.padding(11.dp).size(21.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
         }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            "›",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
