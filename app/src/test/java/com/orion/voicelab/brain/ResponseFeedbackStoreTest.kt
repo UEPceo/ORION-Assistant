@@ -54,7 +54,7 @@ class ResponseFeedbackStoreTest {
         assertEquals(1, snapshot.sampleCount)
         assertEquals(0, snapshot.helpfulCount)
         assertEquals(1, snapshot.unhelpfulCount)
-        assertEquals(false, ResponseFeedbackStore.feedbackFor(app, "turn-1"))
+        assertEquals(false, ResponseFeedbackStore.feedbackFor(app, "turn-1", now + 1))
     }
 
     @Test
@@ -64,10 +64,10 @@ class ResponseFeedbackStoreTest {
             app, "turn-reason", helpful = false, responseDurationMs = 900L,
             reason = ResponseFeedbackReason.MISSING_CONTEXT, nowMs = now
         )
-        assertEquals(ResponseFeedbackReason.MISSING_CONTEXT, ResponseFeedbackStore.reasonFor(app, "turn-reason"))
+        assertEquals(ResponseFeedbackReason.MISSING_CONTEXT, ResponseFeedbackStore.reasonFor(app, "turn-reason", now))
         assertEquals(1, ResponseFeedbackStore.snapshot(app, now).reasonCounts[ResponseFeedbackReason.MISSING_CONTEXT])
         ResponseFeedbackStore.record(app, "turn-reason", helpful = true, responseDurationMs = 900L, nowMs = now + 1)
-        assertNull(ResponseFeedbackStore.reasonFor(app, "turn-reason"))
+        assertNull(ResponseFeedbackStore.reasonFor(app, "turn-reason", now + 1))
         assertTrue(ResponseFeedbackStore.snapshot(app, now + 1).reasonCounts.isEmpty())
     }
 
