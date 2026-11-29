@@ -390,9 +390,13 @@ class LlamaCppLanguageModel internal constructor(
                         userText = latestUserText,
                         remoteConfiguredAndConsented = false
                     ).taskClass
+                    val availableRamBytes = runCatching {
+                        memorySnapshotProvider().availableRamBytes
+                    }.getOrNull()
                     val outputTokenBudget = GenerationBudgetPolicy.maxOutputTokens(
-                        taskClass,
-                        contextWindowTokens
+                        taskClass = taskClass,
+                        contextWindowTokens = contextWindowTokens,
+                        availableRamBytes = availableRamBytes
                     )
                     val params = mapOf(
                         "prompt" to prompt,
