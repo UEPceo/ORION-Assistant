@@ -35,6 +35,8 @@ interface LocalLanguageModel {
     val contextWindowTokens: Int get() = 2048
     val modelDisplayName: String
     val modelLicense: String
+    /** True while local or delegated inference is actively consuming the model. */
+    val isGenerating: Boolean get() = false
 
     fun isModelInstalled(): Boolean
     fun isLoaded(): Boolean
