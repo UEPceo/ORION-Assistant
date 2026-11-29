@@ -79,4 +79,21 @@ class SupervisedImprovementPlannerTest {
         )
         assertTrue(result.isEmpty())
     }
+    @Test
+    fun plannerSurfacesRepeatedLoggedErrorsAsHypothesesForHumanTesting() {
+        val findings = listOf(
+            DiagnosticFinding("evt-a", "VOICE_TTS", "VOICE_TTS: output timeout after 4 seconds", "eventId=OR-a", ImprovementPriority.MEDIUM, true),
+            DiagnosticFinding("evt-b", "VOICE_TTS", "VOICE_TTS: output timeout after 8 seconds", "eventId=OR-b", ImprovementPriority.MEDIUM, true)
+        )
+        val proposals = SupervisedImprovementPlanner.propose(CapabilityEvaluator.evaluate(emptyMap()), findings, limit = 10)
+        val hypothesis = proposals.single { it.evidenceKind == ImprovementEvidenceKind.DIAGNOSTIC_HYPOTHESIS }
+        assertTrue(hypothesis.evidence.contains("evt-a"))
+        assertTrue(hypothesis.evidence.contains("evt-b"))
+        assertTrue(hypothesis.title.contains("fallo recurrente"))
+        assertTrue(hypothesis.rationale.contains("no demuestra causalidad"))
+        assertTrue(hypothesis.recommendedTask.contains("condiciones controladas"))
+        assertTrue(hypothesis.requiresHumanApproval)
+    }
+
+
 }
