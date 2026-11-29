@@ -8,12 +8,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
 class GitHubApiClientTest {
     @Test
     fun repositoryListingUsesExplicitAffiliationsAndMapsResults() = runBlocking {
@@ -147,6 +148,117 @@ class GitHubApiClientTest {
             requestOverride = { called = true; org.json.JSONObject() })
         assertFalse(client.listWorkflowRunJobs("owner/repo", 0L).isSuccess)
         assertFalse(called)
+    }
+
+    @Test
+    fun workflowLogsAreBoundedAndSecretRedacted() = runBlocking {
+        val store = FakeCredentialStore()
+        val credentials = GitHubCredentialManager(store)
+        credentials.save(GitHubDeviceAuthorizationResult.Authorized(
+            accessToken = "test-token", tokenType = "bearer", scope = "",
+            expiresInSeconds = 3_600, refreshToken = "refresh-token",
+            refreshTokenExpiresInSeconds = 86_400
+        ))
+        val secret = "ghp_" + "A".repeat(32)
+        val archive = ByteArrayOutputStream().also { bytes ->
+            ZipOutputStream(bytes).use { zip ->
+                zip.putNextEntry(ZipEntry("job/1_Run.txt"))
+                zip.write(("Build failed with token " + secret).toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("job/binary.bin"))
+                zip.write(byteArrayOf(0, 1, 2, 3))
+                zip.closeEntry()
+            }
+        }.toByteArray()
+        var requestedPath = ""
+        var suppliedToken = ""
+        val client = GitHubApiClient(
+            credentials,
+            GitHubDeviceFlowAuthenticator("test-client"),
+            workflowLogDownloadOverride = { path, token ->
+                requestedPath = path
+                suppliedToken = token
+                archive
+            }
+        )
+        val logs = client.downloadWorkflowRunLogs("owner/repo", 98765L).getOrThrow()
+        assertEquals("/repos/owner/repo/actions/runs/98765/logs", requestedPath)
+        assertEquals("test-token", suppliedToken)
+        assertTrue(logs.contains("Build failed"))
+        assertTrue(logs.contains("[REDACTED]"))
+        assertFalse(logs.contains(secret))
+        assertFalse(logs.contains("binary.bin"))
+    }
+
+    @Test
+    fun workflowLogsRejectInvalidRunIdsBeforeDownload() = runBlocking {
+        var called = false
+        val client = GitHubApiClient(
+            GitHubCredentialManager(FakeCredentialStore()),
+            GitHubDeviceFlowAuthenticator("test-client"),
+            workflowLogDownloadOverride = { _, _ -> called = true; byteArrayOf() }
+        )
+        assertFalse(client.downloadWorkflowRunLogs("owner/repo", 0L).isSuccess)
+        assertFalse(called)
+    }
+
+    @Test
+    fun workflowLogsCountBinaryEntriesAgainstUncompressedLimit() = runBlocking {
+        val store = FakeCredentialStore()
+        val credentials = GitHubCredentialManager(store)
+        credentials.save(GitHubDeviceAuthorizationResult.Authorized(
+            accessToken = "test-token", tokenType = "bearer", scope = "",
+            expiresInSeconds = 3_600, refreshToken = "refresh-token",
+            refreshTokenExpiresInSeconds = 86_400
+        ))
+        val archive = ByteArrayOutputStream().also { bytes ->
+            ZipOutputStream(bytes).use { zip ->
+                zip.putNextEntry(ZipEntry("job/1_Run.txt"))
+                zip.write("Build failed".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("job/payload.bin"))
+                zip.write(ByteArray(20_000) { 1 })
+                zip.closeEntry()
+            }
+        }.toByteArray()
+        val client = GitHubApiClient(
+            credentials,
+            GitHubDeviceFlowAuthenticator("test-client"),
+            workflowLogDownloadOverride = { _, _ -> archive }
+        )
+        val result = client.downloadWorkflowRunLogs("owner/repo", 98765L, maxUncompressedBytes = 16_384)
+        assertFalse(result.isSuccess)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("descomprimidos"))
+    }
+
+    @Test
+    fun workflowLogsRejectArchivesWithTooManyEntries() = runBlocking {
+        val store = FakeCredentialStore()
+        val credentials = GitHubCredentialManager(store)
+        credentials.save(GitHubDeviceAuthorizationResult.Authorized(
+            accessToken = "test-token", tokenType = "bearer", scope = "",
+            expiresInSeconds = 3_600, refreshToken = "refresh-token",
+            refreshTokenExpiresInSeconds = 86_400
+        ))
+        val archive = ByteArrayOutputStream().also { bytes ->
+            ZipOutputStream(bytes).use { zip ->
+                repeat(GitHubApiClient.MAX_WORKFLOW_LOG_ENTRIES + 1) { index ->
+                    zip.putNextEntry(ZipEntry("job/empty-$index.bin"))
+                    zip.closeEntry()
+                }
+                zip.putNextEntry(ZipEntry("job/1_Run.txt"))
+                zip.write("Build failed".toByteArray())
+                zip.closeEntry()
+            }
+        }.toByteArray()
+        val client = GitHubApiClient(
+            credentials,
+            GitHubDeviceFlowAuthenticator("test-client"),
+            workflowLogDownloadOverride = { _, _ -> archive }
+        )
+        val result = client.downloadWorkflowRunLogs("owner/repo", 98765L)
+        assertFalse(result.isSuccess)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("demasiadas entradas"))
     }
 
     private class FakeCredentialStore : ConnectorCredentialStore {
