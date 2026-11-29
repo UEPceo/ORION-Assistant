@@ -61,7 +61,8 @@ internal class PescaIABrowserSession(private val webView: WebView) {
             pageVersion = arguments["page_version"]?.toLongOrNull() ?: -1L,
             nodeId = arguments["node_id"],
             value = arguments["value"],
-            userRequestedExactAction = confirmed
+            userRequestedExactAction = true,
+            confirmationGranted = confirmed
         )
         when (PescaIABrowserInteraction.decide(current, request)) {
             PescaIABrowserInteraction.Decision.DENY ->
