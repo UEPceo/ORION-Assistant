@@ -247,6 +247,10 @@ export class SocialOAuthBroker {
   async refreshSession({ ownerId, installationId, accountId }) {
     requireIdentity(ownerId, "ownerId");
     requireIdentity(installationId, "installationId");
+    const rateWindow = Math.floor(this.now() / (10 * 60 * 1000));
+    if (!(await this.repository.consumeRateLimit(`session-refresh:${installationId}`, rateWindow, 20))) {
+      throw new BrokerError("RATE_LIMITED", "Demasiadas renovaciones de sesión. Espera unos minutos.", 429);
+    }
     const account = await this.repository.getAccount(accountId, ownerId, installationId);
     if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
     const token = randomToken(32);
