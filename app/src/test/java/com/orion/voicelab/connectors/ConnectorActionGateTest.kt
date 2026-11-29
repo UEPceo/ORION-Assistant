@@ -286,3 +286,17 @@ class ConnectorActionGateTest {
             VercelChangeAuthorization.isExplicitlyAuthorized("Cambio autorizado por Eduardo Álamo García")
         )
     }
+
+
+    @Test
+    fun exactPhraseDoesNotAuthorizeUnknownVercelOperation() {
+        assertEquals(
+            ConnectorAuthorizationDecision.DENY,
+            ConnectorActionGate.evaluate(
+                ConnectorAction(ConnectorId.VERCEL, "delete_all_resources", risk = ConnectorRisk.DESTRUCTIVE),
+                userRequestedExactAction = true,
+                connectorConnected = true,
+                vercelMutationAuthorized = true
+            )
+        )
+    }
