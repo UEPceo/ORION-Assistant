@@ -10,6 +10,10 @@ import java.util.concurrent.atomic.AtomicLong
 private const val MAX_PCM_WRITE_CHUNK_SAMPLES = 2048
 private const val AUDIO_DRAIN_POLL_MS = 5L
 private const val AUDIO_DRAIN_TIMEOUT_MARGIN_MS = 2_000L
+private const val PLAYBACK_HEAD_MASK = 0xFFFF_FFFFL
+
+internal fun playbackFramesSince(startFrames: Long, currentFrames: Long): Long =
+    (currentFrames - startFrames) and PLAYBACK_HEAD_MASK
 
 /**
  * Deterministic PCM write loop, separated from Android AudioTrack so partial writes,
@@ -86,6 +90,7 @@ class AudioPlaybackEngine(
     private var audioTrack: AudioTrack? = null
     private var currentSampleRate: Int = 0
     private var sessionFramesWritten: Long = 0L
+    private var sessionPlaybackHeadStart: Long = 0L
 
     override val isPlaying: Boolean get() = playing.get()
 
@@ -103,6 +108,7 @@ class AudioPlaybackEngine(
                     audioTrack?.flush()
                     audioTrack?.play()
                     sessionFramesWritten = 0L
+                    sessionPlaybackHeadStart = audioTrack?.playbackHeadPosition?.toLong()?.and(PLAYBACK_HEAD_MASK) ?: 0L
                     setPlayingState(true)
                     return
                 } catch (_: Exception) {
@@ -146,6 +152,7 @@ class AudioPlaybackEngine(
             audioTrack = track
             currentSampleRate = sampleRate
             sessionFramesWritten = 0L
+            sessionPlaybackHeadStart = track.playbackHeadPosition.toLong() and PLAYBACK_HEAD_MASK
             setPlayingState(true)
         }
     }
@@ -191,11 +198,13 @@ class AudioPlaybackEngine(
         val framesToDrain: Long
         val sampleRate: Int
         val generation: Long
+        val generationPlaybackHeadStart: Long
         synchronized(lock) {
             track = audioTrack
             framesToDrain = sessionFramesWritten
             sampleRate = currentSampleRate
             generation = sessionGeneration.get()
+            generationPlaybackHeadStart = sessionPlaybackHeadStart
         }
 
         if (track != null && sampleRate > 0 && framesToDrain > 0L) {
@@ -204,7 +213,12 @@ class AudioPlaybackEngine(
                 targetFrames = framesToDrain,
                 timeoutMs = estimatedAudioMs + AUDIO_DRAIN_TIMEOUT_MARGIN_MS,
                 shouldContinue = { !cancelled.get() && sessionGeneration.get() == generation },
-                playbackHeadFrames = { track.playbackHeadPosition.toLong() and 0xFFFF_FFFFL },
+                playbackHeadFrames = {
+                    playbackFramesSince(
+                        generationPlaybackHeadStart,
+                        track.playbackHeadPosition.toLong() and PLAYBACK_HEAD_MASK
+                    )
+                },
                 elapsedRealtimeMs = SystemClock::elapsedRealtime,
                 sleep = { delayMs ->
                     try {
