@@ -112,6 +112,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -141,6 +142,7 @@ import com.orion.voicelab.ui.theme.OrionNavyGlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.sin
 
 private enum class OrionTab {
     CALL,
@@ -1212,44 +1214,56 @@ fun OrionPresenceStage(
             }
 
             Box(
-                modifier = Modifier.size(136.dp),
+                modifier = Modifier.size(148.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val center = Offset(size.width / 2f, size.height / 2f)
-                    val baseRadius = size.minDimension * 0.28f
+                    val baseRadius = size.minDimension * 0.25f
+                    val inputLevel = animatedLevel.coerceIn(0f, 1f)
                     val dynamicBoost = when (state.conversationState) {
-                        ConversationState.SPEAKING -> 14f + 12f * pulse
-                        ConversationState.PROCESSING -> 8f + 10f * pulse
-                        ConversationState.LISTENING -> 6f + animatedLevel * 28f
-                        else -> 4f * pulse
+                        ConversationState.SPEAKING -> 17f + 17f * pulse
+                        ConversationState.PROCESSING -> 10f + 13f * pulse
+                        ConversationState.LISTENING -> 5f + inputLevel * 34f
+                        else -> 3f * pulse
                     }
+                    val outerRadius = baseRadius + dynamicBoost + 30f
 
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(stageColor.copy(alpha = 0.30f), Color.Transparent),
+                            colors = listOf(stageColor.copy(alpha = 0.34f), Color.Transparent),
                             center = center,
-                            radius = baseRadius + dynamicBoost + 28f
+                            radius = outerRadius
                         ),
                         center = center,
-                        radius = baseRadius + dynamicBoost + 28f
+                        radius = outerRadius
                     )
+                    // Outer breathing ring: expands while ORION speaks or thinks.
                     drawCircle(
-                        color = stageColor.copy(alpha = 0.35f),
+                        color = stageColor.copy(
+                            alpha = if (state.conversationState == ConversationState.LISTENING) 0.22f else 0.42f
+                        ),
                         center = center,
-                        radius = baseRadius + dynamicBoost + 14f,
+                        radius = baseRadius + dynamicBoost + 18f,
                         style = Stroke(width = 2.dp.toPx())
                     )
+                    // Input-reactive ring: its radius follows the microphone level while listening.
                     drawCircle(
                         color = stageColor.copy(alpha = 0.72f),
                         center = center,
-                        radius = baseRadius + dynamicBoost * 0.55f,
-                        style = Stroke(width = 2.5.dp.toPx())
+                        radius = baseRadius + dynamicBoost * 0.58f,
+                        style = Stroke(width = 2.8.dp.toPx())
                     )
                     drawCircle(
-                        color = stageColor.copy(alpha = 0.22f),
+                        color = stageColor.copy(alpha = 0.18f + 0.10f * pulse),
                         center = center,
                         radius = baseRadius
+                    )
+                    drawCircle(
+                        color = stageColor.copy(alpha = 0.20f),
+                        center = center,
+                        radius = baseRadius * 0.70f,
+                        style = Stroke(width = 1.dp.toPx())
                     )
                 }
 
@@ -1262,8 +1276,43 @@ fun OrionPresenceStage(
                     },
                     contentDescription = stringResource(R.string.cd_voice_status),
                     tint = stageColor,
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(38.dp)
                 )
+            }
+
+            // Compact waveform below the orb: microphone amplitude when listening,
+            // a breathing voice animation while TTS is active, and a slower pulse while processing.
+            Canvas(
+                modifier = Modifier
+                    .size(width = 148.dp, height = 28.dp)
+                    .testTag("call_voice_waveform")
+            ) {
+                val centerY = size.height / 2f
+                val barCount =  9
+                val gap = 5.dp.toPx()
+                val barWidth = 3.dp.toPx()
+                val totalWidth = barCount * barWidth + (barCount - 1) * gap
+                val startX = (size.width - totalWidth) / 2f
+                for (index in 0 until barCount) {
+                    val phase = pulse * (if (state.conversationState == ConversationState.SPEAKING) 6.28f else 3.14f)
+                    val wave = (0.25f + 0.75f * kotlin.math.abs(sin(phase + index * 0.72f))).toFloat()
+                    val levelFactor = when (state.conversationState) {
+                        ConversationState.LISTENING -> 0.18f + animatedLevel.coerceIn(0f, 1f) * 2.6f
+                        ConversationState.SPEAKING -> 0.45f + wave * 1.65f
+                        ConversationState.PROCESSING -> 0.30f + wave * 0.9f
+                        else -> 0.22f
+                    }
+                    val barHeight = (4.dp.toPx() + 7.dp.toPx() * wave * levelFactor)
+                        .coerceAtMost(size.height * 0.92f)
+                    val x = startX + index * (barWidth + gap)
+                    drawLine(
+                        color = stageColor.copy(alpha = if (state.isCallActive) 0.9f else 0.3f),
+                        start = Offset(x, centerY - barHeight / 2f),
+                        end = Offset(x, centerY + barHeight / 2f),
+                        strokeWidth = barWidth,
+                        cap = StrokeCap.Round
+                    )
+                }
             }
 
             Text(
