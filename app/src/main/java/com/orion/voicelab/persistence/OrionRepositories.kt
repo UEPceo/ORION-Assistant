@@ -79,21 +79,53 @@ class ConversationRepository(
         excludedConversationId: Long,
         limit: Int = 400
     ): List<EpisodeEvidence> {
-        val rows = dao.getHistoricalEpisodeMessages(
-            excludedConversationId = excludedConversationId,
-            limit = limit.coerceIn(1, 800)
-        )
-        val messages = rows.map { row ->
-            EpisodeEvidence(
-                conversationId = row.conversationId,
-                conversationTitle = row.conversationTitle,
-                role = if (row.role == ChatRole.USER.name) ChatRole.USER else ChatRole.ASSISTANT,
-                text = row.text,
-                timestampMs = row.createdAtMs
+        // Overlap adjacent pages so an episode spanning a page boundary can be
+        // reconstructed before ranking. Keep the total scan strictly bounded.
+        val pageSize = limit.coerceIn(100, 400)
+        val overlap = 7
+        val maxPages = 4
+        val candidateMessages = mutableListOf<EpisodeEvidence>()
+        val seenMessages = mutableSetOf<String>()
+        var offset = 0
+        var pagesRead = 0
+        var enoughDistinctEpisodes = false
+
+        while (pagesRead < maxPages && !enoughDistinctEpisodes) {
+            val rows = dao.getHistoricalEpisodeMessages(
+                excludedConversationId = excludedConversationId,
+                limit = pageSize,
+                offset = offset
             )
+            if (rows.isEmpty()) break
+
+            rows.forEach { row ->
+                val message = EpisodeEvidence(
+                    conversationId = row.conversationId,
+                    conversationTitle = row.conversationTitle,
+                    role = if (row.role == ChatRole.USER.name) ChatRole.USER else ChatRole.ASSISTANT,
+                    text = row.text,
+                    timestampMs = row.createdAtMs
+                )
+                val key = "${message.conversationId}:${message.timestampMs}:${message.role.name}:${message.text}"
+                if (seenMessages.add(key)) candidateMessages += message
+            }
+
+            // Rebuild episodes from all collected source messages, not page-local
+            // fragments. This also merges groups that cross the overlap boundary.
+            val episodes = EpisodicMemorySelector.groupIntoEpisodes(candidateMessages)
+            val matches = EpisodicMemorySelector.select(query, episodes, maxResults = 4)
+            enoughDistinctEpisodes = matches.map { it.episodeId }.filter(String::isNotBlank).distinct().size >= 4
+
+            pagesRead += 1
+            if (rows.size < pageSize) break
+            offset += (rows.size - overlap).coerceAtLeast(1)
         }
-        val episodes = EpisodicMemorySelector.groupIntoEpisodes(messages)
-        return EpisodicMemorySelector.select(query, episodes)
+
+        return EpisodicMemorySelector.select(
+            query = query,
+            episodes = EpisodicMemorySelector.groupIntoEpisodes(candidateMessages),
+            maxResults = 4
+        )
     }
 
     suspend fun appendUserMessage(
