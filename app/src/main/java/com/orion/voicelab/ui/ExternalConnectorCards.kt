@@ -3,6 +3,7 @@ package com.orion.voicelab.ui
 import org.json.JSONTokener
 
 import org.json.JSONObject
+import com.orion.voicelab.connectors.PescaIABrowserSessionRegistry
 
 import androidx.compose.ui.window.DialogProperties
 
@@ -195,6 +196,7 @@ private fun PescaIAEmbeddedBrowser(
                             }
                         }
                         webView = this
+                        PescaIABrowserSessionRegistry.attach(this)
                         loadUrl(initialUrl)
                     }
                 },
@@ -229,6 +231,7 @@ private fun PescaIAEmbeddedBrowser(
     DisposableEffect(Unit) {
         onDispose {
             webView?.apply {
+                PescaIABrowserSessionRegistry.detach(this)
                 stopLoading()
                 loadUrl("about:blank")
                 clearHistory()
