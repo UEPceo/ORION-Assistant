@@ -1,11 +1,11 @@
 import { BrokerError } from "./broker.mjs";
+import { sha256 } from "./crypto.mjs";
 
 const MAX_BODY_BYTES = 16 * 1024;
 
 export function createSocialBrokerHandler({ broker, authenticateAppRequest }) {
-  if (!broker || typeof authenticateAppRequest !== "function") {
-    throw new Error("Broker and app-request authenticator are required");
-  }
+  if (!broker) throw new Error("Broker is required");
+  const authenticate = authenticateAppRequest || authenticateInstallation;
 
   return async function handle(request, response) {
     setSecurityHeaders(response);
@@ -28,7 +28,7 @@ export function createSocialBrokerHandler({ broker, authenticateAppRequest }) {
       }
 
       if (method === "POST" && url.pathname === "/v1/social/session/exchange") {
-        const identity = await authenticateAppRequest(request);
+        const identity = await authenticate(request);
         const body = await readJsonBody(request);
         const result = await broker.exchangeAppCode({
           ownerId: identity.ownerId,
@@ -70,6 +70,22 @@ export function createSocialBrokerHandler({ broker, authenticateAppRequest }) {
       const message = error instanceof BrokerError ? error.message : "No se pudo completar la solicitud.";
       return sendJson(response, status, { error: code, message });
     }
+  };
+}
+
+/**
+ * Device-local identity bootstrap. The 256-bit installation secret is generated once
+ * on Android and kept in Android Keystore-encrypted app storage. It is never a provider
+ * credential. A stolen installation secret grants access to that installation's accounts.
+ */
+export async function authenticateInstallation(request) {
+  const secret = request.headers?.["x-orion-installation"];
+  if (typeof secret !== "string" || !/^[A-Za-z0-9_-]{40,128}$/.test(secret)) {
+    throw new BrokerError("INSTALLATION_UNAUTHORIZED", "Instalación no autorizada.", 401);
+  }
+  return {
+    ownerId: sha256("owner:" + secret),
+    installationId: sha256("installation:" + secret)
   };
 }
 
