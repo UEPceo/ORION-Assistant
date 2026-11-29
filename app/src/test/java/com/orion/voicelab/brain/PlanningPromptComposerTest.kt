@@ -10,6 +10,12 @@ class PlanningPromptComposerTest {
   assertTrue(prompt.contains("Gmail"))
   assertFalse(prompt.contains("Entorno de programación aislado"))
  }
+ @Test fun pescaiaPlannerReceivesTheGuardedDomActionContract() {
+  val prompt=PlanningPromptComposer.compose("Planifica una actualización en PescaIA")
+  assertTrue(prompt.contains("page_version"))
+  assertTrue(prompt.contains("CONNECTOR_WRITE"))
+  assertTrue(prompt.contains("Contraseñas"))
+ }
  @Test fun ordinaryQuestionDoesNotForcePlanningMode() {
   assertEquals("",PlanningPromptComposer.compose("Qué es Kotlin"))
   assertTrue(PlanningPromptComposer.isMultiStepRequest("Haz un plan de trabajo para migrar el proyecto"))
