@@ -49,6 +49,30 @@ class VercelChangeAuthorizationTest {
         assertEquals(1, connector.executions)
     }
 
+    @Test
+    fun permitExpiresAndCannotBeReplayedAgainstChangedArguments() {
+        val action = ConnectorAction(
+            connectorId = ConnectorId.VERCEL,
+            operation = "deploy",
+            arguments = mapOf("project_id" to "prj_123"),
+            risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT
+        )
+        val permit = VercelChangeAuthorization.issuePermit(
+            VercelChangeAuthorization.REQUIRED_PHRASE,
+            action,
+            nowMs = 1_000L
+        ) ?: error("Expected a scoped permit")
+        assertTrue(VercelChangeAuthorization.isValidPermit(permit, action, nowMs = 1_001L))
+        assertTrue(!VercelChangeAuthorization.isValidPermit(
+            permit, action, nowMs = 1_000L + VercelChangeAuthorization.PERMIT_TTL_MS + 1
+        ))
+        assertTrue(!VercelChangeAuthorization.isValidPermit(
+            permit,
+            action.copy(arguments = mapOf("project_id" to "prj_other")),
+            nowMs = 1_001L
+        ))
+    }
+
     private class FakeVercelConnector : OrionConnector {
         var executions = 0
         override val descriptor = ConnectorDescriptor(
