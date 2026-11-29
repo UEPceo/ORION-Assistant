@@ -43,7 +43,14 @@ object CrossDomainConceptGraph {
         "communication" to "creativity", "creativity" to "engineering", "health" to "science",
         "law" to "business", "law" to "communication", "emergency" to "health", "emergency" to "communication", "emergency" to "geography"
     )
-    fun directConcepts(token:String):Set<String> = aliases.filter { (concept, words) -> token == concept || token in words }.keys
+    fun directConcepts(token: String): Set<String> {
+        val normalized = normalizeText(token)
+        val compact = normalized.replace(Regex("[^\\p{L}\\p{N}]"), "")
+        return aliases.filter { (concept, words) ->
+            normalized == concept || normalized in words ||
+                words.any { alias -> alias.length >= 8 && compact == alias }
+        }.keys
+    }
     fun associatedConcepts(seedConcepts:Set<String>):Map<String,Double> {
         val result=linkedMapOf<String,Double>()
         links.forEach { (a,b) ->
@@ -53,8 +60,7 @@ object CrossDomainConceptGraph {
         return result
     }
     fun conceptsForText(text: String): Set<String> {
-        val normalized = java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        val normalized = normalizeText(text)
         val tokens = normalized.split(Regex("[^\\p{L}\\p{N}]+"))
             .filter(String::isNotBlank)
         val tokenConcepts = tokens.flatMap(::directConcepts).toSet()
@@ -66,6 +72,10 @@ object CrossDomainConceptGraph {
         }.keys
         return tokenConcepts + phraseConcepts
     }
+
+    private fun normalizeText(value: String): String =
+        java.text.Normalizer.normalize(value.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
 
     /** One-hop hints for ranking only; they never change a query's safety/domain filter. */
     fun relatedConceptsForText(text: String): Map<String, Double> =
