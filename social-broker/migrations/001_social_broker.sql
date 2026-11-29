@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS social_app_sessions (
   token_hash TEXT PRIMARY KEY,
   owner_id TEXT NOT NULL,
   installation_id TEXT NOT NULL,
-  account_id TEXT NOT NULL REFERENCES social_accounts(id) ON DELETE CASCADE,
+  account_id TEXT NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS social_app_sessions_expiry_idx ON social_app_sessions (expires_at);
