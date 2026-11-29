@@ -17,7 +17,7 @@ Priorizar que ORION complete turnos de voz repetidos sin cierre del proceso, que
 - Los writes parciales positivos se reintentan hasta completar el bloque.
 - La escritura y el acceso a AudioTrack se serializan con el lock de sesión; el stop/release no puede liberar el track en medio de una llamada de escritura. La cancelación se comprueba entre bloques.
 - `finishSessionGracefully()` espera, con timeout, a que el playback head consuma las muestras aceptadas antes de pausar y vaciar. Esto evita descartar el buffer final inmediatamente después de la síntesis. Si el dispositivo no avanza el playback head, el drenaje termina por timeout.
-- Cada sesión tiene un generation ID: si comienza, se detiene o se libera una sesión nueva mientras la anterior está drenando, el fin de sesión obsoleto no puede pausar ni vaciar el AudioTrack nuevo.
+- Cada sesión tiene un generation ID: si comienza, se detiene o se libera una sesión nueva mientras la anterior está drenando, el fin de sesión obsoleto no puede pausar ni vaciar el AudioTrack nuevo. Stop/release y el cambio de sesión se serializan con el lock.
 - Las excepciones de inicialización/salida de audio se capturan en el consumidor TTS y se notifican mediante el callback de diagnóstico. Se conserva el texto generado y el turno no se cancela solo por un error de salida de audio.
 - Los cambios se limitan al motor de audio y al pipeline de conversación; no hay cambios de interfaz.
 
