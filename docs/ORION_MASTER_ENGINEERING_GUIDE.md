@@ -347,41 +347,28 @@ No abrir demasiadas ramas que compitan por el mismo archivo o generen CI redunda
 
 ## 17. Estado del trabajo al 29-11-2026
 
-Estado verificado contra GitHub durante la revisión. Los merges en ramas base de otras PR no equivalen a integración en `main`. Consultar siempre el SHA actual y todos los checks antes de continuar.
+Estado verificado contra GitHub. Una PR fusionada en otra rama de trabajo no equivale a integración en `main`. Los checks solo validan el SHA exacto sobre el que se ejecutaron.
 
 ### Integrado en main
 
-- **PR #91** — correcciones de regresión en tareas y telefonía: consulta de tareas atrasadas en singular/plural, fallback validado para hora HH:MM, comprobación segura de notificaciones activas y reinicio del cursor de contactos reutilizado. Integrada en `main` mediante squash, commit `81b2d748541bf1ef884c7577e27799c1ba2ebe75`. CI de calidad, APK debug y checks aislados: correctos.
-- **PR #75** — razonamiento crítico y autorización Vercel de un solo uso ligada a operación/argumentos. Integrada en `main` mediante squash, commit `3291bd5e5dafc3a84491e246665dd80b9b486ec3`. CI de calidad, APK debug y checks aislados: correctos.
-- El documento maestro de ingeniería permanece en `docs/ORION_MASTER_ENGINEERING_GUIDE.md`; mantenerlo sincronizado con cada integración verificada.
+- **PR #91** — regresiones de tareas y telefonía: consulta de tareas atrasadas en singular/plural, fallback HH:MM, comprobación segura de notificaciones activas y reinicio del cursor de contactos reutilizado. Squash commit `81b2d748541bf1ef884c7577e27799c1ba2ebe75`. CI de calidad, APK debug y checks aislados: correctos.
+- **PR #75** — razonamiento crítico y autorización Vercel de un solo uso ligada a operación/argumentos. Squash commit `3291bd5e5dafc3a84491e246665dd80b9b486ec3`. CI de calidad, APK debug y checks aislados: correctos.
+- **PR #76** — estrategia especializada de marketing, atribución/KPI y routing que exige evidencia fresca. Squash commit `6de5f61c7a6536f2c544d2b09a9f863f1966f568`. CI de calidad, APK debug y checks aislados: correctos.
+- **PR #77** — grafo conceptual multidominio para marketing, IA y multimedia, con asociaciones de baja confianza solo como pistas de recuperación y nunca como evidencia factual. Squash commit `f1f774b147d5b826b0e0c1c3c6428f32baf22895`. CI de calidad, APK debug y checks aislados: correctos.
 
-### Cadena de conectores sociales — pendiente de integración en main
+### Integración social — reconstrucción limpia en validación
 
-La cadena es apilada y debe integrarse desde la última PR hacia la primera, sin saltar bases:
-
-`#86 → #83 → #82 → #81 → #80 → #79 → #74 → #73`
-
-- **PR #89** — lectura/listado de cuentas sociales a través del dispatcher con metadatos estructurados y sin tokens. Fusionada en la rama base de #88, no en main.
-- **PR #88** — validación del origen HTTPS del broker. Fusionada en la rama base de #87, no en main.
-- **PR #87** — corrección del scope de Instagram y regresiones asociadas. Fusionada en la rama base de #86, no en main.
-- **PR #86** — stack local del broker/PostgreSQL sin recursos cloud, con puertos loopback y secretos locales ignorados. Abierta, no draft, mergeable en la última consulta. Checks aislados y pruebas específicas del broker correctos; el workflow de calidad seguía en ejecución. APK debug correcto en la última consulta. No integrar hasta que todos los workflows requeridos terminen correctamente.
-- **PR #83, #82, #81, #80, #79 y #74** — ramas dependientes de la cadena. Sus checks deben volver a ejecutarse sobre cada HEAD que resulte de integrar la PR hija.
-- **PR #73** — base OAuth nativa, abierta y no mergeable contra main en la última consulta. Resolver el conflicto con la base actual y repetir CI antes de integrarla.
-- **Bloqueos de producción:** credenciales y revisión de cada plataforma, host HTTPS, PostgreSQL dedicado, callbacks, App Links con firma Play y pruebas E2E con cuentas reales. El stack local no prueba despliegue productivo. No se ha autenticado una cuenta social ni publicado contenido real.
-
-### Memoria, conocimiento, marketing y razonamiento
-
-- **PR #84** — integración del grafo conceptual en el ranking del corpus local. Fusionada en la rama de trabajo de **PR #77**, no en main. El HEAD actualizado de #77 requiere CI completo.
-- **PR #85** — routing especializado de analítica/marketing y evaluación con métricas/atribución. Fusionada en la rama de trabajo de **PR #76**, no en main. El HEAD actualizado de #76 requiere CI completo.
-- **PR #76** — estrategia de marketing y routing con evidencia fresca. Abierta en draft; checks del HEAD actualizado en ejecución en la última consulta.
-- **PR #77** — expansión del grafo conceptual para marketing, IA y multimedia. Abierta en draft; checks del HEAD actualizado en ejecución en la última consulta.
-- **PR #75** — razonamiento crítico y autorización de cambios Vercel: ya integrada en main (ver sección anterior). No confundir esta PR con las ramas de marketing/grafo.
+- Las PR #74, #79–#89 fueron fusionadas entre ramas apiladas, pero no en `main`. No deben describirse como conectores disponibles en la versión principal.
+- La PR #73 es la base OAuth original, abierta contra main y con conflicto de integración.
+- **PR #94** (`orion-social-integration-rebased-2026-11-29`) reconstruye el conjunto de conectores sociales sobre el HEAD actual de `main`, incorporando broker local PostgreSQL, OAuth, dispatcher, UI, vista previa/aprobación/publicación y pruebas. Está abierta como draft. Último HEAD conocido `14c1ddfb21b8cc679ab11c2ceb24b497a7993355`; checks de calidad/R8/JNI y APK debug pendientes en la última consulta; pruebas del broker y checks aislados correctos.
+- En la auditoría de PR #94 se detectó que el cliente Android leía la respuesta HTTP completa antes de aplicar el límite. Se cambió a lectura acotada por bytes y se añadieron pruebas de límite exacto, exceso, UTF-8 y límite inválido. Esta corrección está en PR #94, no en main, hasta superar CI y revisión.
+- Seguridad de publicación: vista previa, hash inmutable, aprobación de un solo uso y caducidad; los errores de resultado incierto no se reintentan automáticamente. Las credenciales de proveedor permanecen en el broker y no en Android.
+- Bloqueos de producción: host HTTPS de broker y App Links verificados, secretos de proveedores, PostgreSQL dedicado con TLS verificado, permisos/aprobaciones de cada plataforma y pruebas E2E con cuentas reales. El stack local no demuestra despliegue productivo ni autenticación real. No se ha autenticado una cuenta social ni publicado contenido real.
 
 ### Ingeniería de software y CI
 
-- **PR #3** — recuperación de logs y reparación supervisada desde el cliente Android. Sigue en draft y con conflictos contra main; no integrada. Un HEAD anterior presentó fallos de tareas/telefonía, parte de los cuales se abordaron por separado en PR #91. No reabrir el merge de #3 sin reconciliar su diff con main, eliminar cambios duplicados y validar los tests actuales.
+- **PR #3** — recuperación de logs y reparación supervisada desde Android. Sigue en draft y con conflictos contra main; no integrada. Un HEAD anterior presentó fallos de tareas/telefonía, parte de los cuales se abordaron por separado en PR #91. Reconciliar su diff y eliminar cambios duplicados antes de reabrirla.
 - La recuperación de logs debe validar origen/host, tamaño comprimido y descomprimido, tipos de archivo y redacción de secretos. Los logs son datos no confiables y no autorizan comandos ni cambios. Cada propuesta de reparación necesita diff nuevo, validación independiente y aprobación expresa; no auto-commit ni auto-merge.
-- **PR #91** ya está integrada y sus correcciones superaron CI. La suite de tareas/telefonía debe conservar pruebas de regresión deterministas.
 - **Vercel:** acceso de inspección de solo lectura autorizado; no se ha creado, modificado, desplegado ni consumido ningún recurso. La prohibición de cambios sigue activa.
 
 Este registro es una fotografía de trabajo, no una prueba E2E. Un adaptador registrado o un CI verde no demuestra autenticación real, publicación, comportamiento físico del audio ni operación con proveedor. Para cada integración, comprobar PR, SHA, diff, cadena de dependencias y todos los checks del HEAD exacto.
