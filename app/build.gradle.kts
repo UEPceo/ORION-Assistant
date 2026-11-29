@@ -137,9 +137,9 @@ android {
         jniLibs {
             useLegacyPackaging = true
             // sherpa-onnx and the direct ONNX Runtime dependency ship the same SONAME.
-            // ORION's direct ONNX Runtime is currently the selected copy.
-            // Keep this packaging rule under review: verify the exact native ABI
-            // against the Sherpa AAR before changing either dependency version.
+            // Keep Sherpa-ONNX first: its JNI bridge is built against ONNX Runtime
+            // 1.28.2 (upstream Android build pin). The duplicate SONAME must resolve
+            // to Sherpa's matching native runtime, not the direct 1.28.0 AAR copy.
             pickFirsts += "**/libonnxruntime.so"
         }
     }
@@ -167,10 +167,11 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.work.runtime.ktx)
+    // Order matters: pickFirst below must retain Sherpa's bundled ONNX Runtime 1.28.2.
+    implementation(libs.sherpa.onnx)
     implementation(libs.onnxruntime.android)
     implementation(libs.onnxruntime.extensions.android)
     ksp(libs.androidx.room.compiler)
-    implementation(libs.sherpa.onnx)
     implementation(libs.commons.compress)
     implementation(libs.llamacpp.kotlin)
     implementation(libs.google.play.services.auth)
