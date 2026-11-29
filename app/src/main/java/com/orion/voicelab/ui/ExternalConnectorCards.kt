@@ -3,6 +3,7 @@ package com.orion.voicelab.ui
 import org.json.JSONTokener
 
 import org.json.JSONObject
+import com.orion.voicelab.connectors.PescaIABrowserSessionRegistry
 
 import androidx.compose.ui.window.DialogProperties
 
@@ -11,6 +12,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.viewinterop.AndroidView
 
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 
 
 import android.webkit.WebViewClient
@@ -128,6 +130,7 @@ private fun PescaIAEmbeddedBrowser(
     var pageStatus by remember { mutableStateOf("Cargando PescaIA…") }
     var detectedElements by remember { mutableStateOf<Int?>(null) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    val currentWebView by rememberUpdatedState(webView)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -161,13 +164,8 @@ private fun PescaIAEmbeddedBrowser(
                             settings.safeBrowsingEnabled = true
                         }
                         webViewClient = object : WebViewClient() {
-                            private fun allowed(address: String): Boolean = runCatching {
-                                val uri = android.net.Uri.parse(address)
-                                uri.scheme.equals("https", true) &&
-                                    (uri.port == -1 || uri.port == 443) &&
-                                    uri.host?.lowercase() in setOf("pescaisurfcasting.company", "www.pescaisurfcasting.company") &&
-                                    uri.userInfo == null
-                            }.getOrDefault(false)
+                            private fun allowed(address: String): Boolean =
+                                com.orion.voicelab.connectors.PescaIABrowserInteraction.isAllowedPageUrl(address)
 
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                 val safe = allowed(request.url.toString())
@@ -195,6 +193,7 @@ private fun PescaIAEmbeddedBrowser(
                             }
                         }
                         webView = this
+                        PescaIABrowserSessionRegistry.attach(this)
                         loadUrl(initialUrl)
                     }
                 },
@@ -228,7 +227,8 @@ private fun PescaIAEmbeddedBrowser(
 
     DisposableEffect(Unit) {
         onDispose {
-            webView?.apply {
+            currentWebView?.apply {
+                PescaIABrowserSessionRegistry.detach(this)
                 stopLoading()
                 loadUrl("about:blank")
                 clearHistory()
