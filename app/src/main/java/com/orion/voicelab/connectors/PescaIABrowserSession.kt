@@ -38,7 +38,8 @@ internal class PescaIABrowserSession(private val webView: WebView) {
     private var version = 0L
 
     suspend fun execute(operation: String, arguments: Map<String, String>, confirmed: Boolean): ConnectorResult {
-        if (webView.url?.let(PescaIABrowserInteraction::isAllowedPageUrl) != true) {
+        val currentUrl = withContext(Dispatchers.Main) { webView.url }
+        if (currentUrl?.let(PescaIABrowserInteraction::isAllowedPageUrl) != true) {
             snapshot = null
             return ConnectorResult.Failure("El navegador no está en una página autorizada de PescaIA.", false)
         }
@@ -52,7 +53,7 @@ internal class PescaIABrowserSession(private val webView: WebView) {
             else -> return ConnectorResult.Failure("Operación DOM de PescaIA no reconocida.", false)
         }
         val current = snapshot ?: return ConnectorResult.NeedsUserInput("Primero inspecciona la página abierta de PescaIA para obtener los controles y sus identificadores.")
-        if (current.url != webView.url) {
+        if (current.url != currentUrl) {
             snapshot = null
             return ConnectorResult.Failure("La página ha cambiado. Vuelve a inspeccionarla antes de actuar.", false)
         }
