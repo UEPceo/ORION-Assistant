@@ -19,7 +19,8 @@ internal fun writePcmSamples(
     isCancelled: () -> Boolean,
     write: (offset: Int, chunkSize: Int) -> Int
 ): Boolean {
-    if (sampleCount <= 0) return !isCancelled()
+    if (sampleCount < 0) return false
+    if (sampleCount == 0) return !isCancelled()
 
     var offset = 0
     while (offset < sampleCount) {
