@@ -15,7 +15,7 @@ object ConversationSummaryHierarchy {
     private const val SNIPPET_MAX_CHARS = 150
 
     private val durableSignal = Regex(
-        "\\b(decidimos|acordamos|prefer[ií]|prefiero|me gusta|quiero|objetivo|proyecto|plan|importante|no quiero|no usar|no incluir|evitar|nunca|siempre|uso habitualmente|utilizo|estamos construyendo|estamos desarrollando)\\b",
+        "\\b(decidimos|acordamos|prefer[ií]|prefiero|prefer|preference|decided|agreed|me gusta|quiero|objetivo|goal|proyecto|project|plan|importante|important|no quiero|no usar|no incluir|evitar|avoid|nunca|never|siempre|always|uso habitualmente|utilizo|estamos construyendo|estamos desarrollando)\\b",
         RegexOption.IGNORE_CASE
     )
     private val sensitiveSignal = Regex(
