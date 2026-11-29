@@ -13,6 +13,7 @@ class InferenceBenchmarkAnalyzerTest {
         total: List<Long> = listOf(1000, 980, 1020),
         first: List<Long> = listOf(300, 290, 310),
         pss: Long = 500_000L,
+        device: String = "Test device",
         thermalBefore: Int? = 0,
         thermalAfter: Int? = 0
     ) = InferenceBenchmarkReport(
@@ -22,7 +23,7 @@ class InferenceBenchmarkAnalyzerTest {
         profileId = "test",
         modelSizeMb = 1000,
         contextTokens = context,
-        device = "Test device",
+        device = device,
         androidSdk = 35,
         loadMs = 500,
         warmupRuns = 1,
@@ -63,6 +64,10 @@ class InferenceBenchmarkAnalyzerTest {
             report("CPU"), report("GPU", context = 4096)
         )
         assertEquals(BackendComparisonStatus.NOT_COMPARABLE, differentContext.status)
+        val differentDevice = InferenceBenchmarkAnalyzer.compare(
+            report("CPU"), report("GPU", device = "Other device")
+        )
+        assertEquals(BackendComparisonStatus.NOT_COMPARABLE, differentDevice.status)
     }
 
     @Test fun fasterCandidateIsOnlyMarkedForEnduranceTesting() {
@@ -83,6 +88,13 @@ class InferenceBenchmarkAnalyzerTest {
     @Test fun thermalWorseningBlocksShortRunCandidate() {
         val cpu = report("CPU", total = listOf(2000, 2050, 1950))
         val gpu = report("GPU", total = listOf(1400, 1450, 1350), thermalBefore = 0, thermalAfter = 3)
+        val result = InferenceBenchmarkAnalyzer.compare(cpu, gpu)
+        assertEquals(BackendComparisonStatus.CPU_RETAINS, result.status)
+    }
+
+    @Test fun persistentlyHotCandidateDoesNotPassThermalGate() {
+        val cpu = report("CPU", total = listOf(2000, 2050, 1950), thermalBefore = 1, thermalAfter = 1)
+        val gpu = report("GPU", total = listOf(1400, 1450, 1350), thermalBefore = 4, thermalAfter = 4)
         val result = InferenceBenchmarkAnalyzer.compare(cpu, gpu)
         assertEquals(BackendComparisonStatus.CPU_RETAINS, result.status)
     }
