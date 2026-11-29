@@ -47,6 +47,21 @@ CREATE TABLE IF NOT EXISTS social_app_sessions (
 );
 CREATE INDEX IF NOT EXISTS social_app_sessions_expiry_idx ON social_app_sessions (expires_at);
 
+CREATE TABLE IF NOT EXISTS social_publish_drafts (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  installation_id TEXT NOT NULL,
+  account_id TEXT NOT NULL REFERENCES social_accounts(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL CHECK (provider IN ('INSTAGRAM','TIKTOK','YOUTUBE','FACEBOOK')),
+  content_hash TEXT NOT NULL,
+  content JSONB NOT NULL,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS social_publish_drafts_expiry_idx
+  ON social_publish_drafts (expires_at);
+
 CREATE TABLE IF NOT EXISTS social_publish_approvals (
   id TEXT PRIMARY KEY,
   owner_id TEXT NOT NULL,
