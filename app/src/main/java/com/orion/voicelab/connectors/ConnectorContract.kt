@@ -16,7 +16,8 @@ enum class ConnectorId {
     INSTAGRAM,
     TIKTOK,
     YOUTUBE,
-    FACEBOOK
+    FACEBOOK,
+    SOCIAL_BROKER_INSTALLATION
 }
 
 enum class ConnectorConnectionState {

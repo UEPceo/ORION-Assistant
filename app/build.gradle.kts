@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -23,6 +25,30 @@ android {
             "ORION_GITHUB_CLIENT_ID",
             "\"${githubClientId}\""
         )
+
+        val socialBrokerBaseUrl = providers.gradleProperty("ORION_SOCIAL_BROKER_BASE_URL").orNull
+            ?: System.getenv("ORION_SOCIAL_BROKER_BASE_URL").orEmpty()
+        val socialBrokerUri = socialBrokerBaseUrl.takeIf { it.isNotBlank() }?.let {
+            URI(it).also { uri ->
+                require(
+                    uri.scheme == "https" &&
+                        !uri.host.isNullOrBlank() &&
+                        uri.userInfo == null &&
+                        uri.rawQuery == null &&
+                        uri.rawFragment == null &&
+                        uri.port in setOf(-1, 443) &&
+                        (uri.rawPath.isNullOrBlank() || uri.rawPath == "/")
+                ) {
+                    "ORION_SOCIAL_BROKER_BASE_URL must be an HTTPS origin without path, query, fragment or user info"
+                }
+            }
+        }
+        buildConfigField(
+            "String",
+            "ORION_SOCIAL_BROKER_BASE_URL",
+            "\"${socialBrokerBaseUrl}\""
+        )
+        manifestPlaceholders["orionSocialBrokerHost"] = socialBrokerUri?.host ?: "orion.example.com"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")

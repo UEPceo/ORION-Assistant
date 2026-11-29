@@ -44,4 +44,51 @@ Start with Facebook Pages the user can administer, using Meta OAuth and the requ
 
 ## Current implementation status
 
-The app currently exposes planned catalog entries for Instagram, TikTok, YouTube and Facebook and a security explanation in the Connectors screen. These entries are deliberately marked not implemented with no capabilities. The Android code now contains a provider-neutral authorization bootstrap that creates short-lived OAuth authorization requests with cryptographically random state, optional S256 PKCE, HTTPS endpoint/verified-App-Link validation, bounded pending sessions, exact provider binding, callback-origin/path validation and one-time callback consumption. Social connector actions remain explicitly denied by ConnectorActionGate for every risk class until a reviewed broker and provider adapter are registered. This bootstrap does not launch provider login, exchange authorization codes, persist tokens, refresh credentials, list accounts, upload media or publish content. A provider must not be marked operational until the broker, Android flow, approval gate, tests and a real-device end-to-end test pass.
+The Android runtime now registers concrete adapters for Instagram, TikTok, YouTube and Facebook through the same ConnectorRegistry and ConnectorDispatcher used by ORION's planner. The central gate exposes only allowlisted account-list/status reads and requires fresh confirmation for draft creation, approval, publication and disconnect. The structured planner parser currently permits only safe social reads; it deliberately rejects social write plans until the exact preview can be surfaced and approved in the plan UI. The Connectors screen routes account listing, preview creation, one-use approval, publication, status polling and disconnection through ConnectorDispatcher. The exact preview is rendered before the user confirms publication. The structured planner can read account/status data but cannot create or execute social write plans until it can render and obtain approval for the exact preview.
+
+The app also contains a provider-neutral authorization bootstrap, a server-side OAuth broker and provider-specific publishing adapters. The Android broker client validates HTTPS App Links, stores only short-lived broker sessions through Android Keystore and never receives provider access/refresh tokens. The broker uses random state, S256 PKCE where supported, single-use callbacks, encrypted token storage, one-use publication approvals and idempotent receipts. TikTok Direct Post includes creator privacy validation, branded-content and AI-content disclosure fields.
+
+Code registration does not mean production availability. Until a real HTTPS host, PostgreSQL runtime, provider app credentials, registered callbacks, Meta/TikTok/Google reviews and production App Link signing are configured, each adapter reports NOT_CONFIGURED and cannot execute. No production secrets, database migration, provider app, domain or deployment has been configured. Real-account Android end-to-end tests are still required before any connector is described as operational.
+
+
+## OAuth broker and publishing implementation update (2026-11-29)
+
+The new `social-broker/` source tree now contains a server-side OAuth broker and a provider
+publishing service. The Android app has a broker client, a device-local installation secret stored
+through the Android Keystore credential store, HTTPS App Link callback handling, connection/
+disconnection controls and a per-publication preview/confirmation surface.
+
+OAuth lifecycle:
+- Provider authorization URLs are built server-side; provider client secrets never enter the APK.
+- State is random, stored hashed and consumed once. TikTok and Google use S256 PKCE.
+- Callback codes are exchanged server-side. The Android app receives only a short-lived, one-time
+  opaque handoff code, then exchanges it for a short-lived broker session.
+- Access and refresh tokens are encrypted with AES-256-GCM before database persistence.
+- TikTok refresh tokens are rotated and persisted. Instagram long-lived tokens are refreshed using
+  the current long-lived access token. Facebook Page tokens are scoped to Pages where the user has
+  CREATE_CONTENT or MANAGE tasks.
+- The installation secret identifies a single local installation; it is not a cross-device ORION
+  account identity. Loss of the app's encrypted installation credential requires relinking.
+
+Publishing lifecycle:
+- A preview is stored with encrypted content, a canonical content hash and a short expiry.
+- An explicit confirmation creates a one-use approval bound to the exact draft, destination and
+  content hash.
+- Publication creates an idempotency receipt before contacting the provider. Ambiguous network
+  outcomes are recorded as UNKNOWN and are never automatically retried.
+- Facebook supports Page text/link posts; Instagram supports image/Reel publishing from an
+  allowlisted public HTTPS media URL; TikTok supports Direct Post via PULL_FROM_URL with creator
+  privacy validation and status polling; YouTube supports resumable video uploads from an
+  allowlisted HTTPS source.
+- TikTok remains PENDING until the status endpoint reports completion or failure.
+
+Production dependencies not yet satisfied:
+- Provider developer apps, real client IDs/secrets, redirect URI registration, app review/audit and
+  real account permissions.
+- Dedicated PostgreSQL provisioning and migration application.
+- Verified HTTPS App Link domain, media host verification/allowlist and production host.
+- A deployed runtime and real end-to-end tests.
+
+No production credentials were created, no database migration was run, and no Vercel resource was
+created, changed, deployed or consumed. The social connectors remain unavailable in the runtime
+catalogue until production readiness and device E2E tests are verified.
