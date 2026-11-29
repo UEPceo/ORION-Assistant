@@ -63,6 +63,9 @@ internal class PescaIABrowserSession(private val webView: WebView) {
         }
 
         val explicitNodeId = arguments["node_id"]?.takeIf { it.isNotBlank() }
+        if (explicitNodeId != null && requestedVersion == null) {
+            return ConnectorResult.Failure("Un node_id debe ir acompañado de page_version para evitar actuar sobre un control obsoleto.", false)
+        }
         val targetLabel = arguments["target"]?.trim().orEmpty()
         val nodeId = when {
             kind == PescaIABrowserInteraction.ActionKind.SCROLL -> null
@@ -106,7 +109,8 @@ internal class PescaIABrowserSession(private val webView: WebView) {
             nodeId = nodeId,
             value = actionValue,
             userRequestedExactAction = true,
-            confirmationGranted = confirmed
+            confirmationGranted = confirmed,
+            expectedLabel = targetLabel.takeIf { it.isNotBlank() }
         )
         when (PescaIABrowserInteraction.decide(current, request)) {
             PescaIABrowserInteraction.Decision.DENY ->
