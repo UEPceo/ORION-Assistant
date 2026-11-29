@@ -5,6 +5,8 @@ import android.content.res.AssetManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import android.os.Process
 import android.os.SystemClock
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
@@ -39,6 +41,7 @@ class OrionVoiceEngine {
         fun onStartupStage(stage: String)
         fun onModelsLoaded(loadTimeMs: Long)
         fun onModelLoadMetrics(recognizerLoadMs: Long, vadLoadMs: Long) {}
+        fun onCaptureCapabilities(audioSessionId: Int, aecAvailable: Boolean, nsAvailable: Boolean) {}
         fun onListeningStarted()
         fun onSpeechStateChanged(detected: Boolean)
         fun onAudioLevel(level: Float)
@@ -108,6 +111,11 @@ class OrionVoiceEngine {
                     "No se pudo inicializar el micrófono"
                 }
                 recorder = audioRecord
+                listener.onCaptureCapabilities(
+                    audioSessionId = audioRecord.audioSessionId,
+                    aecAvailable = runCatching { AcousticEchoCanceler.isAvailable() }.getOrDefault(false),
+                    nsAvailable = runCatching { NoiseSuppressor.isAvailable() }.getOrDefault(false)
+                )
                 if (destroyed) return@thread
 
                 listener.onStartupStage("Activando micrófono…")
