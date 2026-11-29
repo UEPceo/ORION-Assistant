@@ -75,7 +75,7 @@ Se incorpora un ejecutor manual de prueba corta basado en el contrato `LocalLang
 - El analizador compara medianas y rechaza configuraciones con distinta clave de modelo o distinta ventana de contexto.
 - Una mejora corta solo produce `CANDIDATE_FASTER_NEEDS_ENDURANCE_TEST`: exige al menos 10 % de mejora de latencia total, regresión del primer token no superior al 10 %, memoria adicional dentro del límite y ningún empeoramiento térmico observado. Nunca activa el backend automáticamente.
 - PSS antes/después no equivale a pico continuo de memoria; no se presenta como tal. El estado térmico tampoco equivale a temperatura de batería o SoC.
-- El ejecutor no debe correr en paralelo con ASR/TTS, no descarga el modelo y no altera el backend activo. Debe iniciarse explícitamente desde diagnóstico cuando ORION esté inactivo.
+- El ejecutor no debe correr en paralelo con ASR/TTS, no descarga el modelo y no altera el backend activo. La clase está preparada, pero todavía no está conectada a un botón o flujo de la interfaz; la integración en Diagnósticos será un paso separado tras validar CI.
 
 La aprobación final exige pruebas sostenidas de 5, 10 y 15 minutos, calidad equivalente, estabilidad de audio/interrupciones y consumo energético medido en dispositivo. Hasta entonces CPU sigue siendo la ruta predeterminada.
 
