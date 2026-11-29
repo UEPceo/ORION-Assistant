@@ -23,6 +23,7 @@ export class MemoryBrokerRepository {
   accounts = new Map();
   appCodes = new Map();
   sessions = new Map();
+  publishDrafts = new Map();
   publishApprovals = new Map();
   publishReceipts = new Map();
 
@@ -63,11 +64,23 @@ export class MemoryBrokerRepository {
     return value ? structuredClone(value) : null;
   }
   async revokeSession(tokenHash) { this.sessions.delete(tokenHash); }
+  async saveDraft(value) { this.publishDrafts.set(value.id, structuredClone(value)); }
+  async getDraft(id, ownerId, installationId) {
+    const value = this.publishDrafts.get(id);
+    return value && value.ownerId === ownerId && value.installationId === installationId
+      ? structuredClone(value) : null;
+  }
+  async deleteDraft(id) { this.publishDrafts.delete(id); }
   async saveApproval(value) { this.publishApprovals.set(value.id, structuredClone(value)); }
   async consumeApproval(id) {
     const value = this.publishApprovals.get(id);
     this.publishApprovals.delete(id);
     return value ? structuredClone(value) : null;
+  }
+  async createReceiptIfAbsent(key, value) {
+    if (this.publishReceipts.has(key)) return false;
+    this.publishReceipts.set(key, structuredClone(value));
+    return true;
   }
   async saveReceipt(key, value) { this.publishReceipts.set(key, structuredClone(value)); }
   async getReceipt(key) {
@@ -267,6 +280,14 @@ export class SocialOAuthBroker {
       headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
       body
     });
+  }
+
+  async getAccountSummary({ sessionToken, accountId }) {
+    const session = await this.requireSession(sessionToken);
+    const account = await this.repository.getAccount(accountId, session.ownerId, session.installationId);
+    if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
+    const { encryptedTokens, ...safe } = account;
+    return safe;
   }
 
   async listAccounts(sessionToken) {
