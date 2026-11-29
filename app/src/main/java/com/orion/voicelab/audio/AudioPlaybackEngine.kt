@@ -4,7 +4,8 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.SystemClock
-import java.util.concurrent.atomic.AtomicBoolean\nimport java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 private const val MAX_PCM_WRITE_CHUNK_SAMPLES = 2048
 private const val AUDIO_DRAIN_POLL_MS = 5L
@@ -47,12 +48,13 @@ internal fun awaitPlaybackDrain(
     shouldContinue: () -> Boolean,
     playbackHeadFrames: () -> Long,
     elapsedRealtimeMs: () -> Long,
-    sleep: (Long) -> Unit
+    sleep: (Long) -> Boolean
 ): Boolean {
     if (targetFrames <= 0L) return true
     val deadline = elapsedRealtimeMs() + timeoutMs.coerceAtLeast(0L)
     while (shouldContinue()) {
-        val played = try { playbackHeadFrames() } catch (_: Exception) { return false }\n        if (played >= targetFrames) return true
+        val played = try { playbackHeadFrames() } catch (_: Exception) { return false }
+        if (played >= targetFrames) return true
         if (elapsedRealtimeMs() >= deadline) return false
         if (!sleep(AUDIO_DRAIN_POLL_MS)) return false
     }
@@ -75,7 +77,8 @@ class AudioPlaybackEngine(
 
     private val lock = Any()
     private val cancelled = AtomicBoolean(false)
-    private val playing = AtomicBoolean(false)\n    private val sessionGeneration = AtomicLong(0L)
+    private val playing = AtomicBoolean(false)
+    private val sessionGeneration = AtomicLong(0L)
 
     @Volatile
     private var playbackStateListener: ((Boolean) -> Unit)? = onPlaybackStateChanged
@@ -205,8 +208,10 @@ class AudioPlaybackEngine(
                 sleep = { delayMs ->
                     try {
                         Thread.sleep(delayMs)
+                        true
                     } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
+                        false
                     }
                 }
             )
