@@ -148,7 +148,8 @@ export class SocialOAuthBroker {
     const { codeVerifier } = decryptJson(transaction.encryptedCodeVerifier, this.encryptionKey);
     const tokens = await this.exchangeAuthorizationCode(config, code, codeVerifier);
     const identity = await this.fetchIdentity(config, tokens.access_token);
-    if (!identity?.id) throw new BrokerError("IDENTITY_MISSING", "El proveedor no devolvió una identidad válida.", 502);
+    const providerAccountId = identity?.id || identity?.user_id;
+    if (!providerAccountId) throw new BrokerError("IDENTITY_MISSING", "El proveedor no devolvió una identidad válida.", 502);
 
     const accountId = randomToken(24);
     const expiresIn = boundedSeconds(tokens.expires_in, MAX_ACCESS_TOKEN_LIFETIME_MS / 1000);
@@ -158,8 +159,8 @@ export class SocialOAuthBroker {
       ownerId: transaction.ownerId,
       installationId: transaction.installationId,
       provider,
-      providerAccountId: String(identity.id),
-      displayName: String(identity.name || identity.username || identity.title || identity.id).slice(0, 160),
+      providerAccountId: String(providerAccountId),
+      displayName: String(identity.name || identity.username || identity.title || providerAccountId).slice(0, 160),
       scopes: String(tokens.scope || config.scopes.join(config.scopeSeparator)).split(/[ ,]+/).filter(Boolean),
       encryptedTokens: encryptJson({
         accessToken: tokens.access_token,
