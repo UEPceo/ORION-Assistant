@@ -52,6 +52,34 @@ object ConnectorCatalog {
             description = "Consultar contenido público de PescaIA sobre playas y metodología; las páginas dinámicas y la cuenta privada requieren API específica.",
             capabilities = setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ),
             isImplemented = true
+        ),
+        ConnectorDescriptor(
+            id = ConnectorId.INSTAGRAM,
+            displayName = "Instagram",
+            description = "Conexión OAuth oficial y publicación en cuentas profesionales; requiere permisos de Meta y backend seguro.",
+            capabilities = emptySet(),
+            isImplemented = false
+        ),
+        ConnectorDescriptor(
+            id = ConnectorId.TIKTOK,
+            displayName = "TikTok",
+            description = "Conexión OAuth oficial y publicación mediante Content Posting API; requiere aprobación de TikTok.",
+            capabilities = emptySet(),
+            isImplemented = false
+        ),
+        ConnectorDescriptor(
+            id = ConnectorId.YOUTUBE,
+            displayName = "YouTube",
+            description = "Conexión OAuth de Google y subida de vídeos al canal autorizado mediante YouTube Data API.",
+            capabilities = emptySet(),
+            isImplemented = false
+        ),
+        ConnectorDescriptor(
+            id = ConnectorId.FACEBOOK,
+            displayName = "Facebook",
+            description = "Conexión OAuth de Meta y publicación en páginas administradas; no se presupone publicación en perfiles personales.",
+            capabilities = emptySet(),
+            isImplemented = false
         )
     )
 

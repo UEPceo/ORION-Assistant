@@ -2,28 +2,42 @@ package com.orion.voicelab.ui
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.widget.MediaController
+import android.widget.VideoView
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,10 +46,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.connectors.AndroidKeystoreConnectorCredentialStore
 import com.orion.voicelab.connectors.ConnectorDescriptor
+import com.orion.voicelab.connectors.ConnectorAction
+import com.orion.voicelab.connectors.ConnectorRisk
+import com.orion.voicelab.connectors.ConnectorResult
+import com.orion.voicelab.connectors.SocialBrokerApiClient
+import com.orion.voicelab.connectors.SocialBrokerConnectionEvents
+import com.orion.voicelab.connectors.SocialBrokerProvider
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.RevokeAccessRequest
@@ -46,7 +69,10 @@ import com.orion.voicelab.connectors.gmail.GmailCredentialManager
 import com.orion.voicelab.connectors.github.GitHubCredentialManager
 import com.orion.voicelab.connectors.github.GitHubDeviceAuthorizationResult
 import com.orion.voicelab.connectors.github.GitHubDeviceFlowAuthenticator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 @Composable
 fun ConnectorsSectionScreen(
@@ -59,6 +85,7 @@ fun ConnectorsSectionScreen(
     val credentialStore = remember(context) { AndroidKeystoreConnectorCredentialStore(context) }
     val githubCredentials = remember(credentialStore) { GitHubCredentialManager(credentialStore) }
     val githubAuth = remember { GitHubDeviceFlowAuthenticator() }
+    val socialBroker = remember(credentialStore) { SocialBrokerApiClient(credentialStore) }
     val gmailCredentials = remember(credentialStore, context) {
         GmailCredentialManager(credentialStore, silentRefresh = {
             val request = AuthorizationRequest.builder()
@@ -162,6 +189,9 @@ fun ConnectorsSectionScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+        item {
+            SocialPublishingSecurityCard()
         }
         items(viewModel.connectorDescriptors, key = { it.id.name }) { connector ->
             if (connector.id.name == "GMAIL") {
@@ -323,6 +353,13 @@ fun ConnectorsSectionScreen(
                 GoogleMapsConnectorCard()
             } else if (connector.id.name == "PESCAIA") {
                 PescaIAConnectorCard()
+            } else if (connector.id.name in setOf("INSTAGRAM", "TIKTOK", "YOUTUBE", "FACEBOOK")) {
+                SocialConnectorCard(
+                    connector = connector,
+                    provider = SocialBrokerProvider.valueOf(connector.id.name),
+                    api = socialBroker,
+                    viewModel = viewModel
+                )
             } else {
                 ConnectorProviderCard(connector)
             }
@@ -333,14 +370,18 @@ fun ConnectorsSectionScreen(
                 onStartSession = { repository, base, branch, task, confirmed ->
                     viewModel.startCodeEngineeringSession(repository, base, branch, task, confirmed)
                 },
-                onPrepare = { session, task, paths ->
-                    viewModel.prepareCodeEngineeringChange(session, task, paths)
+                onPrepare = { session, task, paths, confirmed ->
+                    viewModel.prepareCodeEngineeringChange(session, task, paths, confirmed)
                 },
                 onCommit = { session, digest, confirmed ->
                     viewModel.commitApprovedCodeEngineeringChange(session, digest, confirmed)
                 },
                 onCreatePullRequest = { session, title, body, confirmed ->
                     viewModel.createCodeEngineeringPullRequest(session, title, body, confirmed)
+                },
+                onInspectCi = { session -> viewModel.inspectCodeEngineeringCi(session) },
+                onPrepareRepair = { session, paths, confirmed ->
+                    viewModel.prepareCodeEngineeringRepair(session, paths, confirmed)
                 },
                 onRevoke = { session -> viewModel.revokeCodeEngineeringSession(session) }
             )
@@ -539,5 +580,631 @@ private fun ConnectorProviderCard(
                 color = MaterialTheme.colorScheme.tertiary
             )
         }
+    }
+}
+
+@Composable
+private fun SocialPublishingSecurityCard() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                "Cuentas sociales y publicaciones",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "Instagram, TikTok, YouTube y Facebook se conectarán mediante la pantalla oficial de autorización de cada proveedor. ORION nunca pedirá ni guardará tu contraseña de esas cuentas.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "Antes de publicar, ORION mostrará cuenta, plataforma, contenido y privacidad. Cada publicación exigirá una aprobación independiente; conectar una cuenta no autoriza publicaciones futuras.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "El cliente Android, el broker OAuth y los flujos de vista previa y aprobación están preparados en el código. Las conexiones reales siguen desactivadas hasta configurar y desplegar el servicio, registrar las aplicaciones oficiales y superar las pruebas con cuentas reales.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+        }
+    }
+}
+
+
+
+@Composable
+private fun SocialConnectorCard(
+    connector: ConnectorDescriptor,
+    provider: SocialBrokerProvider,
+    api: SocialBrokerApiClient,
+    viewModel: VoiceLabViewModel
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var accounts by remember(provider) { mutableStateOf(emptyList<com.orion.voicelab.connectors.SocialBrokerAccount>()) }
+    var busy by remember(provider) { mutableStateOf(false) }
+    var configured by remember(provider) { mutableStateOf(false) }
+    var status by remember(provider) { mutableStateOf("Comprobando configuración…") }
+    var showDisconnectConfirmation by remember(provider) { mutableStateOf(false) }
+
+    val refresh: suspend () -> Unit = {
+        configured = api.isConfigured()
+        if (!configured) {
+            accounts = emptyList()
+            status = "Servicio OAuth pendiente de configurar."
+        } else if (!api.hasSession(provider)) {
+            accounts = emptyList()
+            status = "No conectado"
+        } else {
+            runCatching {
+                val result = viewModel.dispatchConnectorAction(
+                    ConnectorAction(
+                        connectorId = provider.connectorId,
+                        operation = "list_accounts",
+                        risk = ConnectorRisk.READ_ONLY
+                    ),
+                    userRequestedExactAction = true
+                )
+                val success = result as? ConnectorResult.Success
+                    ?: throw IllegalStateException((result as? ConnectorResult.Failure)?.safeMessage ?: "No se pudieron consultar las cuentas.")
+                val accountData = org.json.JSONArray(success.externalId ?: "[]")
+                (0 until accountData.length()).map { index ->
+                    val item = accountData.getJSONObject(index)
+                    com.orion.voicelab.connectors.SocialBrokerAccount(
+                        id = item.getString("id"),
+                        provider = provider,
+                        providerAccountId = item.getString("providerAccountId"),
+                        displayName = item.getString("displayName"),
+                        scopes = item.optJSONArray("scopes")?.let { scopes ->
+                            (0 until scopes.length()).map { scopeIndex -> scopes.getString(scopeIndex) }
+                        }.orEmpty()
+                    )
+                }
+            }.onSuccess { result ->
+                accounts = result
+                status = if (result.isEmpty()) "No conectado" else
+                    result.joinToString { it.displayName.ifBlank { provider.name } }
+            }.onFailure {
+                accounts = emptyList()
+                status = it.message ?: "No se pudo consultar la conexión."
+            }
+        }
+    }
+
+    LaunchedEffect(api, provider) {
+        refresh()
+        SocialBrokerConnectionEvents.changes.collect { changed ->
+            if (changed == provider) refresh()
+        }
+    }
+    DisposableEffect(lifecycleOwner, api, provider) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) scope.launch { refresh() }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(connector.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = if (accounts.isNotEmpty()) "Conectado" else "OAuth oficial",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (accounts.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
+                )
+            }
+            Text(connector.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (accounts.isNotEmpty()) {
+                accounts.forEach { account ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Destino: ${account.displayName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        SocialPublishControls(provider = provider, accountId = account.id, viewModel = viewModel)
+                    }
+                }
+            }
+            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (busy) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator()
+                    Text("Esperando autorización…", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (accounts.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { showDisconnectConfirmation = true },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Desconectar ${connector.displayName}")
+                }
+            } else {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            status = "Preparando autorización segura…"
+                            runCatching { api.beginConnection(provider) }
+                                .onSuccess { authorizationUrl ->
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authorizationUrl)))
+                                    }.onFailure {
+                                        status = "No se pudo abrir el navegador del sistema."
+                                    }
+                                }
+                                .onFailure { status = it.message ?: "No se pudo iniciar OAuth." }
+                            busy = false
+                        }
+                    },
+                    enabled = !busy && configured,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Conectar ${connector.displayName}")
+                }
+            }
+        }
+    }
+
+    if (showDisconnectConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showDisconnectConfirmation = false },
+            title = { Text("Desconectar cuenta") },
+            text = {
+                Text("Se desconectará ${accounts.firstOrNull()?.displayName ?: connector.displayName} de ${connector.displayName}. La acción eliminará la sesión local de ORION.")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            runCatching {
+                                val result = viewModel.dispatchConnectorAction(
+                                    ConnectorAction(
+                                        connectorId = provider.connectorId,
+                                        operation = "disconnect_account",
+                                        arguments = mapOf("account_id" to accounts.first().id),
+                                        risk = ConnectorRisk.DESTRUCTIVE
+                                    ),
+                                    userRequestedExactAction = true,
+                                    userConfirmed = true
+                                )
+                                if (result !is ConnectorResult.Success) {
+                                    throw IllegalStateException((result as? ConnectorResult.Failure)?.safeMessage ?: "No se pudo desconectar la cuenta.")
+                                }
+                            }.onSuccess {
+                                accounts = emptyList()
+                                status = "Cuenta desconectada. Para volver a conectar, inicia una nueva autorización."
+                                SocialBrokerConnectionEvents.notifyChanged(provider)
+                                showDisconnectConfirmation = false
+                            }.onFailure {
+                                status = it.message ?: "No se pudo desconectar la cuenta."
+                            }
+                            busy = false
+                        }
+                    }
+                ) { Text("Desconectar") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showDisconnectConfirmation = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+}
+
+
+@Composable
+private fun SocialPublishControls(
+    provider: SocialBrokerProvider,
+    accountId: String,
+    viewModel: VoiceLabViewModel
+) {
+    val scope = rememberCoroutineScope()
+    var text by remember(accountId) { mutableStateOf("") }
+    var mediaUrl by remember(accountId) { mutableStateOf("") }
+    var title by remember(accountId) { mutableStateOf("") }
+    var description by remember(accountId) { mutableStateOf("") }
+    var mediaType by remember(accountId) { mutableStateOf("IMAGE") }
+    var privacyLevel by remember(accountId) { mutableStateOf("SELF_ONLY") }
+    var privacyStatus by remember(accountId) { mutableStateOf("private") }
+    var tiktokBrandContent by remember(accountId) { mutableStateOf(false) }
+    var tiktokOwnBusiness by remember(accountId) { mutableStateOf(false) }
+    var tiktokAiGenerated by remember(accountId) { mutableStateOf(false) }
+    var busy by remember(accountId) { mutableStateOf(false) }
+    var status by remember(accountId) { mutableStateOf("") }
+    var preview by remember(accountId) { mutableStateOf<JSONObject?>(null) }
+    var pendingReceiptId by remember(accountId) { mutableStateOf<String?>(null) }
+
+    fun buildContent(): JSONObject = when (provider) {
+        SocialBrokerProvider.FACEBOOK -> JSONObject()
+            .put("type", "TEXT")
+            .put("text", text)
+        SocialBrokerProvider.INSTAGRAM -> JSONObject()
+            .put("type", mediaType.trim().uppercase())
+            .put("mediaUrl", mediaUrl.trim())
+            .put("caption", text)
+        SocialBrokerProvider.TIKTOK -> JSONObject()
+            .put("type", "VIDEO")
+            .put("mediaUrl", mediaUrl.trim())
+            .put("title", title)
+            .put("privacyLevel", privacyLevel.trim())
+            .put("disableComment", false)
+            .put("disableDuet", false)
+            .put("disableStitch", false)
+            .put("brandContentToggle", tiktokBrandContent)
+            .put("brandOrganicToggle", tiktokOwnBusiness)
+            .put("isAigc", tiktokAiGenerated)
+        SocialBrokerProvider.YOUTUBE -> JSONObject()
+            .put("type", "VIDEO")
+            .put("mediaUrl", mediaUrl.trim())
+            .put("title", title)
+            .put("description", description)
+            .put("privacyStatus", privacyStatus.trim())
+            .put("mimeType", "video/mp4")
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (provider) {
+            SocialBrokerProvider.FACEBOOK -> {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Texto de la publicación") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 5
+                )
+            }
+            SocialBrokerProvider.INSTAGRAM -> {
+                OutlinedTextField(
+                    value = mediaType,
+                    onValueChange = { mediaType = it },
+                    label = { Text("Formato: IMAGE o VIDEO") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = mediaUrl,
+                    onValueChange = { mediaUrl = it },
+                    label = { Text("URL pública de imagen o vídeo") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Texto / descripción") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4
+                )
+            }
+            SocialBrokerProvider.TIKTOK -> {
+                OutlinedTextField(
+                    value = mediaUrl,
+                    onValueChange = { mediaUrl = it },
+                    label = { Text("URL pública del vídeo") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Descripción del vídeo") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4
+                )
+                OutlinedTextField(
+                    value = privacyLevel,
+                    onValueChange = { privacyLevel = it },
+                    label = { Text("Privacidad (SELF_ONLY por defecto)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Switch(checked = tiktokBrandContent, onCheckedChange = { tiktokBrandContent = it })
+                    Text("Colaboración o contenido de marca")
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Switch(checked = tiktokOwnBusiness, onCheckedChange = { tiktokOwnBusiness = it })
+                    Text("Promociona un negocio propio")
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Switch(checked = tiktokAiGenerated, onCheckedChange = { tiktokAiGenerated = it })
+                    Text("Vídeo generado o modificado con IA")
+                }
+            }
+            SocialBrokerProvider.YOUTUBE -> {
+                OutlinedTextField(
+                    value = mediaUrl,
+                    onValueChange = { mediaUrl = it },
+                    label = { Text("URL pública del vídeo MP4") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Título del vídeo") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Descripción") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4
+                )
+                OutlinedTextField(
+                    value = privacyStatus,
+                    onValueChange = { privacyStatus = it },
+                    label = { Text("Privacidad: private, unlisted o public") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+            }
+        }
+        Text(
+            text = if (provider == SocialBrokerProvider.FACEBOOK) {
+                "La publicación se realizará en la página seleccionada."
+            } else {
+                "El archivo debe estar alojado en un dominio HTTPS autorizado por ORION y, cuando corresponda, verificado por la plataforma."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Button(
+            onClick = {
+                scope.launch {
+                    busy = true
+                    status = "Generando vista previa…"
+                    runCatching {
+                        val result = viewModel.dispatchConnectorAction(
+                            ConnectorAction(
+                                connectorId = provider.connectorId,
+                                operation = "create_publish_preview",
+                                arguments = mapOf(
+                                    "account_id" to accountId,
+                                    "content_json" to buildContent().toString()
+                                ),
+                                risk = ConnectorRisk.REVERSIBLE_WRITE
+                            ),
+                            userRequestedExactAction = true,
+                            userConfirmed = true
+                        )
+                        val success = result as? ConnectorResult.Success
+                            ?: throw IllegalStateException((result as? ConnectorResult.Failure)?.safeMessage ?: "No se pudo preparar la vista previa.")
+                        JSONObject(success.externalId ?: throw IllegalStateException("El dispatcher no devolvió la vista previa."))
+                    }.onSuccess {
+                        preview = it
+                        status = "Revisa el destino y el contenido antes de autorizar."
+                    }.onFailure {
+                        status = it.message ?: "No se pudo preparar la publicación."
+                    }
+                    busy = false
+                }
+            },
+            enabled = !busy && (provider == SocialBrokerProvider.FACEBOOK && text.isNotBlank() ||
+                provider != SocialBrokerProvider.FACEBOOK && mediaUrl.isNotBlank()),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (busy) "Preparando…" else "Preparar publicación")
+        }
+        if (status.isNotBlank()) {
+            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (provider == SocialBrokerProvider.TIKTOK && pendingReceiptId != null) {
+            OutlinedButton(
+                enabled = !busy,
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        runCatching {
+                            val result = viewModel.dispatchConnectorAction(
+                                ConnectorAction(
+                                    connectorId = provider.connectorId,
+                                    operation = "get_publish_status",
+                                    arguments = mapOf("idempotency_key" to pendingReceiptId!!),
+                                    risk = ConnectorRisk.READ_ONLY
+                                ),
+                                userRequestedExactAction = true
+                            )
+                            val success = result as? ConnectorResult.Success
+                                ?: throw IllegalStateException((result as? ConnectorResult.Failure)?.safeMessage ?: "No se pudo consultar el estado.")
+                            JSONObject(success.externalId ?: "{}")
+                        }.onSuccess { receipt ->
+                            status = when (receipt.optString("status")) {
+                                "PUBLISHED" -> "TikTok ha completado la publicación."
+                                "FAILED" -> "TikTok ha rechazado la publicación."
+                                else -> "TikTok sigue procesando el vídeo."
+                            }
+                            if (receipt.optString("status") != "PENDING") pendingReceiptId = null
+                        }.onFailure { status = it.message ?: "No se pudo consultar el estado." }
+                        busy = false
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Comprobar estado en TikTok")
+            }
+        }
+    }
+
+    preview?.let { current ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) preview = null },
+            title = { Text("Confirmar publicación") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Plataforma: ${provider.name}")
+                    Text("Destino: ${current.optString("destination")}")
+                    current.optJSONObject("content")?.let { content ->
+                        val mediaUrl = content.optString("mediaUrl")
+                        if (mediaUrl.isNotBlank()) {
+                            SocialMediaPreview(
+                                mediaUrl = mediaUrl,
+                                mediaType = content.optString("type")
+                            )
+                        }
+                    }
+                    Text("Contenido: ${current.optJSONObject("content")?.toString() ?: ""}")
+                    Text(
+                        "Al confirmar, ORION enviará este contenido a la cuenta indicada. Esta aprobación solo sirve para esta publicación.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            runCatching {
+                                val approvalResult = viewModel.dispatchConnectorAction(
+                                    ConnectorAction(
+                                        connectorId = provider.connectorId,
+                                        operation = "approve_publish",
+                                        arguments = mapOf(
+                                            "draft_id" to current.getString("draftId"),
+                                            "content_hash" to current.getString("contentHash")
+                                        ),
+                                        risk = ConnectorRisk.REVERSIBLE_WRITE
+                                    ),
+                                    userRequestedExactAction = true,
+                                    userConfirmed = true
+                                )
+                                val approval = approvalResult as? ConnectorResult.Success
+                                    ?: throw IllegalStateException((approvalResult as? ConnectorResult.Failure)?.safeMessage ?: "No se pudo aprobar la vista previa.")
+                                val publishResult = viewModel.dispatchConnectorAction(
+                                    ConnectorAction(
+                                        connectorId = provider.connectorId,
+                                        operation = "publish",
+                                        arguments = mapOf("approval_id" to approval.externalId.orEmpty()),
+                                        risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT
+                                    ),
+                                    userRequestedExactAction = true,
+                                    userConfirmed = true
+                                )
+                                val published = publishResult as? ConnectorResult.Success
+                                    ?: throw IllegalStateException((publishResult as? ConnectorResult.Failure)?.safeMessage ?: "La plataforma no pudo completar la publicación.")
+                                JSONObject(published.externalId ?: "{}")
+                            }.onSuccess { receipt ->
+                                pendingReceiptId = receipt.optString("idempotencyKey").takeIf { it.isNotBlank() && receipt.optString("status") == "PENDING" }
+                                status = when (receipt.optString("status")) {
+                                    "PUBLISHED" -> "Publicado correctamente."
+                                    "PENDING" -> "La plataforma está procesando la publicación."
+                                    "UNKNOWN" -> "Resultado incierto. No vuelvas a enviarlo automáticamente; comprueba la cuenta."
+                                    else -> "La plataforma no ha publicado el contenido."
+                                }
+                                preview = null
+                            }.onFailure {
+                                status = it.message ?: "No se pudo completar la publicación."
+                            }
+                            busy = false
+                        }
+                    }
+                ) {
+                    Text(if (busy) "Enviando…" else "Confirmar y publicar")
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { preview = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+}
+
+
+@Composable
+private fun SocialMediaPreview(mediaUrl: String, mediaType: String) {
+    if (mediaType.equals("IMAGE", ignoreCase = true)) {
+        var bitmap by remember(mediaUrl) { mutableStateOf<Bitmap?>(null) }
+        var failed by remember(mediaUrl) { mutableStateOf(false) }
+        LaunchedEffect(mediaUrl) {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val connection = java.net.URL(mediaUrl).openConnection().apply {
+                        connectTimeout = 8_000
+                        readTimeout = 12_000
+                    }
+                    val type = connection.contentType.orEmpty()
+                    require(type.startsWith("image/")) { "La URL no contiene una imagen." }
+                    require(connection.contentLength <= 10 * 1024 * 1024 || connection.contentLength < 0) {
+                        "La imagen supera el límite de vista previa."
+                    }
+                    val bytes = connection.getInputStream().use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8 * 1024)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 10 * 1024 * 1024) { "La imagen supera el límite de vista previa." }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: throw IllegalStateException("No se pudo decodificar la imagen.")
+                }
+            }
+            bitmap = result.getOrNull()
+            failed = result.isFailure
+        }
+        when {
+            bitmap != null -> Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Vista previa de la imagen",
+                modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
+            )
+            failed -> Text("No se pudo cargar la vista previa de la imagen.")
+            else -> Text("Cargando vista previa de imagen…")
+        }
+    } else {
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(220.dp),
+            factory = { viewContext ->
+                VideoView(viewContext).apply {
+                    setVideoURI(Uri.parse(mediaUrl))
+                    val controls = MediaController(viewContext)
+                    controls.setAnchorView(this)
+                    setMediaController(controls)
+                    setOnPreparedListener { player -> player.isLooping = false }
+                }
+            }
+        )
     }
 }

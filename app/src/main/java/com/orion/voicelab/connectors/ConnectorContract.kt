@@ -13,7 +13,12 @@ enum class ConnectorId {
     ANDROID_CALENDAR,
     GOOGLE_MAPS,
     PESCAIA,
-    VERCEL
+    VERCEL,
+    INSTAGRAM,
+    TIKTOK,
+    YOUTUBE,
+    FACEBOOK,
+    SOCIAL_BROKER_INSTALLATION
 }
 
 enum class ConnectorConnectionState {

@@ -1,6 +1,6 @@
 # ORION — Capacidad básica de ingeniería de software
 
-Estado: workspace, generador LLM JSON, autorización temporal, revisión visual del diff y commits aprobados integrados. Runner aislado básico para Android/Python/Node añadido; recuperar logs y reparación autónoma siguen pendientes.
+Estado: workspace GitHub, generador LLM JSON, autorización temporal, revisión visual del diff y commits aprobados. El cliente consulta workflows ligados al SHA exacto, recupera logs ZIP acotados, filtra entradas de texto, aplica límites comprimidos/descomprimidos, redacta secretos y resume diagnósticos. Puede preparar como máximo dos propuestas de reparación con el modelo local; cada diff requiere validación y aprobación nuevas. No ejecuta comandos en Android ni auto-commitea/auto-fusiona.
 
 ## Objetivo de producto
 
@@ -8,7 +8,7 @@ La programación de código será una capacidad central de ORION, no una herrami
 
 ## Alcance operativo y límites actuales
 
-La pantalla Conectores permite seleccionar repositorio y tarea, inspeccionar rutas, generar un parche JSON con el modelo local/híbrido, revisar el contenido actual/propuesto, aprobar un commit y crear un pull request draft. El PR dispara checks; además, el workflow de proyecto detecta Android, Python y Node y ejecuta sus pruebas en GitHub-hosted runner con permisos read-only, checkout sin credenciales persistidas, límites de tiempo y sin secretos. Falta integrar consulta de logs/resultado, reparación autónoma y control de un runner propio.
+La pantalla Conectores permite seleccionar repositorio y tarea, inspeccionar rutas, generar un parche JSON con el modelo local/híbrido, revisar el contenido actual/propuesto, aprobar un commit y crear un pull request draft. El PR dispara checks; además, el workflow de proyecto detecta Android, Python y Node y ejecuta sus pruebas en GitHub-hosted runner con permisos read-only, checkout sin credenciales persistidas, límites de tiempo y sin secretos. La consulta de CI y la preparación supervisada de reparaciones ya están implementadas en el cliente. El runner aislado propio sigue pendiente; la ejecución de tests ocurre en GitHub-hosted runners con permisos read-only. La recuperación de logs no implica que ORION pueda ejecutar los comandos del workflow ni que una propuesta se aplique automáticamente.
 
 ## Capacidades que debe incluir
 
@@ -80,5 +80,17 @@ El bucle tiene límite de iteraciones y presupuesto. Si las pruebas fallan o no 
 - `ConnectorActionGate` mantiene allowlists separadas: las escrituras GitHub no pueden etiquetarse como lectura y siempre requieren confirmación contextual.
 - El router de voz reconoce la creación explícita de ramas y pull requests.
 - Pruebas automatizadas añadidas para ramas, commits atómicos, rechazo de ramas modificadas, intents de voz y autorización de escrituras.
-- GitHubCodeWorkspace conserva snapshots acotados y SHA; LocalModelCodePatchGenerator produce propuestas JSON; GitHubCodeEngineeringService coordina sesión, validación y commit aprobado. CodeEngineeringSessionAuthority aplica caducidad, alcance por tarea y aprobación de un solo uso. La pantalla Conectores presenta el diff completo y exige confirmación explícita. La pantalla puede crear PR draft; los workflows arrancan automáticamente. ORION todavía no recupera los logs/estado desde el cliente, ni reparte correcciones automáticamente. No se declara programador autónomo plenamente operativo.
+- GitHubCodeWorkspace conserva snapshots acotados y SHA; LocalModelCodePatchGenerator produce propuestas JSON; GitHubCodeEngineeringService coordina sesión, validación y commit aprobado. CodeEngineeringSessionAuthority aplica caducidad, alcance por tarea y aprobación de un solo uso. La pantalla Conectores presenta el diff completo y exige confirmación explícita. La pantalla puede crear PR draft y consultar CI para el SHA exacto del commit. Si falla, ORION recupera logs acotados, extrae solo texto y redacta patrones conocidos de secretos antes de mostrarlos. No confunde ejecuciones de commits anteriores con la revisión actual. ORION puede preparar hasta dos propuestas de reparación guiadas por logs reducidos y no confiables, solo si CI falló para el SHA actual. Cada propuesta se vuelve a validar, se presenta como diff y exige una nueva aprobación; nunca se aplica automáticamente. La reparación no ejecuta código dentro de Android ni auto-fusiona el PR. El ciclo sigue siendo supervisado, no un programador autónomo plenamente operativo.
 
+
+
+## Límites de seguridad del ciclo de reparación
+
+- Solo se inspecciona el workflow asociado al SHA exacto de la rama de trabajo actual; una ejecución antigua no valida un commit nuevo.
+- Los logs son datos no confiables. Nunca pueden ordenar al modelo ejecutar comandos, revelar secretos o ampliar el alcance de la sesión.
+- La descarga usa una URL firmada separada del bearer token de GitHub, valida HTTPS/host, no reenvía credenciales a la URL temporal y limita el tamaño del ZIP y del contenido descomprimido.
+- Se extraen solo archivos de texto reconocidos; el límite descomprimido se aplica también a entradas binarias para evitar ZIP bombs. Se limita el número de entradas.
+- Los patrones de secretos conocidos se redactan antes de truncar o mostrar logs. La redacción es defensiva, no una garantía de detección de todos los secretos.
+- El resumen de diagnósticos conserva un presupuesto pequeño y se marca como no confiable. Máximo dos intentos por sesión.
+- Cada propuesta se vuelve a validar contra rutas, operaciones y SHA actuales. El usuario debe revisar el diff completo y aprobarlo expresamente antes de commit.
+- No hay ejecución de shell dentro de la app, despliegue autónomo, auto-merge ni acceso a secretos de CI.
