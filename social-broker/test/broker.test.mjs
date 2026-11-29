@@ -31,6 +31,15 @@ function jsonResponse(value, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 }
 
+test("App Link base URL rejects a callback path to prevent duplicated return paths", () => {
+  assert.throws(() => new SocialOAuthBroker({
+    repository: new MemoryBrokerRepository(),
+    providerConfigurations: config(),
+    encryptionKey: key,
+    appLinkBaseUrl: appLinkBaseUrl + "/social/connected"
+  }), /HTTPS origin without path/);
+});
+
 test("OAuth state is single-use, hashed at rest and produces a short-lived app handoff", async () => {
   const repository = new MemoryBrokerRepository();
   const calls = [];
@@ -56,6 +65,7 @@ test("OAuth state is single-use, hashed at rest and produces a short-lived app h
 
   const callback = await broker.completeProviderCallback({ provider: "YOUTUBE", state, code: "authorization-code" });
   assert.equal(new URL(callback.redirectUrl).origin, appLinkBaseUrl);
+  assert.equal(new URL(callback.redirectUrl).pathname, "/social/connected");
   assert.ok(callback.accountId);
 
   const handoffCode = new URL(callback.redirectUrl).searchParams.get("code");
