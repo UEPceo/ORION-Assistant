@@ -9,6 +9,32 @@ import org.junit.Test
 
 class EpisodicMemorySelectorTest {
     @Test
+    fun discriminativeTermsOutrankGenericHighOverlapEpisode() {
+        val generic = (1..6).map { index ->
+            EpisodeEvidence(
+                conversationId = index.toLong(),
+                conversationTitle = "General $index",
+                role = ChatRole.USER,
+                text = "Hablamos de memoria local y datos en ORION.",
+                timestampMs = index * 1_000L
+            )
+        }
+        val specific = EpisodeEvidence(
+            conversationId = 99L,
+            conversationTitle = "Privacidad cifrada",
+            role = ChatRole.USER,
+            text = "Acordamos cifrado de memoria local para proteger los datos.",
+            timestampMs = 500L
+        )
+        val selected = EpisodicMemorySelector.select(
+            "memoria local datos cifrado",
+            generic + specific,
+            maxResults = 4
+        )
+        assertEquals(99L, selected.first().conversationId)
+    }
+
+    @Test
     fun retrievesVerbatimEpisodeWithConversationAndSpeakerProvenance() {
         val expected = EpisodeEvidence(
             conversationId = 12L,
