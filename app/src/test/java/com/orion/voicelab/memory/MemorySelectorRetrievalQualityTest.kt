@@ -533,6 +533,35 @@ class MemorySelectorRetrievalQualityTest {
     }
 
     @Test
+    fun equalTimestampPreferenceConflictUsesNewestRecordIdAsDeterministicTieBreaker() {
+        val now = 1_800_000_000_000L
+        val olderPositive = MemoryItem(
+            id = 61,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario prefiere llamadas por la noche",
+            importance = 5,
+            updatedAtMs = now
+        )
+        val newerNegative = MemoryItem(
+            id = 62,
+            category = MemoryCategory.PREFERENCE,
+            content = "El usuario no quiere llamadas por la noche",
+            importance = 2,
+            updatedAtMs = now
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "¿Qué prefiero sobre las llamadas por la noche?",
+            recentHistory = emptyList(),
+            allMemories = listOf(olderPositive, newerNegative),
+            maxItems = 1,
+            nowMs = now
+        )
+
+        assertEquals(62L, selected.single().id)
+    }
+
+    @Test
     fun recencyDoesNotOverrideUnrelatedPreferenceTopics() {
         val olderCommunicationPreference = MemoryItem(
             id = 45,

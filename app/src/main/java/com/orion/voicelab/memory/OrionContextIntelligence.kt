@@ -317,7 +317,14 @@ object MemorySelector {
                             union > 0 && shared.toDouble() / union >= 0.65
                         }
                 }
-                if (opposing.isEmpty()) null else candidate to (candidate.updatedAtMs >= opposing.maxOf { it.updatedAtMs })
+                val newestOpposing = opposing.maxWithOrNull(
+                    compareBy<MemoryItem> { it.updatedAtMs }.thenBy { it.id }
+                )
+                val candidateIsNewer = newestOpposing != null && (
+                    candidate.updatedAtMs > newestOpposing.updatedAtMs ||
+                        (candidate.updatedAtMs == newestOpposing.updatedAtMs && candidate.id > newestOpposing.id)
+                    )
+                if (newestOpposing == null) null else candidate to candidateIsNewer
             }.filter { it.second }.map { it.first.id }.toSet()
         } else emptySet()
 
