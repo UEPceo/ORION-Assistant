@@ -17,16 +17,6 @@ object ConnectorActionGate {
         ConnectorId.PESCAIA to setOf("click", "fill", "select", "submit")
     )
 
-    private val vercelMutationOperations = setOf(
-        "create_project", "update_project", "delete_project",
-        "create_deployment", "deploy", "promote_deployment", "rollback_deployment",
-        "cancel_deployment", "trigger_build", "trigger_deployment",
-        "create_environment_variable", "update_environment_variable", "delete_environment_variable",
-        "create_domain", "update_domain", "delete_domain",
-        "create_database", "create_storage", "create_integration",
-        "run_function", "execute_function"
-    )
-
     private val readOnlyOperationsByConnector = mapOf(
         ConnectorId.GMAIL to setOf("search_messages", "get_message", "read_latest_message"),
         ConnectorId.GITHUB to setOf(
@@ -42,7 +32,8 @@ object ConnectorActionGate {
         action: ConnectorAction,
         userRequestedExactAction: Boolean,
         connectorConnected: Boolean,
-        vercelMutationAuthorized: Boolean = false
+        vercelMutationPermit: VercelMutationPermit? = null,
+        nowMs: Long = System.currentTimeMillis()
     ): ConnectorAuthorizationDecision {
         if (!connectorConnected) return ConnectorAuthorizationDecision.DENY
         if (action.connectorId == ConnectorId.VERCEL) {
@@ -51,8 +42,10 @@ object ConnectorActionGate {
                 return if (userRequestedExactAction) ConnectorAuthorizationDecision.ALLOW
                     else ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
             }
-            val operation = action.operation.trim().lowercase()
-            return if (vercelMutationAuthorized && operation in vercelMutationOperations) {
+            return if (
+                action.operation.trim().lowercase() in VercelChangeAuthorization.ALLOWED_MUTATIONS &&
+                VercelChangeAuthorization.isValidPermit(vercelMutationPermit, action, nowMs)
+            ) {
                 ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
             } else {
                 ConnectorAuthorizationDecision.DENY
