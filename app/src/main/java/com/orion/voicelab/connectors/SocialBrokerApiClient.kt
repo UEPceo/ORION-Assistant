@@ -243,7 +243,8 @@ class SocialBrokerApiClient(
                         .put("expiresAt", System.currentTimeMillis() + expiresIn * 1_000L)
                         .toString().toByteArray(Charsets.UTF_8)
                 )
-            }.onFailure {
+            }.onFailure { error ->
+                if (error is kotlinx.coroutines.CancellationException) throw error
                 credentialStore.delete(provider.connectorId)
             }
         }
