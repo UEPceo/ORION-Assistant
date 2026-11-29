@@ -118,6 +118,8 @@ internal object PescaIABrowserInteraction {
         if (request.kind !in setOf(ActionKind.SCROLL, ActionKind.INSPECT) && nodeId == null) return null
         val quotedValue = JSONObject.quote(request.value.orEmpty())
         val target = nodeId?.let { "document.querySelector('[data-orion-node=\"$it\"]')" } ?: "null"
+        val expected = JSONObject.quote(request.expectedLabel.orEmpty())
+        val matches = "(!($expected) || ((e.getAttribute('aria-label') || (e.labels ? Array.from(e.labels).map(x=>x.innerText).join(' ') : '') || e.getAttribute('title') || e.getAttribute('placeholder') || '').trim() === $expected) || ((e.innerText || '').trim() === $expected))"
         return when (request.kind) {
             ActionKind.CLICK -> "(() => { const e=$target; if(!e || e.disabled || !$matches) return false; e.click(); return true; })()"
             ActionKind.FILL -> "(() => { const e=$target; if(!e || !$matches || e.readOnly || ['password','file','hidden'].includes(e.type)) return false; e.focus(); if(e.isContentEditable){ e.textContent=$quotedValue; e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:$quotedValue})); return true; } if(!('value' in e)) return false; const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value')?.set; if(setter) setter.call(e,$quotedValue); else e.value=$quotedValue; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()"
