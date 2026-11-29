@@ -91,7 +91,7 @@ internal object EpisodicMemorySelector {
         return episodeGroups.values.mapNotNull { messages ->
             val evidenceText = messages.joinToString(" ") { it.text }
             // Explicitly negative recall queries must not be answered from affirmative-only evidence.
-            if (queryNegated && messages.none(::hasNegation)) return@mapNotNull null
+            if (queryNegated && messages.none { hasNegation(it.text) }) return@mapNotNull null
             val evidenceTokens = tokens(evidenceText)
             val lexicalMatches = queryTokens.intersect(evidenceTokens)
             val lexicalCoverage = lexicalMatches.size.toDouble() / queryTokens.size.coerceAtLeast(1)
