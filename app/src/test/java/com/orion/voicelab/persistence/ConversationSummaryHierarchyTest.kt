@@ -40,7 +40,7 @@ class ConversationSummaryHierarchyTest {
             }
         }
         val summary = ConversationSummaryHierarchy.build(messages)
-        val longTerm = summary.substringBefore("\\nSession")
+        val longTerm = summary.substringBefore("\nSession")
         val retained = (2..40 step 2).count { longTerm.contains("número $it") }
         assertTrue("Se deben conservar más decisiones que con el presupuesto anterior.", retained >= 4)
         assertTrue(summary.length <= 2_400)
