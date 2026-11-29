@@ -187,6 +187,18 @@ class ConnectorActionGateTest {
     }
 
     @Test
+    fun unknownPescaiaExternalOperationsAreDeniedEvenWithHighRiskLabel() {
+        assertEquals(
+            ConnectorAuthorizationDecision.DENY,
+            ConnectorActionGate.evaluate(
+                ConnectorAction(ConnectorId.PESCAIA, "delete_account", risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT),
+                userRequestedExactAction = true,
+                connectorConnected = true
+            )
+        )
+    }
+
+    @Test
     fun pescaiaDomMutationsAlwaysRequireApprovalAndCannotBeMislabelledReadOnly() {
         listOf("click", "fill", "select", "submit").forEach { operation ->
             assertEquals(
