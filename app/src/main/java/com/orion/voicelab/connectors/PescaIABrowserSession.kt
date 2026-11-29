@@ -105,7 +105,18 @@ internal class PescaIABrowserSession(private val webView: WebView) {
                     inputType = item.optString("inputType").takeIf { it.isNotBlank() && it != "null" },
                     enabled = item.optBoolean("enabled", false),
                     editable = item.optBoolean("editable", false),
-                    formId = item.optString("formId").takeIf { it.isNotBlank() && it != "null" }
+                    formId = item.optString("formId").takeIf { it.isNotBlank() && it != "null" },
+                    options = buildList {
+                        val options = item.optJSONArray("options")
+                        if (options != null) for (optionIndex in 0 until options.length()) {
+                            val option = options.optJSONObject(optionIndex) ?: continue
+                            add(PescaIABrowserInteraction.Option(
+                                value = option.optString("value"),
+                                label = option.optString("label"),
+                                enabled = option.optBoolean("enabled", false)
+                            ))
+                        }
+                    }
                 ))
             }
         }
