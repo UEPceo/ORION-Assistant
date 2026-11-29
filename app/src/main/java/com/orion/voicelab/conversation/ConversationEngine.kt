@@ -616,6 +616,7 @@ class ConversationEngine internal constructor(
                         llmTotalMs = llmResult.totalMs,
                         llmTokensGenerated = llmResult.tokensGenerated,
                         llmTokensPerSec = llmResult.tokensPerSecond,
+                        llmDecodeTokensPerSec = llmResult.decodeTokensPerSecond,
                         ttsSynthMs = totalTtsMs,
                         synthesizedAudioMs = totalSynthAudioMs,
                         endToSpeechStartMs = endToSpeech,
