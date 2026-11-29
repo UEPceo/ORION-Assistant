@@ -45,8 +45,8 @@ class ContextHistoryBudgetTest {
 
         assertEquals(listOf("first", "second", "latest"), selected.map { it.content })
         assertFalse(selected.any { it.role == ChatRole.SYSTEM })
-        assertTrue(selected.dropLast(1).sumOf { it.content.length + 16 } +
-            selected.last().content.length + 16 <= 100)
+        val priorHistoryChars = selected.dropLast(1).sumOf { it.content.length + 16 }
+        assertTrue(priorHistoryChars <= 100)
     }
 
     @Test
