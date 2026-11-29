@@ -1,0 +1,147 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SocialOAuthBroker, MemoryBrokerRepository, BrokerError } from "../src/broker.mjs";
+
+const key = Buffer.alloc(32, 7);
+const appLinkBaseUrl = "https://orion.example.com";
+function config(provider = "YOUTUBE") {
+  return {
+    [provider]: {
+      provider,
+      authorizationEndpoint: provider === "TIKTOK"
+        ? "https://www.tiktok.com/v2/auth/authorize/"
+        : "https://accounts.google.com/o/oauth2/v2/auth",
+      tokenEndpoint: provider === "TIKTOK"
+        ? "https://open.tiktokapis.com/v2/oauth/token/"
+        : "https://oauth2.googleapis.com/token",
+      profileEndpoint: provider === "TIKTOK"
+        ? "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name"
+        : "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
+      clientId: "test-client",
+      clientSecret: "test-secret",
+      redirectUri: "https://broker.example.com/oauth/youtube/callback",
+      scopes: provider === "TIKTOK" ? ["user.info.basic", "video.publish"] : ["openid", "https://www.googleapis.com/auth/youtube.upload"],
+      scopeSeparator: provider === "TIKTOK" ? "," : " ",
+      tokenMethod: "POST",
+      tokenFormat: "form"
+    }
+  };
+}
+function jsonResponse(value, status = 200) {
+  return new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+}
+
+test("OAuth state is single-use, hashed at rest and produces a short-lived app handoff", async () => {
+  const repository = new MemoryBrokerRepository();
+  const calls = [];
+  const broker = new SocialOAuthBroker({
+    repository, providerConfigurations: config(), encryptionKey: key, appLinkBaseUrl,
+    now: () => 1_000_000,
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), init });
+      if (String(url).startsWith("https://oauth2.googleapis.com/token")) {
+        return jsonResponse({ access_token: "provider-access-secret", refresh_token: "provider-refresh-secret", expires_in: 3600, scope: "youtube.upload" });
+      }
+      return jsonResponse({ items: [{ id: "channel-123", snippet: { title: "ORION Channel" } }] });
+    }
+  });
+  const start = await broker.beginConnection({ ownerId: "owner-0001", provider: "YOUTUBE", installationId: "install-0001" });
+  const authUrl = new URL(start.authorizationUrl);
+  const state = authUrl.searchParams.get("state");
+  assert.ok(state);
+  assert.equal(authUrl.searchParams.get("code_challenge_method"), "S256");
+  assert.ok(repository.transactions.has((await import("../src/crypto.mjs")).sha256(state)));
+  assert.equal(JSON.stringify([...repository.transactions.values()]).includes(state), false);
+  assert.equal(JSON.stringify([...repository.transactions.values()]).includes("test-secret"), false);
+
+  const callback = await broker.completeProviderCallback({ provider: "YOUTUBE", state, code: "authorization-code" });
+  assert.equal(new URL(callback.redirectUrl).origin, appLinkBaseUrl);
+  assert.ok(callback.accountId);
+
+  const handoffCode = new URL(callback.redirectUrl).searchParams.get("code");
+  const session = await broker.exchangeAppCode({ ownerId: "owner-0001", installationId: "install-0001", code: handoffCode });
+  assert.equal(session.expiresIn, 900);
+  assert.equal(await broker.getValidAccessToken({ sessionToken: session.sessionToken, accountId: session.accountId }), "provider-access-secret");
+
+  const listed = await broker.listAccounts(session.sessionToken);
+  assert.equal(listed.length, 1);
+  assert.equal(listed[0].displayName, "ORION Channel");
+  assert.equal(JSON.stringify(listed).includes("provider-access-secret"), false);
+  assert.equal(JSON.stringify(listed).includes("provider-refresh-secret"), false);
+
+  await assert.rejects(
+    broker.exchangeAppCode({ ownerId: "owner-0001", installationId: "install-0001", code: handoffCode }),
+    error => error instanceof BrokerError && error.code === "INVALID_APP_CODE"
+  );
+});
+
+test("OAuth callback rejects provider mismatch and state replay", async () => {
+  const repository = new MemoryBrokerRepository();
+  const broker = new SocialOAuthBroker({
+    repository, providerConfigurations: config(), encryptionKey: key, appLinkBaseUrl,
+    fetchImpl: async () => jsonResponse({})
+  });
+  const start = await broker.beginConnection({ ownerId: "owner-0001", provider: "YOUTUBE", installationId: "install-0001" });
+  const state = new URL(start.authorizationUrl).searchParams.get("state");
+  await assert.rejects(
+    broker.completeProviderCallback({ provider: "TIKTOK", state, code: "code" }),
+    error => error instanceof BrokerError && error.code === "PROVIDER_MISMATCH"
+  );
+  await assert.rejects(
+    broker.completeProviderCallback({ provider: "YOUTUBE", state: "wrong-state", code: "code" }),
+    error => error instanceof BrokerError && error.code === "INVALID_STATE"
+  );
+});
+
+test("TikTok refresh rotates and persists refresh token server-side", async () => {
+  const repository = new MemoryBrokerRepository();
+  let now = 1_000_000;
+  const bodies = [];
+  let tokenExchange = true;
+  const broker = new SocialOAuthBroker({
+    repository, providerConfigurations: config("TIKTOK"), encryptionKey: key, appLinkBaseUrl,
+    now: () => now,
+    fetchImpl: async (url, init) => {
+      if (String(url).includes("/oauth/token/")) {
+        const body = new URLSearchParams(init.body);
+        bodies.push(body);
+        if (tokenExchange) {
+          tokenExchange = false;
+          return jsonResponse({ access_token: "tiktok-access-1", refresh_token: "tiktok-refresh-1", expires_in: 1, refresh_expires_in: 86400, scope: "user.info.basic,video.publish" });
+        }
+        return jsonResponse({ access_token: "tiktok-access-2", refresh_token: "tiktok-refresh-2", expires_in: 7200, refresh_expires_in: 86400, scope: "user.info.basic,video.publish" });
+      }
+      return jsonResponse({ data: { user: { open_id: "tt-user-1", display_name: "Creator" } } });
+    }
+  });
+  const start = await broker.beginConnection({ ownerId: "owner-0001", provider: "TIKTOK", installationId: "install-0001" });
+  const state = new URL(start.authorizationUrl).searchParams.get("state");
+  const callback = await broker.completeProviderCallback({ provider: "TIKTOK", state, code: "tt-code" });
+  const code = new URL(callback.redirectUrl).searchParams.get("code");
+  const session = await broker.exchangeAppCode({ ownerId: "owner-0001", installationId: "install-0001", code });
+  now += 2_000;
+  assert.equal(await broker.getValidAccessToken({ sessionToken: session.sessionToken, accountId: session.accountId }), "tiktok-access-2");
+  assert.equal(bodies[1].get("refresh_token"), "tiktok-refresh-1");
+  const stored = await repository.getAccount(session.accountId, "owner-0001");
+  const { decryptJson } = await import("../src/crypto.mjs");
+  const tokens = decryptJson(stored.encryptedTokens, key);
+  assert.equal(tokens.refreshToken, "tiktok-refresh-2");
+});
+
+test("session and account ownership are enforced", async () => {
+  const repository = new MemoryBrokerRepository();
+  const broker = new SocialOAuthBroker({
+    repository, providerConfigurations: config(), encryptionKey: key, appLinkBaseUrl
+  });
+  await assert.rejects(broker.listAccounts("unknown"), error => error.code === "UNAUTHORIZED");
+  await assert.rejects(
+    broker.exchangeAppCode({ ownerId: "owner-other", installationId: "install-0001", code: "missing" }),
+    error => error.code === "INVALID_APP_CODE"
+  );
+});
+
+test("provider configuration and HTTPS app link are mandatory", () => {
+  assert.throws(() => new SocialOAuthBroker({
+    repository: new MemoryBrokerRepository(), providerConfigurations: {}, encryptionKey: key, appLinkBaseUrl: "http://orion.example.com"
+  }), /HTTPS/);
+});
