@@ -194,6 +194,10 @@ class SocialBrokerApiClient(
         credentialStore.delete(provider.connectorId)
     }
 
+    suspend fun hasSession(provider: SocialBrokerProvider): Boolean = withContext(Dispatchers.IO) {
+        runCatching { readSession(provider) }.isSuccess
+    }
+
     suspend fun isConfigured(): Boolean = withContext(Dispatchers.IO) {
         runCatching { brokerBaseUrl(); true }.getOrDefault(false)
     }
