@@ -762,6 +762,7 @@ private fun SocialPublishControls(
     var busy by remember(accountId) { mutableStateOf(false) }
     var status by remember(accountId) { mutableStateOf("") }
     var preview by remember(accountId) { mutableStateOf<JSONObject?>(null) }
+    var pendingReceiptId by remember(accountId) { mutableStateOf<String?>(null) }
 
     fun buildContent(): JSONObject = when (provider) {
         SocialBrokerProvider.FACEBOOK -> JSONObject()
@@ -914,6 +915,30 @@ private fun SocialPublishControls(
         if (status.isNotBlank()) {
             Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (provider == SocialBrokerProvider.TIKTOK && pendingReceiptId != null) {
+            OutlinedButton(
+                enabled = !busy,
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        runCatching { api.getPublishStatus(provider, pendingReceiptId!!) }
+                            .onSuccess { receipt ->
+                                status = when (receipt.optString("status")) {
+                                    "PUBLISHED" -> "TikTok ha completado la publicación."
+                                    "FAILED" -> "TikTok ha rechazado la publicación."
+                                    else -> "TikTok sigue procesando el vídeo."
+                                }
+                                if (receipt.optString("status") != "PENDING") pendingReceiptId = null
+                            }
+                            .onFailure { status = it.message ?: "No se pudo consultar el estado." }
+                        busy = false
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Comprobar estado en TikTok")
+            }
+        }
     }
 
     preview?.let { current ->
@@ -946,6 +971,7 @@ private fun SocialPublishControls(
                                 )
                                 api.publish(provider, approval.getString("approvalId"))
                             }.onSuccess { receipt ->
+                                pendingReceiptId = receipt.optString("idempotencyKey").takeIf { it.isNotBlank() && receipt.optString("status") == "PENDING" }
                                 status = when (receipt.optString("status")) {
                                     "PUBLISHED" -> "Publicado correctamente."
                                     "PENDING" -> "La plataforma está procesando la publicación."
