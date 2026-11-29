@@ -87,7 +87,7 @@ internal object PescaIABrowserInteraction {
             return (aria || labelled || e.getAttribute('title') || e.getAttribute('placeholder') || '').trim().slice(0,180);
           };
           const nodes = Array.from(document.querySelectorAll(
-            'a,button,input,select,textarea,form,summary,[role],[tabindex],[contenteditable="true"]'
+            'a,button,input,select,textarea,form,summary,label,[role],[tabindex],[contenteditable="true"],[onclick],[aria-haspopup],[aria-controls]'
           )).filter(visible).slice(0,500);
           nodes.forEach((e,i) => e.setAttribute('data-orion-node', String(i)));
           return JSON.stringify({
