@@ -24,7 +24,7 @@ Priorizar que ORION complete turnos de voz repetidos sin cierre del proceso, que
 
 Archivo: `app/src/test/java/com/orion/voicelab/audio/AudioPlaybackEngineTest.kt`
 
-- PCM vacío.
+- PCM vacío y conteo negativo inválido.
 - Chunking limitado y completo.
 - Writes parciales y continuación.
 - Resultado cero, negativo, mayor que el solicitado y excepción.
@@ -71,6 +71,8 @@ El estado de CI de `main` no pudo confirmarse mediante checks asociados (la API 
 - Tercer commit: `41e7acf04a248f8475bb1dacf1f14cd7927a8cf4` (pruebas PCM iniciales).
 - Cuarto commit: `f8b56fb3cac38e2aa59a17b78f1e54a743f76253` (assertions exactas y cancelación previa).
 - Quinto commit: `f78ba027530749ebdb5b6d4bc7009abc8f400054` (diagnósticos etiquetados como Voz TTS).
+- Sexto commit: `83ce3bf6643321b628146b9e3c2fd4c32ac42c54` (rechazar sampleCount negativo).
+- Séptimo commit: `724f2a9b1a9e3b8c94f0d67b2a8e57bcf097a422` (regresión para sampleCount inválido). 
 - Tests/build: pendientes de CI.
 - APK: no generado/verificado todavía.
 - Validación física: pendiente.
