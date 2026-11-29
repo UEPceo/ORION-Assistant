@@ -141,3 +141,11 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - PR #106 integrada (merge `aa1fc01714ee051f6e2ead1b077f55814afa07c1`): allowlist cerrada de eventos y campos de telemetría de voz; valores numéricos/booleanos tipados; texto y PII descartados. Tests de privacidad verdes.
 - PR #107 integrada (merge `cd86399836e42d2e584aab56dfcb96654f0db2f9`): elimina la doble escritura de `onTrimMemory` y `onLowMemory` en MainActivity; OrionApplication queda como único origen de eventos y dispatcher.
 - Auditoría estática: al salir de primer plano, ORION detiene la escucha y finaliza su sesión conversacional activa sin borrar modelos de disco; antes de lanzar una llamada telefónica, libera el micrófono. Validación de comportamiento en llamadas/interrupciones/segundo plano aún requiere Samsung físico.
+
+
+## Presupuesto estricto del historial de contexto (29-11-2026)
+
+- Se corrige un caso límite en `ContextPromptBuilder.trimHistoryToBudget`: el mensaje actual del usuario se conserva íntegro, pero puede consumir por sí solo todo el presupuesto y dejar fuera el historial anterior.
+- El presupuesto de `maxChars` limita el contexto previo e incluye el overhead por mensaje; el turno actual se reserva completo porque `ChatPromptFormatter` aplica después el límite real de la ventana del modelo y rechaza mensajes actuales que no quepan.
+- Se añaden pruebas para el turno actual sobredimensionado, la exclusión de SYSTEM, la retención del historial dentro del presupuesto y el caso en que el turno actual consume todo el presupuesto.
+- No se trunca ni se pierde silenciosamente texto del usuario, no se cambia el tamaño global de contexto, el modelo ni la ruta de inferencia.

@@ -600,17 +600,24 @@ object ContextPromptBuilder {
         maxMessages: Int,
         maxChars: Int
     ): List<ChatMessage> {
-        if (history.isEmpty() || maxMessages <= 0 || maxChars <= 0) return emptyList()
+        if (history.isEmpty() || maxMessages <= 0) return emptyList()
+        val currentUserTurn = history.lastOrNull()?.takeIf { it.role == ChatRole.USER }
+        val priorHistory = if (currentUserTurn != null) history.dropLast(1) else history
         val chosen = ArrayDeque<ChatMessage>()
-        var chars = 0
-        for (msg in history.asReversed()) {
+        var chars = currentUserTurn?.let { it.content.length + 16 } ?: 0
+        val priorMessageLimit = (maxMessages - (if (currentUserTurn != null) 1 else 0)).coerceAtLeast(0)
+
+        // The active user turn is never silently truncated. This budget limits prior
+        // context; ChatPromptFormatter applies the actual model-context limit to the full prompt.
+        for (msg in priorHistory.asReversed()) {
             if (msg.role == ChatRole.SYSTEM) continue
-            if (chosen.size >= maxMessages) break
+            if (chosen.size >= priorMessageLimit) break
             val msgChars = msg.content.length + 16
-            if (chosen.isNotEmpty() && chars + msgChars > maxChars) break
+            if (chars + msgChars > maxChars) break
             chosen.addFirst(msg)
             chars += msgChars
         }
+        if (currentUserTurn != null && maxMessages > 0) chosen.addLast(currentUserTurn)
         return chosen.toList()
     }
 }
