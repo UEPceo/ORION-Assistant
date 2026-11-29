@@ -48,15 +48,25 @@ class PescaIAOrionConnector : OrionConnector {
     override val descriptor = ConnectorDescriptor(
         ConnectorId.PESCAIA,
         "PescaIA Surfcasting",
-        "Consulta páginas públicas de playas y metodología de PescaIA.",
-        setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ),
+        "Consulta contenido público e interactúa con controles de la sesión web activa de PescaIA.",
+        setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ, ConnectorCapability.CREATE, ConnectorCapability.UPDATE),
         true
     )
 
     override suspend fun connectionState() = ConnectorConnectionState.CONNECTED
 
     override suspend fun execute(action: ConnectorAction): ConnectorResult {
-        if (action.connectorId != ConnectorId.PESCAIA || action.operation != "search_public") {
+        if (action.connectorId != ConnectorId.PESCAIA) {
+            return ConnectorResult.Failure("Operación pública de PescaIA no disponible.", false)
+        }
+        if (action.operation in setOf("inspect", "click", "fill", "select", "submit", "scroll")) {
+            val session = PescaIABrowserSessionRegistry.current()
+                ?: return ConnectorResult.NeedsUserInput("Abre primero el navegador integrado de PescaIA y deja la página que quieres controlar en pantalla.")
+            // This provider is reached only after ConnectorDispatcher has passed its
+            // authorization gate and, for writes, the current plan step was approved.
+            return session.execute(action.operation, action.arguments, confirmed = true)
+        }
+        if (action.operation != "search_public") {
             return ConnectorResult.Failure("Operación pública de PescaIA no disponible.", false)
         }
         val query = action.arguments["query"]?.trim().orEmpty()

@@ -13,7 +13,8 @@ class ConnectorDispatcher(
     suspend fun dispatch(
         action: ConnectorAction,
         userRequestedExactAction: Boolean,
-        userConfirmed: Boolean = false
+        userConfirmed: Boolean = false,
+        vercelMutationPermit: VercelMutationPermit? = null
     ): ConnectorResult {
         val connector = registry.get(action.connectorId)
             ?: return ConnectorResult.Failure(
@@ -30,7 +31,8 @@ class ConnectorDispatcher(
         val decision = ConnectorActionGate.evaluate(
             action = action,
             userRequestedExactAction = userRequestedExactAction,
-            connectorConnected = connected
+            connectorConnected = connected,
+            vercelMutationPermit = vercelMutationPermit
         )
 
         return when (decision) {
@@ -45,6 +47,15 @@ class ConnectorDispatcher(
                         prompt = confirmationPrompt(action)
                     )
                 } else {
+                    if (action.connectorId == ConnectorId.VERCEL &&
+                        action.risk != ConnectorRisk.READ_ONLY &&
+                        !VercelChangeAuthorization.consumePermit(vercelMutationPermit, action)
+                    ) {
+                        return ConnectorResult.Failure(
+                            safeMessage = "La autorización Vercel ha caducado, ya se ha utilizado o no coincide con esta operación.",
+                            retryable = false
+                        )
+                    }
                     executeSafely(connector, action)
                 }
             }
@@ -55,10 +66,13 @@ class ConnectorDispatcher(
     private fun confirmationPrompt(action: ConnectorAction): String {
         val safeArguments = action.arguments.entries
             .filterNot { (key, _) ->
-                key.contains("token", ignoreCase = true) ||
-                    key.contains("secret", ignoreCase = true) ||
-                    key.contains("password", ignoreCase = true) ||
-                    key.contains("authorization", ignoreCase = true)
+                val normalized = key.lowercase()
+                listOf("token", "secret", "password", "authorization", "credential", "private", "api_key")
+                    .any { term -> normalized.contains(term) } ||
+                    normalized == "value" ||
+                    normalized.endsWith("_value") ||
+                    normalized == "payload" ||
+                    normalized == "body"
             }
             .take(5)
             .joinToString("; ") { (key, value) -> "$key=${value.take(160)}" }

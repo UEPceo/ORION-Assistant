@@ -26,6 +26,34 @@ class CreativeBrainTest {
     }
 
     @Test
+    fun marketingRequestsUseDedicatedStrategySkillAndFreshEvidence() {
+        assertEquals(CreativeSkill.MARKETING_STRATEGY, CreativeSkillRouter.route("Diseña una estrategia de marketing digital y SEO"))
+        val query = BrainQueryRouter.route("Compara CPC, CPM y ROAS actuales para una campaña")
+        assertEquals(KnowledgeDomain.BUSINESS, query.domain)
+        assertTrue(query.requiresFreshEvidence)
+        assertTrue(
+            CreativeBrainPromptComposer.compose(
+                userText = "Diseña una estrategia de adquisición",
+                skill = CreativeSkill.MARKETING_STRATEGY
+            ).contains("embudo")
+        )
+    }
+
+    @Test
+    fun explicitMarketingAnalyticsRoutesToMeasurementSkill() {
+        assertEquals(
+            CreativeSkill.CONTENT_ANALYTICS,
+            CreativeSkillRouter.route("Analiza las métricas de marketing y el rendimiento de publicaciones")
+        )
+        val prompt = CreativeBrainPromptComposer.compose(
+            userText = "Analiza las métricas",
+            skill = CreativeSkill.CONTENT_ANALYTICS
+        )
+        assertTrue(prompt.contains("ANALÍTICA DE CONTENIDO"))
+        assertTrue(prompt.contains("denominadores explícitos"))
+    }
+
+    @Test
     fun socialCoworkerGetsSpecialistGuidance() {
         val prompt = CreativeBrainPromptComposer.compose(
             userText = "Prepara contenido",

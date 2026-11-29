@@ -18,11 +18,14 @@ object PlanProposalParser {
         ConnectorId.GMAIL to setOf("search_messages", "get_message", "read_latest_message"),
         ConnectorId.GITHUB to setOf("list_repositories", "get_issue", "list_commits", "list_workflow_runs", "list_files", "list_issues"),
         ConnectorId.GOOGLE_MAPS to setOf("search_place"),
-        ConnectorId.PESCAIA to setOf("search_public"),
+        ConnectorId.PESCAIA to setOf("search_public", "inspect", "scroll"),
         ConnectorId.INSTAGRAM to setOf("list_accounts", "get_publish_status"),
         ConnectorId.TIKTOK to setOf("list_accounts", "get_publish_status"),
         ConnectorId.YOUTUBE to setOf("list_accounts", "get_publish_status"),
         ConnectorId.FACEBOOK to setOf("list_accounts", "get_publish_status")
+    )
+    private val supportedWriteOperations = mapOf(
+        ConnectorId.PESCAIA to setOf("click", "fill", "select", "submit")
     )
 
     fun parse(raw: String, planId: String): PlanProposalParseResult {
@@ -100,6 +103,16 @@ object PlanProposalParser {
                     if (operation !in supportedReadOperations[connectorId].orEmpty()) {
                         return invalid("La operación $operation no está implementada para $connectorId.")
                     }
+                    if (connectorId == ConnectorId.PESCAIA && operation == "inspect") {
+                        val offset = arguments["offset"]?.toIntOrNull()
+                        val limit = arguments["limit"]?.toIntOrNull()
+                        val textOffset = arguments["text_offset"]?.toIntOrNull()
+                        val textLimit = arguments["text_limit"]?.toIntOrNull()
+                        if (offset != null && offset !in 0..500) return invalid("El offset DOM de $id debe estar entre 0 y 500.")
+                        if (limit != null && limit !in 1..100) return invalid("El límite DOM de $id debe estar entre 1 y 100.")
+                        if (textOffset != null && textOffset !in 0..12_000) return invalid("El offset de texto de $id no es válido.")
+                        if (textLimit != null && textLimit !in 1..4_000) return invalid("El límite de texto de $id no es válido.")
+                    }
                     val requiredArguments = when (connectorId to operation) {
                         ConnectorId.GMAIL to "search_messages" -> setOf("query")
                         ConnectorId.GMAIL to "get_message" -> setOf("message_id")
@@ -110,6 +123,7 @@ object PlanProposalParser {
                         ConnectorId.GITHUB to "list_issues" -> setOf("repository")
                         ConnectorId.GOOGLE_MAPS to "search_place" -> setOf("destination")
                         ConnectorId.PESCAIA to "search_public" -> setOf("query")
+                        ConnectorId.PESCAIA to "scroll" -> emptySet(),
                         ConnectorId.INSTAGRAM to "get_publish_status",
                         ConnectorId.TIKTOK to "get_publish_status",
                         ConnectorId.YOUTUBE to "get_publish_status",
@@ -118,6 +132,38 @@ object PlanProposalParser {
                     }
                     val missingArguments = requiredArguments - arguments.keys
                     if (missingArguments.isNotEmpty()) return invalid("Al paso $id le faltan argumentos: ${missingArguments.joinToString()}.")
+                } else if (kind == PlanStepKind.CONNECTOR_WRITE) {
+                    if (connectorId == null || operation.isNullOrBlank()) {
+                        return invalid("La escritura externa $id necesita conector y operación explícitos.")
+                    }
+                    if (operation !in supportedWriteOperations[connectorId].orEmpty()) {
+                        return invalid("La escritura $operation no está implementada para $connectorId.")
+                    }
+                    if (connectorId != ConnectorId.PESCAIA || risk < PlanRisk.HIGH ||
+                        !readBoolean(item, "requiresApproval", risk >= PlanRisk.MEDIUM)) {
+                        return invalid("Las acciones DOM de PescaIA requieren riesgo HIGH y confirmación contextual.")
+                    }
+                    val requiredArguments = when (operation) {
+                        "click", "submit" -> emptySet()
+                        "fill", "select" -> setOf("value")
+                        else -> emptySet()
+                    }
+                    val missingArguments = requiredArguments - arguments.keys
+                    if (missingArguments.isNotEmpty()) return invalid("A la acción $id le faltan argumentos: ${missingArguments.joinToString()}.")
+                    if (arguments["target"].isNullOrBlank()) {
+                        return invalid("La acción DOM $id necesita la etiqueta visible exacta en target.")
+                    }
+                    val nodeId = arguments["node_id"]
+                    if (nodeId != null && nodeId.toIntOrNull()?.let { it in 0..499 } != true) {
+                        return invalid("El node_id de $id no es válido.")
+                    }
+                    val pageVersion = arguments["page_version"]
+                    if (pageVersion != null && pageVersion.toLongOrNull()?.let { it > 0L } != true) {
+                        return invalid("El page_version de $id no es válido.")
+                    }
+                    if (nodeId != null && pageVersion == null) {
+                        return invalid("El node_id de $id necesita page_version.")
+                    }
                 } else if (kind in localKinds) {
                     if (connectorId != null || operation != null) return invalid("Los pasos locales no admiten conectores.")
                     if (kind != PlanStepKind.LOCAL_CREATE_NOTE && arguments["title"].isNullOrBlank()) return invalid("El paso local $id necesita título.")

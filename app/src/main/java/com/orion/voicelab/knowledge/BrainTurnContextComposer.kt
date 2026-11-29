@@ -10,6 +10,7 @@ object BrainTurnContextComposer {
         knowledgePrompt: String,
         modelGuidance: String = "",
         planningGuidance: String = "",
+        criticalReviewGuidance: String = "",
         creativeContext: String = "",
         selfKnowledgeContext: String = ""
     ): String = listOf(
@@ -17,6 +18,7 @@ object BrainTurnContextComposer {
         knowledgePrompt,
         modelGuidance,
         planningGuidance,
+        criticalReviewGuidance,
         creativeContext,
         selfKnowledgeContext
     ).map(String::trim)

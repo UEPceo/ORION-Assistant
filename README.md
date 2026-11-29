@@ -1,5 +1,8 @@
 # ORION 0.8.1 — Recuperación automática de modelos y diagnóstico exportable (Android / Jetpack Compose)
 
+> **Guía maestra para ingeniería y continuidad:** [docs/ORION_MASTER_ENGINEERING_GUIDE.md](docs/ORION_MASTER_ENGINEERING_GUIDE.md). Leer antes de iniciar cambios de arquitectura o capacidades.
+
+
 
 ## Planificador multipaso persistente — ejecución local y conectores
 
