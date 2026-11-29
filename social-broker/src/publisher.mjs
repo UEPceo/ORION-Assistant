@@ -77,6 +77,7 @@ export class SocialPublishingService {
     const approvalId = randomToken(24);
     const approval = {
       id: approvalId,
+      draftId: draft.id,
       ownerId: session.ownerId,
       installationId: session.installationId,
       accountId: draft.accountId,
@@ -98,9 +99,7 @@ export class SocialPublishingService {
       throw new BrokerError("APPROVAL_INVALID", "La aprobación no existe, ha caducado o no pertenece a esta instalación.");
     }
     const draft = await this.repository.getDraft(
-      approval.idempotencyKey ? (await this.findDraftId(approval, session)) : "",
-      session.ownerId,
-      session.installationId
+      approval.draftId, session.ownerId, session.installationId
     );
     if (!draft || draft.expiresAt < this.now() ||
         draft.accountId !== approval.accountId ||
@@ -166,16 +165,6 @@ export class SocialPublishingService {
     return receipt;
   }
 
-  async findDraftId(approval, session) {
-    // Repositories may expose a direct idempotency lookup; the memory and PostgreSQL
-    // implementations keep the draft keyed by its random ID, so use the bounded lookup.
-    if (typeof this.repository.findDraftByIdempotencyKey === "function") {
-      return this.repository.findDraftByIdempotencyKey(
-        approval.idempotencyKey, session.ownerId, session.installationId
-      );
-    }
-    return "";
-  }
 
   async publishProvider({ provider, providerAccountId, accessToken, content }) {
     switch (provider) {
