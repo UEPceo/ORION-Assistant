@@ -118,7 +118,14 @@ object KnowledgeVerifier {
                 verdict = KnowledgeVerdict.NO_EVIDENCE
                 reason = "No se ha recuperado evidencia identificable para este ámbito."
             }
-            nowMs <= 0L || relevant.any {\n                it.retrievedAtMs <= 0L ||\n                    it.retrievedAtMs > nowMs + TIMESTAMP_FUTURE_TOLERANCE_MS ||\n                    (it.publishedAtMs != null && (\n                        it.publishedAtMs <= 0L ||\n                            it.publishedAtMs > nowMs + TIMESTAMP_FUTURE_TOLERANCE_MS\n                        ))\n            } -> {
+            nowMs <= 0L || relevant.any {
+                it.retrievedAtMs <= 0L ||
+                    it.retrievedAtMs > nowMs + TIMESTAMP_FUTURE_TOLERANCE_MS ||
+                    (it.publishedAtMs != null && (
+                        it.publishedAtMs <= 0L ||
+                            it.publishedAtMs > nowMs + TIMESTAMP_FUTURE_TOLERANCE_MS
+                    ))
+            } -> {
                 verdict = KnowledgeVerdict.INVALID_TIMESTAMP
                 reason = "La fecha actual o una fecha de publicación/recuperación de las fuentes es inválida o futura."
             }
