@@ -66,6 +66,7 @@ import com.orion.voicelab.connectors.gmail.GmailCredentialManager
 import com.orion.voicelab.connectors.github.GitHubCredentialManager
 import com.orion.voicelab.connectors.github.GitHubDeviceAuthorizationResult
 import com.orion.voicelab.connectors.github.GitHubDeviceFlowAuthenticator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -775,7 +776,7 @@ private fun SocialConnectorCard(
                     onClick = {
                         scope.launch {
                             busy = true
-                            runCatching {
+                            runCatchingCancellable {
                                 val result = viewModel.dispatchConnectorAction(
                                     ConnectorAction(
                                         connectorId = provider.connectorId,
@@ -980,7 +981,7 @@ private fun SocialPublishControls(
                 scope.launch {
                     busy = true
                     status = "Generando vista previa…"
-                    runCatching {
+                    runCatchingCancellable {
                         val result = viewModel.dispatchConnectorAction(
                             ConnectorAction(
                                 connectorId = provider.connectorId,
@@ -1021,7 +1022,7 @@ private fun SocialPublishControls(
                 onClick = {
                     scope.launch {
                         busy = true
-                        runCatching {
+                        runCatchingCancellable {
                             val result = viewModel.dispatchConnectorAction(
                                 ConnectorAction(
                                     connectorId = provider.connectorId,
@@ -1140,6 +1141,15 @@ private fun SocialPublishControls(
 }
 
 
+
+private suspend fun <T> runCatchingCancellable(block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (error: Exception) {
+    Result.failure(error)
+}
+
 @Composable
 private fun SocialMediaPreview(mediaUrl: String, mediaType: String) {
     if (!mediaType.equals("IMAGE", ignoreCase = true)) {
@@ -1157,7 +1167,7 @@ private fun SocialMediaPreview(mediaUrl: String, mediaType: String) {
     var bitmap by remember(mediaUrl) { mutableStateOf<Bitmap?>(null) }
     var failed by remember(mediaUrl) { mutableStateOf(false) }
     LaunchedEffect(mediaUrl) {
-        val result = runCatching {
+        val result = runCatchingCancellable {
             withContext(Dispatchers.IO) {
                 val url = java.net.URL(mediaUrl)
                 require(
