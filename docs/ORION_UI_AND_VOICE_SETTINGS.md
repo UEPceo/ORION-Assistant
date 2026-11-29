@@ -68,3 +68,15 @@ Referencias de modelos:
 ## Pendiente de validación
 
 El código y la navegación están incorporados, pero no se ha ejecutado todavía una compilación completa ni una prueba en el Samsung. Antes de declarar esta fase cerrada hay que compilar y corregir posibles incompatibilidades de API/Compose, validar descargas reales de cada paquete, cambiar de voz con el motor cargado y probar rutas de audio en el dispositivo.
+
+
+## Simplificación de Ajustes y Más (2026-11-29)
+
+La pantalla Ajustes presenta primero las opciones de uso cotidiano:
+- Voz de ORION.
+- Personalidad, nombre y formalidad.
+- Memoria personal.
+
+Las opciones técnicas y de mantenimiento se agrupan bajo el control plegable «Ajustes avanzados»: motor neuronal remoto, perfiles de modelos, planes y ejecuciones, revisión de conocimiento, búsqueda semántica, configuración multimedia, alarmas exactas, mantenimiento y diagnóstico. Las opciones existentes se conservan; solo cambia su jerarquía y visibilidad inicial.
+
+La pantalla Más se limita a destinos con etiquetas breves: Conversaciones, Memoria, Conectores, Contactos y llamadas, y Laboratorio y diagnóstico. Se eliminan subtítulos persistentes y explicaciones redundantes de la navegación. Los estados operativos, errores, permisos y confirmaciones necesarios permanecen visibles donde se ejecutan las acciones.
