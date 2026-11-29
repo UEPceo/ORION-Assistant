@@ -462,3 +462,12 @@ El estado de CI no certifica el micrófono ni el comportamiento de audio del Sam
 6. Si vuelve a cerrarse, reabrir la app y exportar el informe para correlacionar el último evento con `ApplicationExitInfo`; no declarar resuelto por el mero hecho de que CI esté verde.
 
 Hasta superar esta puerta, clasificar la estabilidad de voz como **corrección de causa raíz integrada; validación física pendiente**, no como estabilidad certificada ni versión final de producción.
+
+
+### 20.6 Build principal de pruebas posterior a PR #104
+
+- HEAD `f11a408f24ec82c8a074ab93e0d658c704e5f244`: CI de `main` verde. Quality run `46311173794`; APK debug run `46311173751`. Unit/Robolectric, R8/JNI, APK debug y checks aislados completados con éxito.
+- Artefacto debug instalable para validación física: artifact ID `15330316561`; tamaño 84,692,735 bytes; SHA-256 `e12d9f285d427e3142a6e412365a6d03f36df2f8bbc02e3b0c472ea85eee9291`.
+- Inspección binaria del APK: ONNX Runtime y Sherpa JNI incluidos para arm64-v8a y x86_64; el runtime arm64 exporta `OrtGetApiBase@@VERS_1.28.2`.
+- Smoke release minificado R8/JNI: artifact ID `15329822595`; APK unsigned SHA-256 `d2bd37067ddf784f21c1ddb2c6095d2c2294c9e32ee9ab6933d2b56277eee15e`. Solo para validación de empaquetado; no distribuir ni instalar como APK de usuario.
+- El debug APK es un build de pruebas. No etiquetarlo como estable ni como release de producción hasta que el propietario complete los escenarios físicos del apartado 20.5 y devuelva el informe diagnóstico.
