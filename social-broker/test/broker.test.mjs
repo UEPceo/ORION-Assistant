@@ -145,3 +145,45 @@ test("provider configuration and HTTPS app link are mandatory", () => {
     repository: new MemoryBrokerRepository(), providerConfigurations: {}, encryptionKey: key, appLinkBaseUrl: "http://orion.example.com"
   }), /HTTPS/);
 });
+
+
+test("Facebook links only Pages where the user can create or manage content", async () => {
+  const repository = new MemoryBrokerRepository();
+  const facebookConfig = {
+    FACEBOOK: {
+      provider: "FACEBOOK",
+      authorizationEndpoint: "https://www.facebook.com/v27.0/dialog/oauth",
+      tokenEndpoint: "https://graph.facebook.com/v27.0/oauth/access_token",
+      profileEndpoint: "https://graph.facebook.com/v27.0/me?fields=id,name",
+      clientId: "meta-client",
+      clientSecret: "meta-secret",
+      redirectUri: "https://broker.example.com/oauth/facebook/callback",
+      scopes: ["pages_show_list", "pages_read_engagement", "pages_manage_posts"],
+      scopeSeparator: ",",
+      graphApiVersion: "v27.0"
+    }
+  };
+  const broker = new SocialOAuthBroker({
+    repository, providerConfigurations: facebookConfig, encryptionKey: key, appLinkBaseUrl,
+    fetchImpl: async (url) => {
+      if (String(url).includes("/oauth/access_token")) {
+        return jsonResponse({ access_token: "facebook-user-token", expires_in: 3600, scope: "pages_show_list,pages_manage_posts" });
+      }
+      return jsonResponse({
+        data: [
+          { id: "page-content-1", name: "PescaIA Página", access_token: "page-token-1", tasks: ["CREATE_CONTENT"] },
+          { id: "page-read-only", name: "Página sin publicación", access_token: "page-token-2", tasks: ["ANALYZE"] }
+        ]
+      });
+    }
+  });
+  const start = await broker.beginConnection({ ownerId: "owner-0001", provider: "FACEBOOK", installationId: "install-0001" });
+  const state = new URL(start.authorizationUrl).searchParams.get("state");
+  const callback = await broker.completeProviderCallback({ provider: "FACEBOOK", state, code: "facebook-code" });
+  const code = new URL(callback.redirectUrl).searchParams.get("code");
+  const session = await broker.exchangeAppCode({ ownerId: "owner-0001", installationId: "install-0001", code });
+  const accounts = await broker.listAccounts(session.sessionToken);
+  assert.equal(accounts.length, 1);
+  assert.equal(accounts[0].providerAccountId, "page-content-1");
+  assert.equal(accounts[0].displayName, "PescaIA Página");
+});
