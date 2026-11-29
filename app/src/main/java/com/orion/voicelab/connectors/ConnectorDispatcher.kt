@@ -13,7 +13,8 @@ class ConnectorDispatcher(
     suspend fun dispatch(
         action: ConnectorAction,
         userRequestedExactAction: Boolean,
-        userConfirmed: Boolean = false
+        userConfirmed: Boolean = false,
+        vercelMutationAuthorized: Boolean = false
     ): ConnectorResult {
         val connector = registry.get(action.connectorId)
             ?: return ConnectorResult.Failure(
@@ -30,7 +31,8 @@ class ConnectorDispatcher(
         val decision = ConnectorActionGate.evaluate(
             action = action,
             userRequestedExactAction = userRequestedExactAction,
-            connectorConnected = connected
+            connectorConnected = connected,
+            vercelMutationAuthorized = vercelMutationAuthorized
         )
 
         return when (decision) {
