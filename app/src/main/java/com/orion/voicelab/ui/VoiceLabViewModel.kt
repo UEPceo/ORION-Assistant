@@ -198,6 +198,8 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     private val connectorPermissionManager = com.orion.voicelab.connectors.ConnectorPermissionManager()
     @Volatile private var lastConnectorRepository: String? = null
     @Volatile private var pendingConnectorInputAction: com.orion.voicelab.connectors.ConnectorAction? = null
+    @Volatile private var pendingVercelAuthorizationMessage: String? = null
+    @Volatile private var pendingVercelMutationPermit: com.orion.voicelab.connectors.VercelMutationPermit? = null
     private val database = OrionDatabase.getInstance(appContext)
     private val conversationRepository = ConversationRepository(database.conversationDao())
     private val memoryRepository = MemoryRepository(database.memoryDao())
@@ -2183,23 +2185,36 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     }
 
     private suspend fun handleVoiceTurnCommand(userText: String): String? {
+        if (com.orion.voicelab.connectors.VercelChangeAuthorization.isExplicitlyAuthorized(userText)) {
+            connectorPermissionManager.cancel()
+            pendingVercelMutationPermit = null
+            pendingVercelAuthorizationMessage = userText
+            return "Autorización Vercel recibida. Indica ahora una única operación concreta; todavía no se ha ejecutado ningún cambio."
+        }
+        val authorizationMessageForNextAction = pendingVercelAuthorizationMessage.also {
+            pendingVercelAuthorizationMessage = null
+        }
         val pendingConfirmation = connectorPermissionManager.pendingAction()
         if (pendingConfirmation != null) {
             val normalized = userText.trim().lowercase()
             if (normalized in setOf("sí", "si", "sí, confirma", "si confirma", "confirmo", "adelante", "hazlo")) {
                 val confirmed = connectorPermissionManager.confirm(userText) ?: return "La confirmación ha caducado. Solicita de nuevo la operación."
+                val permit = pendingVercelMutationPermit.also { pendingVercelMutationPermit = null }
                 val result = connectorRuntime.dispatcher.dispatch(
                     action = confirmed,
                     userRequestedExactAction = true,
-                    userConfirmed = true
+                    userConfirmed = true,
+                    vercelMutationPermit = permit
                 )
                 return connectorResultText(result)
             }
             if (normalized in setOf("no", "cancelar", "cancela", "no, cancelar", "olvídalo", "olvidalo")) {
                 connectorPermissionManager.cancel()
+                pendingVercelMutationPermit = null
                 return "Acción externa cancelada. No se ha realizado ningún cambio."
             }
             connectorPermissionManager.cancel()
+            pendingVercelMutationPermit = null
         }
 
         pendingConnectorInputAction?.let { pending ->
@@ -2251,10 +2266,16 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         ConnectorVoiceIntentRouter.route(userText, lastConnectorRepository)?.let { routed ->
             val repository = routed.action.arguments["repository"]
             if (!repository.isNullOrBlank()) lastConnectorRepository = repository
+            val vercelPermit = authorizationMessageForNextAction?.let { authorizationMessage ->
+                com.orion.voicelab.connectors.VercelChangeAuthorization.issuePermit(
+                    authorizationMessage = authorizationMessage,
+                    action = routed.action
+                )
+            }
             val result = connectorRuntime.dispatcher.dispatch(
                 action = routed.action,
                 userRequestedExactAction = routed.userRequestedExactAction,
-                vercelMutationAuthorized = VercelChangeAuthorization.isExplicitlyAuthorized(userText)
+                vercelMutationPermit = vercelPermit
             )
             when (result) {
                 is ConnectorResult.Success -> return result.summary
@@ -2263,6 +2284,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     return result.prompt
                 }
                 is ConnectorResult.ConfirmationRequired -> {
+                    pendingVercelMutationPermit = vercelPermit
                     connectorPermissionManager.request(result.action)
                     return result.prompt
                 }
