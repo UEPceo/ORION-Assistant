@@ -53,6 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.connectors.AndroidKeystoreConnectorCredentialStore
 import com.orion.voicelab.connectors.ConnectorDescriptor
+import com.orion.voicelab.connectors.ConnectorAction
+import com.orion.voicelab.connectors.ConnectorRisk
 import com.orion.voicelab.connectors.SocialBrokerApiClient
 import com.orion.voicelab.connectors.SocialBrokerConnectionEvents
 import com.orion.voicelab.connectors.SocialBrokerProvider
@@ -354,7 +356,8 @@ fun ConnectorsSectionScreen(
                 SocialConnectorCard(
                     connector = connector,
                     provider = SocialBrokerProvider.valueOf(connector.id.name),
-                    api = socialBroker
+                    api = socialBroker,
+                    viewModel = viewModel
                 )
             } else {
                 ConnectorProviderCard(connector)
@@ -616,7 +619,8 @@ private fun SocialPublishingSecurityCard() {
 private fun SocialConnectorCard(
     connector: ConnectorDescriptor,
     provider: SocialBrokerProvider,
-    api: SocialBrokerApiClient
+    api: SocialBrokerApiClient,
+    viewModel: VoiceLabViewModel
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -691,7 +695,7 @@ private fun SocialConnectorCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        SocialPublishControls(provider = provider, accountId = account.id, api = api)
+                        SocialPublishControls(provider = provider, accountId = account.id, api = api, viewModel = viewModel)
                     }
                 }
             }
@@ -761,7 +765,8 @@ private fun SocialConnectorCard(
 private fun SocialPublishControls(
     provider: SocialBrokerProvider,
     accountId: String,
-    api: SocialBrokerApiClient
+    api: SocialBrokerApiClient,
+    viewModel: VoiceLabViewModel
 ) {
     val scope = rememberCoroutineScope()
     var text by remember(accountId) { mutableStateOf("") }
