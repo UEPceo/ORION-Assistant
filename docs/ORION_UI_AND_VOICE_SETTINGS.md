@@ -80,3 +80,10 @@ La pantalla Ajustes presenta primero las opciones de uso cotidiano:
 Las opciones técnicas y de mantenimiento se agrupan bajo el control plegable «Ajustes avanzados»: motor neuronal remoto, perfiles de modelos, planes y ejecuciones, revisión de conocimiento, búsqueda semántica, configuración multimedia, alarmas exactas, mantenimiento y diagnóstico. Las opciones existentes se conservan; solo cambia su jerarquía y visibilidad inicial.
 
 La pantalla Más se limita a destinos con etiquetas breves: Conversaciones, Memoria, Conectores, Contactos y llamadas, y Laboratorio y diagnóstico. Se eliminan subtítulos persistentes y explicaciones redundantes de la navegación. Los estados operativos, errores, permisos y confirmaciones necesarios permanecen visibles donde se ejecutan las acciones.
+
+
+## Preset de voz con ritmo pausado (2026-11-29)
+
+Se añade «Estilo Rajoy · voz genérica» al selector básico de voz. Reutiliza el speaker masculino español Sharvard ya incluido y aplica una velocidad de síntesis de 0,88x. No incorpora una grabación, modelo clonado ni reproducción de la voz real de Mariano Rajoy; el nombre identifica únicamente el estilo de ritmo solicitado. No requiere descarga adicional y conserva la selección mediante la preferencia de voz existente.
+
+La selección de velocidad queda acotada en el motor TTS (0,75x–1,25x) para impedir valores fuera del rango previsto. La voz comparte el modelo base con Sharvard masculina, por lo que cambiar entre ambas no fuerza una descarga ni una recarga innecesaria del modelo.
