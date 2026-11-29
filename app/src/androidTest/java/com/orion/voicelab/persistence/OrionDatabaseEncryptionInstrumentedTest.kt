@@ -89,6 +89,35 @@ class OrionDatabaseEncryptionInstrumentedTest {
         assertFalse(temporaryFile.exists())
     }
 
+    @Test fun runningLegacyMigrationAgainOnEncryptedDatabaseIsIdempotent() {
+        val legacy = SQLiteDatabase.openOrCreateDatabase(databaseFile, null)
+        legacy.execSQL("CREATE TABLE sample (value TEXT NOT NULL)")
+        legacy.execSQL("INSERT INTO sample(value) VALUES ('preserved')")
+        legacy.close()
+
+        val passphrase = OrionDatabaseEncryption.getOrCreatePassphrase(context)
+        OrionDatabaseEncryption.encryptLegacyDatabaseIfNeeded(context, passphrase)
+        val firstEncryptedHeader = databaseFile.inputStream().use { input ->
+            ByteArray(16).also { input.read(it) }
+        }
+
+        OrionDatabaseEncryption.encryptLegacyDatabaseIfNeeded(context, passphrase)
+        val secondEncryptedHeader = databaseFile.inputStream().use { input ->
+            ByteArray(16).also { input.read(it) }
+        }
+        assertFalse(hasPlainSqliteHeader(databaseFile))
+        assertEquals(firstEncryptedHeader.toList(), secondEncryptedHeader.toList())
+
+        CipherDatabase.openDatabase(
+            databaseFile.absolutePath, passphrase, null, CipherDatabase.OPENREADWRITE, null
+        ).use { db ->
+            db.rawQuery("SELECT value FROM sample", null).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("preserved", cursor.getString(0))
+            }
+        }
+    }
+
     @Test fun interruptedSwapRecoversVerifiedEncryptedTemporaryDatabase() {
         val passphrase = OrionDatabaseEncryption.getOrCreatePassphrase(context)
         val temporary = CipherDatabase.openDatabase(
