@@ -236,6 +236,35 @@ object MemoryCandidateExtractor {
 }
 
 object MemorySelector {
+    /**
+     * Small freshness prior applied only after topical relevance is established.
+     * Active projects/routines decay faster than durable preferences and identity facts.
+     * Unknown/future timestamps are neutral.
+     */
+    internal fun freshnessBonus(category: MemoryCategory, updatedAtMs: Long, nowMs: Long): Double {
+        if (updatedAtMs <= 0L || updatedAtMs > nowMs) return 0.0
+        val ageDays = (nowMs - updatedAtMs).toDouble() / (24.0 * 60.0 * 60.0 * 1000.0)
+        return when (category) {
+            MemoryCategory.PROJECT -> when {
+                ageDays <= 7 -> 1.25
+                ageDays <= 30 -> 0.8
+                ageDays <= 90 -> 0.2
+                ageDays <= 180 -> -0.35
+                else -> -0.75
+            }
+            MemoryCategory.ROUTINE -> when {
+                ageDays <= 30 -> 0.8
+                ageDays <= 120 -> 0.35
+                ageDays <= 365 -> 0.0
+                else -> -0.4
+            }
+            MemoryCategory.PREFERENCE -> if (ageDays <= 90) 0.3 else 0.0
+            MemoryCategory.DECISION -> if (ageDays <= 180) 0.15 else 0.0
+            MemoryCategory.IDENTITY, MemoryCategory.GENERAL -> 0.0
+        }
+    }
+
+
 
     private val projectCues = setOf("proyecto", "codigo", "app", "orion", "modelo", "trabajo", "desarrollo", "tarea")
     private val routineCues = setOf("rutina", "habito", "manana", "noche", "horario", "desayuno", "entreno", "dia", "siempre")
