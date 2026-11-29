@@ -93,15 +93,24 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - Inspección ELF del APK: en `arm64-v8a` y `x86_64`, `libonnxruntime.so`, `libonnxruntime4j_jni.so` y `libsherpa-onnx-jni.so` declaran `VERS_1.28.2`; `libonnxruntime.so` exporta `OrtGetApiBase@@VERS_1.28.2`.
 - APK de depuración validado (SHA-256 `edb366d0c940b4f579254a89272e9b67cf056d155c87cc3ca8f9f8527a06f04e`). La prueba física en el Samsung sigue pendiente: cargar Moonshine, activar el micrófono, transcribir, detener y repetir.
 
-## Instrumentación de carga ASR/VAD (siguiente corrección)
+## Instrumentación de carga ASR/VAD y robustez JNI (integrada; validación física pendiente)
 
-- La carga de Moonshine y la carga de Silero VAD se miden por separado con reloj monotónico.
+- PR #104 integrada en `main` (merge commit `912c8df09e4967135dca7ef83e1b68ecb3e14a64`). La carga de Moonshine y la carga de Silero VAD se miden por separado con reloj monotónico.
 - El tiempo agregado de carga sigue conservándose para no romper los informes existentes.
 - Se añade un evento privado `VOICE` `event=model_load` con `moonshine_ms` y `silero_vad_ms`; el informe de diagnóstico podrá distinguir qué inicialización consume tiempo.
 - No se cambia el proveedor, número de hilos, parámetros VAD ni el comportamiento de captura. Es instrumentación de bajo riesgo para medir antes de optimizar.
+- CI del HEAD PR #104 `1c41d94115e9d7d7c173c7be80673e1378886690`: Unit/Robolectric, R8/JNI, APK debug y checks aislados completados con éxito (quality run `46310663280`, APK run `46310663263`, isolated checks `46310663241`).
 
 - La misma instrumentación registra eventos de captura iniciada/detenida, frases reconocidas (solo duración, latencia y longitud; nunca el texto ni el audio) y errores recuperables. Esto permite saber si una sesión llegó a capturar audio y si el ASR devolvió frases, sin introducir contenido privado en el informe.
 
 - Se registra si el dispositivo ofrece AEC y Noise Suppressor y el ID de sesión de AudioRecord. No se activan los efectos en esta fase: el motor principal usa `VOICE_RECOGNITION` y cambiar la ruta/procesamiento antes de medir podría degradar ASR o introducir regresiones. La activación queda condicionada a pruebas A/B de voz real.
 
 - El motor de voz captura explícitamente `LinkageError` durante la inicialización de ASR/VAD, la decodificación y la liberación de recursos nativos; lo convierte en un error operativo visible, en lugar de dejar que un fallo JNI recuperable mate el proceso desde un hilo de trabajo. No puede interceptar fallos nativos fatales como SIGSEGV; esos siguen dependiendo de `ApplicationExitInfo` y los diagnósticos del sistema.
+
+## Descarga inicial y presión de memoria: auditoría de estado
+
+- La descarga automática ya existe: `VoiceLabViewModel.init` llama a `ensureInitialModelsDownloaded()`, que comprueba ASR/TTS/LLM y lanza la instalación secuencial si falta alguno. Hay progreso, pausa, reanudación manual y descargas parciales reanudables. `activa=false` en el informe representa que el job no estaba ejecutándose en el instante de captura; no es un interruptor de configuración. Si los modelos no estaban completos, debe revisarse `error` y repetirse la prueba de instalación limpia con red disponible.
+- Android `onTrimMemory` y `onLowMemory` ya se registran en `OrionCrashDiagnostics`; el dispatcher difiere y agrupa callbacks. `ModelMemoryPressurePolicy` evita liberar modelos durante llamada/inferencia activa y libera cuando hay RAM baja o presión de fondo/crítica. Las pruebas unitarias cubren estos invariantes. No cambiar el umbral de 700 MB sin medición física.
+- PR #103 integrada en `main` (merge commit `13e6c7ac66dcedfc1ff2a18cfc7bf62774c1d865`) simplificó «Más» y «Ajustes» mediante divulgación progresiva; las opciones técnicas siguen disponibles en «Ajustes avanzados».
+- La GPU/Vulkan detectada por el dispositivo no implica backend disponible en ORION. El wrapper llama.cpp 0.4.0 sigue CPU-only; Vulkan/OpenCL/LiteRT-LM requieren prototipo separado, artefactos fijados y benchmark real. No activar un backend experimental antes de estabilizar voz.
+
