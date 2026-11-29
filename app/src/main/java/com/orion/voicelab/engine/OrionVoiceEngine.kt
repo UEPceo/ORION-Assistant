@@ -5,6 +5,8 @@ import android.content.res.AssetManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import android.os.Process
 import android.os.SystemClock
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
@@ -38,6 +40,8 @@ class OrionVoiceEngine {
     interface Listener {
         fun onStartupStage(stage: String)
         fun onModelsLoaded(loadTimeMs: Long)
+        fun onModelLoadMetrics(recognizerLoadMs: Long, vadLoadMs: Long) {}
+        fun onCaptureCapabilities(audioSessionId: Int, aecAvailable: Boolean, nsAvailable: Boolean) {}
         fun onListeningStarted()
         fun onSpeechStateChanged(detected: Boolean)
         fun onAudioLevel(level: Float)
@@ -78,10 +82,14 @@ class OrionVoiceEngine {
                 listener.onStartupStage("Cargando reconocedor Moonshine (memoria nativa)…")
                 val loadStart = SystemClock.elapsedRealtime()
                 activeRecognizer = createRecognizer(modelDirectory)
+                val recognizerLoadMs = SystemClock.elapsedRealtime() - loadStart
                 recognizer = activeRecognizer
                 listener.onStartupStage("Inicializando detector de voz Silero…")
+                val vadLoadStart = SystemClock.elapsedRealtime()
                 vad = createVad(assets)
-                val loadTimeMs = SystemClock.elapsedRealtime() - loadStart
+                val vadLoadMs = SystemClock.elapsedRealtime() - vadLoadStart
+                val loadTimeMs = recognizerLoadMs + vadLoadMs
+                listener.onModelLoadMetrics(recognizerLoadMs, vadLoadMs)
                 listener.onModelsLoaded(loadTimeMs)
 
                 listener.onStartupStage("Preparando captura de micrófono…")
@@ -103,6 +111,11 @@ class OrionVoiceEngine {
                     "No se pudo inicializar el micrófono"
                 }
                 recorder = audioRecord
+                listener.onCaptureCapabilities(
+                    audioSessionId = audioRecord.audioSessionId,
+                    aecAvailable = runCatching { AcousticEchoCanceler.isAvailable() }.getOrDefault(false),
+                    nsAvailable = runCatching { NoiseSuppressor.isAvailable() }.getOrDefault(false)
+                )
                 if (destroyed) return@thread
 
                 listener.onStartupStage("Activando micrófono…")
@@ -114,16 +127,18 @@ class OrionVoiceEngine {
                 captureLoop(audioRecord, vad, activeRecognizer, listener)
             } catch (e: OutOfMemoryError) {
                 listener.onError("Memoria insuficiente al iniciar la voz. Cierra otras apps y vuelve a intentarlo.")
+            } catch (e: LinkageError) {
+                listener.onError("Error de enlace nativo al iniciar la voz: ${e.javaClass.simpleName}: ${e.message ?: "biblioteca incompatible o no disponible"}")
             } catch (e: SecurityException) {
                 listener.onError("Permiso de micrófono requerido: ${e.message ?: "denegado"}")
             } catch (e: Exception) {
                 listener.onError("${e.javaClass.simpleName}: ${e.message ?: "error desconocido"}")
             } finally {
                 running.set(false)
-                try { audioRecord?.stop() } catch (_: Exception) {}
-                try { audioRecord?.release() } catch (_: Exception) {}
+                try { audioRecord?.stop() } catch (_: Exception) {} catch (_: LinkageError) {}
+                try { audioRecord?.release() } catch (_: Exception) {} catch (_: LinkageError) {}
                 recorder = null
-                try { vad?.release() } catch (_: Exception) {}
+                try { vad?.release() } catch (_: Exception) {} catch (_: LinkageError) {}
                 val toRelease = activeRecognizer ?: recognizer
                 recognizer = null
                 releaseRecognizerAfterPendingWork(toRelease, shutdownOnComplete = destroyed)
@@ -266,8 +281,10 @@ class OrionVoiceEngine {
                         val decodeMs = SystemClock.elapsedRealtime() - t0
                         listener.onTranscriptReady(text, audioMs, decodeMs)
                     } finally {
-                        try { stream.release() } catch (_: Exception) {}
+                        try { stream.release() } catch (_: Exception) {} catch (_: LinkageError) {}
                     }
+                } catch (e: LinkageError) {
+                    listener.onError("Error de enlace nativo durante el reconocimiento: ${e.javaClass.simpleName}: ${e.message ?: "biblioteca incompatible"}")
                 } catch (e: Exception) {
                     listener.onError("Error de reconocimiento: ${e.message ?: "desconocido"}")
                 }
@@ -283,7 +300,7 @@ class OrionVoiceEngine {
     ) {
         try {
             asrExecutor.execute {
-                try { toRelease?.release() } catch (_: Exception) {}
+                try { toRelease?.release() } catch (_: Exception) {} catch (_: LinkageError) {}
                 if (shutdownOnComplete) {
                     asrExecutor.shutdown()
                 }

@@ -126,6 +126,13 @@ object OrionCrashDiagnostics {
         record(context.applicationContext, "STARTUP", "component=$component stage=$stage")
     }
 
+    /** Records privacy-safe voice telemetry; transcript text and audio samples are never stored. */
+    fun recordVoiceEvent(context: Context, event: String, details: String = "") {
+        val safeEvent = event.take(80).replace(Regex("[^a-zA-Z0-9_.-]"), "_")
+        val safeDetails = details.take(500).replace(Regex("[\\r\\n]"), " ")
+        record(context.applicationContext, "VOICE", "event=$safeEvent $safeDetails".trim())
+    }
+
     /** Records a recoverable runtime error with a stable event identifier and full technical cause. */
     fun recordOperationalError(
         context: Context,

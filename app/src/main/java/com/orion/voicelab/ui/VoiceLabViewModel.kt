@@ -3288,6 +3288,22 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     _uiState.update { it.copy(statusMessage = stage) }
                 }
 
+                override fun onModelLoadMetrics(recognizerLoadMs: Long, vadLoadMs: Long) {
+                    OrionCrashDiagnostics.recordVoiceEvent(
+                        appContext,
+                        "model_load",
+                        "moonshine_ms=$recognizerLoadMs silero_vad_ms=$vadLoadMs"
+                    )
+                }
+
+                override fun onCaptureCapabilities(audioSessionId: Int, aecAvailable: Boolean, nsAvailable: Boolean) {
+                    OrionCrashDiagnostics.recordVoiceEvent(
+                        appContext,
+                        "audio_effect_capabilities",
+                        "source=VOICE_RECOGNITION session_id=$audioSessionId aec_available=$aecAvailable ns_available=$nsAvailable aec_attached=false ns_attached=false"
+                    )
+                }
+
                 override fun onModelsLoaded(loadTimeMs: Long) {
                     val begin = DeviceMetrics.snapshot(appContext, appContext.filesDir)
                     _uiState.update {
@@ -3304,6 +3320,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 override fun onListeningStarted() {
+                    OrionCrashDiagnostics.recordVoiceEvent(appContext, "capture_started")
                     _uiState.update {
                         it.copy(
                             listeningState = ListeningState.LISTENING,
@@ -3339,6 +3356,11 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 override fun onTranscriptReady(text: String, audioMs: Long, decodeMs: Long) {
+                    OrionCrashDiagnostics.recordVoiceEvent(
+                        appContext,
+                        "transcript_ready",
+                        "audio_ms=$audioMs decode_ms=$decodeMs characters=${text.length}"
+                    )
                     _uiState.update { current ->
                         val updatedStats = current.asrStats.withSample(audioMs, decodeMs)
                         val updatedTranscripts = if (text.isNotBlank()) {
@@ -3360,6 +3382,12 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 override fun onError(message: String) {
+                    OrionCrashDiagnostics.recordOperationalError(
+                        appContext,
+                        "VOICE_ASR_RUNTIME",
+                        "voice_lab_asr",
+                        message
+                    )
                     recordError("Lab ASR: $message")
                     _uiState.update {
                         it.copy(
@@ -3373,6 +3401,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 }
 
                 override fun onStopped() {
+                    OrionCrashDiagnostics.recordVoiceEvent(appContext, "capture_stopped")
                     stopMetricsTicker()
                     val finish = try {
                         DeviceMetrics.snapshot(appContext, appContext.filesDir)
