@@ -72,6 +72,10 @@ export class MemoryBrokerRepository {
   }
   async deleteDraft(id) { this.publishDrafts.delete(id); }
   async saveApproval(value) { this.publishApprovals.set(value.id, structuredClone(value)); }
+  async getApproval(id) {
+    const value = this.publishApprovals.get(id);
+    return value ? structuredClone(value) : null;
+  }
   async consumeApproval(id) {
     const value = this.publishApprovals.get(id);
     this.publishApprovals.delete(id);
