@@ -606,10 +606,12 @@ private fun SocialConnectorCard(
     val lifecycleOwner = LocalLifecycleOwner.current
     var accounts by remember(provider) { mutableStateOf(emptyList<com.orion.voicelab.connectors.SocialBrokerAccount>()) }
     var busy by remember(provider) { mutableStateOf(false) }
+    var configured by remember(provider) { mutableStateOf(false) }
     var status by remember(provider) { mutableStateOf("Comprobando configuración…") }
 
     val refresh: suspend () -> Unit = {
-        if (!api.isConfigured()) {
+        configured = api.isConfigured()
+        if (!configured) {
             accounts = emptyList()
             status = "Servicio OAuth pendiente de configurar."
         } else {
@@ -709,7 +711,7 @@ private fun SocialConnectorCard(
                             busy = false
                         }
                     },
-                    enabled = !busy && runCatching { api.isConfigured() }.getOrDefault(false),
+                    enabled = !busy && configured,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Conectar \${connector.displayName}")
