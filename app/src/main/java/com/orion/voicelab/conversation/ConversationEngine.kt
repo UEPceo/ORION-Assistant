@@ -479,44 +479,73 @@ class ConversationEngine internal constructor(
                 var totalTtsMs = 0L
                 var totalSynthAudioMs = 0L
 
+                val playbackFailureReported = AtomicBoolean(false)
                 val ttsConsumer = async(ioDispatcher) {
                     var sessionBegun = false
                     for (sentence in sentenceChannel) {
                         if (!callActive.get() ||
                             callSessionEpoch.get() != sessionEpoch ||
-                            turnGeneration.get() != myGeneration
+                            turnGeneration.get() != myGeneration ||
+                            playbackFailureReported.get()
                         ) {
                             break
                         }
                         val synthResult = speechSynthesizer.synthesize(sentence) { pcmChunk, sr ->
                             if (!callActive.get() ||
                                 callSessionEpoch.get() != sessionEpoch ||
-                                turnGeneration.get() != myGeneration
+                                turnGeneration.get() != myGeneration ||
+                                playbackFailureReported.get()
                             ) {
                                 false
                             } else {
-                                if (!sessionBegun) {
-                                    sessionBegun = true
-                                    playbackEngine.beginSession(sr)
+                                try {
+                                    if (!sessionBegun) {
+                                        playbackEngine.beginSession(sr)
+                                        sessionBegun = true
+                                    }
+                                    val wrote = playbackEngine.writeSamples(pcmChunk, sr)
+                                    if (wrote && firstAudioStartMs < 0L) {
+                                        val now = clockMs()
+                                        firstAudioClockMs = now
+                                        firstAudioStartMs = now - speechEndedMs
+                                        updateState(ConversationState.SPEAKING, "ORION está hablando…")
+                                    } else if (!wrote &&
+                                        callActive.get() &&
+                                        callSessionEpoch.get() == sessionEpoch &&
+                                        turnGeneration.get() == myGeneration &&
+                                        playbackFailureReported.compareAndSet(false, true)
+                                    ) {
+                                        callbacks?.onErrorRecorded(
+                                            "Falló la salida de audio (AudioTrack). La respuesta se conserva en texto."
+                                        )
+                                    }
+                                    wrote
+                                } catch (error: Exception) {
+                                    if (callActive.get() &&
+                                        callSessionEpoch.get() == sessionEpoch &&
+                                        turnGeneration.get() == myGeneration &&
+                                        playbackFailureReported.compareAndSet(false, true)
+                                    ) {
+                                        callbacks?.onErrorRecorded(
+                                            "No se pudo iniciar/reproducir audio: ${error.message ?: error.javaClass.simpleName}. La respuesta se conserva en texto."
+                                        )
+                                    }
+                                    false
                                 }
-                                if (firstAudioStartMs < 0L) {
-                                    val now = clockMs()
-                                    firstAudioClockMs = now
-                                    firstAudioStartMs = now - speechEndedMs
-                                    updateState(ConversationState.SPEAKING, "ORION está hablando…")
-                                }
-                                playbackEngine.writeSamples(pcmChunk, sr)
                             }
                         }
                         totalTtsMs += synthResult.synthMs
                         totalSynthAudioMs += synthResult.audioDurationMs
                     }
-                    if (sessionBegun &&
-                        callActive.get() &&
+                    if (callActive.get() &&
                         callSessionEpoch.get() == sessionEpoch &&
                         turnGeneration.get() == myGeneration
                     ) {
-                        playbackEngine.finishSessionGracefully()
+                        if (playbackFailureReported.get()) {
+                            playbackEngine.stopImmediately()
+                        } else if (sessionBegun) {
+                            playbackEngine.finishSessionGracefully()
+                        }
                     }
                 }
 
