@@ -7,8 +7,8 @@ import org.junit.Test
 
 class ModelMemoryPressurePolicyTest {
     @Test
-    fun healthyForegroundDoesNotReleaseModels() {
-        assertFalse(
+    fun uiHiddenReleasesIdleModelsToAvoidKeepingNativeModelsInBackground() {
+        assertTrue(
             ModelMemoryPressurePolicy.shouldReleaseModels(
                 trimLevel = ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN,
                 availableRamMb = 2_000,
