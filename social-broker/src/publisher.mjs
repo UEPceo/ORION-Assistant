@@ -177,7 +177,7 @@ export class SocialPublishingService {
   }
 
   async publishFacebook(pageId, accessToken, content) {
-    const url = new URL(\`https://graph.facebook.com/v27.0/\${encodeURIComponent(pageId)}/feed\`);
+    const url = new URL(`https://graph.facebook.com/v27.0/${encodeURIComponent(pageId)}/feed`);
     const body = new URLSearchParams({ message: content.text, access_token: accessToken });
     if (content.linkUrl) body.set("link", content.linkUrl);
     const result = await this.requestJson(url, {
@@ -189,22 +189,22 @@ export class SocialPublishingService {
     return {
       status: "PUBLISHED",
       externalId: result.id,
-      canonicalUrl: \`https://www.facebook.com/\${encodeURIComponent(result.id)}\`,
+      canonicalUrl: `https://www.facebook.com/${encodeURIComponent(result.id)}`,
       message: "Publicación creada en la página."
     };
   }
 
   async publishInstagram(igUserId, accessToken, content) {
-    const base = \`https://graph.instagram.com/v27.0/\${encodeURIComponent(igUserId)}\`;
+    const base = `https://graph.instagram.com/v27.0/${encodeURIComponent(igUserId)}`;
     const createBody = new URLSearchParams({ caption: content.caption || "" });
     if (content.type === "IMAGE") createBody.set("image_url", content.mediaUrl);
     else {
       createBody.set("media_type", "REELS");
       createBody.set("video_url", content.mediaUrl);
     }
-    const container = await this.requestJson(\`\${base}/media\`, {
+    const container = await this.requestJson(`${base}/media`, {
       method: "POST",
-      headers: { authorization: \`Bearer \${accessToken}\`, "content-type": "application/x-www-form-urlencoded" },
+      headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/x-www-form-urlencoded" },
       body: createBody
     });
     if (!container.id) throw new ProviderApiError(502, "missing_container_id");
@@ -212,8 +212,8 @@ export class SocialPublishingService {
     let finished = false;
     for (let attempt = 0; attempt < 20; attempt++) {
       const status = await this.requestJson(
-        \`https://graph.instagram.com/v27.0/\${encodeURIComponent(container.id)}?fields=status_code\`,
-        { method: "GET", headers: { authorization: \`Bearer \${accessToken}\` } }
+        `https://graph.instagram.com/v27.0/${encodeURIComponent(container.id)}?fields=status_code`,
+        { method: "GET", headers: { authorization: `Bearer ${accessToken}` } }
       );
       if (status.status_code === "FINISHED") { finished = true; break; }
       if (status.status_code === "ERROR" || status.status_code === "EXPIRED") {
@@ -223,15 +223,15 @@ export class SocialPublishingService {
     }
     if (!finished) throw new Error("Instagram media processing outcome is not yet confirmed.");
 
-    const published = await this.requestJson(\`\${base}/media_publish\`, {
+    const published = await this.requestJson(`${base}/media_publish`, {
       method: "POST",
-      headers: { authorization: \`Bearer \${accessToken}\`, "content-type": "application/x-www-form-urlencoded" },
+      headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ creation_id: container.id })
     });
     if (!published.id) throw new ProviderApiError(502, "missing_media_id");
     const details = await this.requestJson(
-      \`https://graph.instagram.com/v27.0/\${encodeURIComponent(published.id)}?fields=id,permalink\`,
-      { method: "GET", headers: { authorization: \`Bearer \${accessToken}\` } }
+      `https://graph.instagram.com/v27.0/${encodeURIComponent(published.id)}?fields=id,permalink`,
+      { method: "GET", headers: { authorization: `Bearer ${accessToken}` } }
     );
     return {
       status: "PUBLISHED",
@@ -244,7 +244,7 @@ export class SocialPublishingService {
   async publishTikTok(accessToken, content) {
     const creator = await this.requestJson("https://open.tiktokapis.com/v2/post/publish/creator_info/query/", {
       method: "POST",
-      headers: { authorization: \`Bearer \${accessToken}\`, "content-type": "application/json; charset=UTF-8" },
+      headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json; charset=UTF-8" },
       body: "{}"
     });
     const allowed = creator.data?.privacy_level_options || [];
@@ -253,7 +253,7 @@ export class SocialPublishingService {
     }
     const result = await this.requestJson("https://open.tiktokapis.com/v2/post/publish/video/init/", {
       method: "POST",
-      headers: { authorization: \`Bearer \${accessToken}\`, "content-type": "application/json; charset=UTF-8" },
+      headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json; charset=UTF-8" },
       body: JSON.stringify({
         post_info: {
           title: content.title,
@@ -286,7 +286,7 @@ export class SocialPublishingService {
       method: "POST",
       redirect: "error",
       headers: {
-        authorization: \`Bearer \${accessToken}\`,
+        authorization: `Bearer ${accessToken}`,
         "content-type": "application/json; charset=UTF-8",
         "x-upload-content-type": content.mimeType
       },
@@ -316,7 +316,7 @@ export class SocialPublishingService {
     return {
       status: "PUBLISHED",
       externalId: result.id,
-      canonicalUrl: \`https://www.youtube.com/watch?v=\${encodeURIComponent(result.id)}\`,
+      canonicalUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(result.id)}`,
       message: "Vídeo subido al canal de YouTube."
     };
   }
