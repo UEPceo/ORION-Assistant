@@ -768,7 +768,7 @@ private fun SocialConnectorCard(
             onDismissRequest = { if (!busy) showDisconnectConfirmation = false },
             title = { Text("Desconectar cuenta") },
             text = {
-                Text("Se desconectará ${accounts.firstOrNull()?.displayName ?: connector.displayName} de ${connector.displayName}. La acción eliminará la sesión local de ORION.")
+                Text("Se desconectará ${accounts.firstOrNull()?.displayName ?: connector.displayName} de ${connector.displayName}. Si quedan otras cuentas, ORION mantendrá su sesión; si no, eliminará la sesión local.")
             },
             confirmButton = {
                 TextButton(
@@ -790,9 +790,14 @@ private fun SocialConnectorCard(
                                 if (result !is ConnectorResult.Success) {
                                     throw IllegalStateException((result as? ConnectorResult.Failure)?.safeMessage ?: "No se pudo desconectar la cuenta.")
                                 }
-                            }.onSuccess {
-                                accounts = emptyList()
-                                status = "Cuenta desconectada. Para volver a conectar, inicia una nueva autorización."
+                                runCatchingCancellable { api.listAccounts(provider) }.getOrDefault(emptyList())
+                            }.onSuccess { remainingAccounts ->
+                                accounts = remainingAccounts
+                                status = if (remainingAccounts.isEmpty()) {
+                                    "Cuenta desconectada."
+                                } else {
+                                    "Cuenta desconectada. Se mantienen ${remainingAccounts.size} destinos conectados."
+                                }
                                 SocialBrokerConnectionEvents.notifyChanged(provider)
                                 showDisconnectConfirmation = false
                             }.onFailure {
