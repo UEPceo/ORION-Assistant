@@ -100,3 +100,5 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - El tiempo agregado de carga sigue conservándose para no romper los informes existentes.
 - Se añade un evento privado `STARTUP` `component=voice_model_timing` con `moonshine_ms` y `silero_vad_ms`; el informe de diagnóstico podrá distinguir qué inicialización consume tiempo.
 - No se cambia el proveedor, número de hilos, parámetros VAD ni el comportamiento de captura. Es instrumentación de bajo riesgo para medir antes de optimizar.
+
+- La misma instrumentación registra eventos de captura iniciada/detenida, frases reconocidas (solo duración, latencia y longitud; nunca el texto ni el audio) y errores recuperables. Esto permite saber si una sesión llegó a capturar audio y si el ASR devolvió frases, sin introducir contenido privado en el informe.
