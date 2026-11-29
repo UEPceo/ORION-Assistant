@@ -155,8 +155,7 @@ private enum class OrionTab {
 }
 
 private enum class MicPermissionTarget {
-    CALL,
-    LAB
+    CALL
 }
 
 @Composable
@@ -234,7 +233,6 @@ fun OrionVoiceLabScreen(
         if (granted) {
             when (pendingPermissionTarget) {
                 MicPermissionTarget.CALL -> viewModel.startCall()
-                MicPermissionTarget.LAB -> viewModel.startListening()
             }
         } else {
             viewModel.onPermissionDenied()
@@ -323,10 +321,6 @@ fun OrionVoiceLabScreen(
             pendingPermissionTarget = target
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
-    }
-
-    val onStartLabClicked: () -> Unit = {
-        requestMicAndRun(MicPermissionTarget.LAB) { viewModel.startListening() }
     }
 
     val onStartCallClicked: () -> Unit = {
@@ -560,29 +554,10 @@ fun OrionVoiceLabScreen(
                         }
 
                         OrionTab.LAB -> {
-                            if (isWide) {
-                                WideVoiceLabLayout(
-                                    state = state,
-                                    audioLevelFlow = viewModel.audioLevel,
-                                    onDownloadClick = viewModel::downloadModel,
-                                    onStartClick = onStartLabClicked,
-                                    onStopClick = viewModel::stopListening,
-                                    onMeasureClick = viewModel::refreshMetrics,
-                                    onCopyReportClick = onCopyReportClicked,
-                                    onClearClick = viewModel::resetMeasurements
-                                )
-                            } else {
-                                CompactVoiceLabLayout(
-                                    state = state,
-                                    audioLevelFlow = viewModel.audioLevel,
-                                    onDownloadClick = viewModel::downloadModel,
-                                    onStartClick = onStartLabClicked,
-                                    onStopClick = viewModel::stopListening,
-                                    onMeasureClick = viewModel::refreshMetrics,
-                                    onCopyReportClick = onCopyReportClicked,
-                                    onClearClick = viewModel::resetMeasurements
-                                )
-                            }
+                            OrionConversationDiagnosticsScreen(
+                                state = state,
+                                onCopyReport = onCopyReportClicked
+                            )
                         }
 
                         OrionTab.MORE -> {
@@ -2150,3 +2125,43 @@ private fun TranscriptCard(entry: TranscriptEntry) {
     }
 }
 
+
+
+@Composable
+private fun OrionConversationDiagnosticsScreen(
+    state: VoiceLabUiState,
+    onCopyReport: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "Diagnóstico de conversación",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Text(
+            text = "Este informe se alimenta automáticamente de las conversaciones reales con ORION. No inicia el micrófono ni crea sesiones de prueba.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OrionTelemetryPanel(state = state)
+        OrionDiagnosticsPanel(state = state)
+        OutlinedButton(
+            onClick = onCopyReport,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.ContentCopy,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Exportar informe de diagnóstico")
+        }
+    }
+}
