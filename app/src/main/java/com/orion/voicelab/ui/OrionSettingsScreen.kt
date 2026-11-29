@@ -226,6 +226,8 @@ fun OrionSettingsScreen(
             Text("Cada propuesta requiere revisión humana. Los fallos heurísticos se etiquetan como hipótesis; una tarea solo se considera completada tras diff revisado, pruebas y CI del commit exacto.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
+        OrionSelfRepairSection(state = state)
+
         val remoteSettings = remember(context) { com.orion.voicelab.llm.RemoteInferenceSettings.read(context) }
         var remoteEnabled by remember { mutableStateOf(remoteSettings.enabled) }
         var remoteMode by remember { mutableStateOf(remoteSettings.mode) }
