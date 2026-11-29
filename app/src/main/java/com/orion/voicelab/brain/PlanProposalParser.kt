@@ -18,7 +18,11 @@ object PlanProposalParser {
         ConnectorId.GMAIL to setOf("search_messages", "get_message", "read_latest_message"),
         ConnectorId.GITHUB to setOf("list_repositories", "get_issue", "list_commits", "list_workflow_runs", "list_files", "list_issues"),
         ConnectorId.GOOGLE_MAPS to setOf("search_place"),
-        ConnectorId.PESCAIA to setOf("search_public", "inspect", "scroll")
+        ConnectorId.PESCAIA to setOf("search_public", "inspect", "scroll"),
+        ConnectorId.INSTAGRAM to setOf("list_accounts", "get_publish_status"),
+        ConnectorId.TIKTOK to setOf("list_accounts", "get_publish_status"),
+        ConnectorId.YOUTUBE to setOf("list_accounts", "get_publish_status"),
+        ConnectorId.FACEBOOK to setOf("list_accounts", "get_publish_status")
     )
     private val supportedWriteOperations = mapOf(
         ConnectorId.PESCAIA to setOf("click", "fill", "select", "submit")
@@ -119,7 +123,11 @@ object PlanProposalParser {
                         ConnectorId.GITHUB to "list_issues" -> setOf("repository")
                         ConnectorId.GOOGLE_MAPS to "search_place" -> setOf("destination")
                         ConnectorId.PESCAIA to "search_public" -> setOf("query")
-                        ConnectorId.PESCAIA to "scroll" -> emptySet()
+                        ConnectorId.PESCAIA to "scroll" -> emptySet(),
+                        ConnectorId.INSTAGRAM to "get_publish_status",
+                        ConnectorId.TIKTOK to "get_publish_status",
+                        ConnectorId.YOUTUBE to "get_publish_status",
+                        ConnectorId.FACEBOOK to "get_publish_status" -> setOf("idempotency_key")
                         else -> emptySet()
                     }
                     val missingArguments = requiredArguments - arguments.keys
