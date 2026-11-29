@@ -45,7 +45,7 @@ class SocialOAuthAuthorizationTest {
     fun acceptsMatchingCallbackOnlyOnce() {
         val request = oauth.begin(config())
         val accepted = oauth.consumeCallback(
-            SocialOAuthProvider.YOUTUBE, request.state, redirect, "authorization-code"
+            SocialOAuthProvider.YOUTUBE, request.state, "$redirect?code=authorization-code&state=${request.state}", "authorization-code"
         )
         assertTrue(accepted is SocialOAuthCallbackResult.Accepted)
         assertEquals(
@@ -66,7 +66,7 @@ class SocialOAuthAuthorizationTest {
             oauth.consumeCallback(SocialOAuthProvider.YOUTUBE, request.state, "https://evil.example/callback", "code")
         )
         assertTrue(
-            oauth.consumeCallback(SocialOAuthProvider.YOUTUBE, request.state, redirect, "code")
+            oauth.consumeCallback(SocialOAuthProvider.YOUTUBE, request.state, "$redirect?code=code&state=${request.state}", "code")
                 is SocialOAuthCallbackResult.Accepted
         )
     }
