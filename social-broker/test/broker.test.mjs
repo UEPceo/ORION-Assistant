@@ -245,3 +245,45 @@ test("session renewal requires the same installation and returns a short-lived s
     error => error.code === "ACCOUNT_NOT_FOUND"
   );
 });
+
+
+test("disconnect scopes account lookup to the authenticated installation", async () => {
+  const repository = new MemoryBrokerRepository();
+  const { encryptJson, sha256 } = await import("../src/crypto.mjs");
+  const ownerId = "owner-0001";
+  const installationId = "install-0001";
+  const accountId = "account-12345678";
+  const sessionToken = "session-token-with-more-than-32-characters";
+  const encryptedTokens = encryptJson({
+    accessToken: "provider-access-token",
+    refreshToken: null,
+    tokenType: "Bearer",
+    accessExpiresAt: 9_999_999,
+    refreshExpiresAt: null
+  }, key);
+  await repository.saveAccount({
+    id: accountId, ownerId, installationId, provider: "YOUTUBE",
+    providerAccountId: "channel-1", displayName: "Test channel",
+    scopes: ["youtube.upload"], encryptedTokens,
+    createdAt: 1_000_000, updatedAt: 1_000_000
+  });
+  await repository.createSession({
+    tokenHash: sha256(sessionToken), ownerId, installationId, accountId,
+    expiresAt: 9_999_999
+  });
+
+  const originalGetAccount = repository.getAccount.bind(repository);
+  repository.getAccount = async (id, requestedOwnerId, requestedInstallationId) => {
+    assert.equal(requestedInstallationId, installationId,
+      "disconnect must include the authenticated installation ID");
+    return originalGetAccount(id, requestedOwnerId, requestedInstallationId);
+  };
+
+  const broker = new SocialOAuthBroker({
+    repository, providerConfigurations: config(), encryptionKey: key, appLinkBaseUrl,
+    fetchImpl: async () => new Response("{}", { status: 200 })
+  });
+  const result = await broker.disconnect({ sessionToken, accountId });
+  assert.deepEqual(result, { disconnected: true });
+  assert.equal(await originalGetAccount(accountId, ownerId, installationId), null);
+});
