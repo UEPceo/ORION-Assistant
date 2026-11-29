@@ -39,6 +39,7 @@ class OrionConnectorRuntime(context: Context) {
     )
     val githubAuthenticator = GitHubDeviceFlowAuthenticator()
     val githubCredentials = GitHubCredentialManager(credentialStore)
+    val socialBroker = SocialBrokerApiClient(credentialStore)
 
     val registry = ConnectorRegistry(
         listOf(
@@ -48,7 +49,11 @@ class OrionConnectorRuntime(context: Context) {
                 GitHubApiClient(githubCredentials, githubAuthenticator)
             ),
             GoogleMapsOrionConnector(context.applicationContext),
-            PescaIAOrionConnector()
+            PescaIAOrionConnector(),
+            SocialOrionConnector(SocialBrokerProvider.INSTAGRAM, socialBroker),
+            SocialOrionConnector(SocialBrokerProvider.TIKTOK, socialBroker),
+            SocialOrionConnector(SocialBrokerProvider.YOUTUBE, socialBroker),
+            SocialOrionConnector(SocialBrokerProvider.FACEBOOK, socialBroker)
         )
     )
     val dispatcher = ConnectorDispatcher(registry)

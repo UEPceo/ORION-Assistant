@@ -13,7 +13,7 @@ function setup(fetchImpl = async () => new Response(JSON.stringify({ id: "page_1
   const repository = new MemoryBrokerRepository();
   const broker = {
     async requireSession() {
-      return { ownerId: "owner-0001", installationId: "install-0001", accountId };
+      return { ownerId: "owner-0001", installationId: "install-0001", accountId, provider: "FACEBOOK" };
     },
     async getAccountSummary() {
       return {
@@ -102,7 +102,7 @@ test("TikTok Direct Post stays pending until status endpoint confirms publicatio
   const repository = new MemoryBrokerRepository();
   const broker = {
     async requireSession() {
-      return { ownerId: "owner-0001", installationId: "install-0001", accountId };
+      return { ownerId: "owner-0001", installationId: "install-0001", accountId, provider: "TIKTOK" };
     },
     async getAccountSummary() {
       return {
@@ -115,7 +115,7 @@ test("TikTok Direct Post stays pending until status endpoint confirms publicatio
   let statusCalls = 0;
   const publisher = new SocialPublishingService({
     broker, repository, encryptionKey: key, mediaSourceHosts: ["media.example.com"],
-    fetchImpl: async (url) => {
+    fetchImpl: async (url, init) => {
       if (String(url).includes("creator_info/query")) {
         return new Response(JSON.stringify({
           data: { privacy_level_options: ["SELF_ONLY"] },
@@ -123,6 +123,10 @@ test("TikTok Direct Post stays pending until status endpoint confirms publicatio
         }), { status: 200 });
       }
       if (String(url).includes("video/init")) {
+        const payload = JSON.parse(init.body);
+        assert.equal(payload.post_info.brand_content_toggle, true);
+        assert.equal(payload.post_info.brand_organic_toggle, false);
+        assert.equal(payload.post_info.is_aigc, true);
         return new Response(JSON.stringify({
           data: { publish_id: "v_pub_url~v2.123456789" },
           error: { code: "ok", message: "" }
@@ -144,7 +148,10 @@ test("TikTok Direct Post stays pending until status endpoint confirms publicatio
       type: "VIDEO",
       mediaUrl: "https://media.example.com/clip.mp4",
       title: "Pesca responsable",
-      privacyLevel: "SELF_ONLY"
+      privacyLevel: "SELF_ONLY",
+      brandContentToggle: true,
+      brandOrganicToggle: false,
+      isAigc: true
     }
   });
   const approval = await publisher.approveDraft({
@@ -165,7 +172,7 @@ test("TikTok Direct Post stays pending until status endpoint confirms publicatio
 test("Instagram image publishing waits for container readiness before publishing", async () => {
   const repository = new MemoryBrokerRepository();
   const broker = {
-    async requireSession() { return { ownerId: "owner-0001", installationId: "install-0001" }; },
+    async requireSession() { return { ownerId: "owner-0001", installationId: "install-0001", accountId, provider: "INSTAGRAM" }; },
     async getAccountSummary() {
       return { id: accountId, ownerId: "owner-0001", installationId: "install-0001",
         provider: "INSTAGRAM", providerAccountId: "ig-user-1", displayName: "PescaIA" };
@@ -203,7 +210,7 @@ test("Instagram image publishing waits for container readiness before publishing
 test("YouTube resumable upload uses only Google upload host and a bounded video stream", async () => {
   const repository = new MemoryBrokerRepository();
   const broker = {
-    async requireSession() { return { ownerId: "owner-0001", installationId: "install-0001" }; },
+    async requireSession() { return { ownerId: "owner-0001", installationId: "install-0001", accountId, provider: "YOUTUBE" }; },
     async getAccountSummary() {
       return { id: accountId, ownerId: "owner-0001", installationId: "install-0001",
         provider: "YOUTUBE", providerAccountId: "channel-1", displayName: "ORION Channel" };
@@ -246,4 +253,43 @@ test("YouTube resumable upload uses only Google upload host and a bounded video 
   assert.equal(receipt.status, "PUBLISHED");
   assert.equal(receipt.externalId, "youtube-video-1");
   assert.ok(calls.some(call => call.init.method === "PUT" && call.url.includes("www.googleapis.com")));
+});
+
+
+test("publish approvals and receipts cannot cross provider sessions", async () => {
+  const repository = new MemoryBrokerRepository();
+  let activeProvider = "FACEBOOK";
+  const broker = {
+    async requireSession() {
+      return { ownerId: "owner-0001", installationId: "install-0001", accountId, provider: activeProvider };
+    },
+    async getAccountSummary() {
+      return { id: accountId, ownerId: "owner-0001", installationId: "install-0001",
+        provider: "FACEBOOK", providerAccountId: "page_123", displayName: "PescaIA Página" };
+    },
+    async getValidAccessToken() { return "provider-token"; }
+  };
+  const publisher = new SocialPublishingService({
+    broker, repository, encryptionKey: key, now: () => 1_000_000
+  });
+  const preview = await publisher.createPreview({
+    sessionToken, accountId,
+    content: { type: "TEXT", text: "Aviso de pesca responsable" }
+  });
+  activeProvider = "YOUTUBE";
+  await assert.rejects(
+    publisher.approveDraft({
+      sessionToken, draftId: preview.draftId, contentHash: preview.contentHash, userConfirmed: true
+    }),
+    error => error.code === "DRAFT_EXPIRED"
+  );
+  await repository.saveReceipt("receipt-cross-provider-123456", {
+    ownerId: "owner-0001", accountId, status: "PUBLISHED",
+    externalId: "page-post-1", canonicalUrl: null,
+    result: { provider: "FACEBOOK" }, createdAt: 1_000_000
+  });
+  await assert.rejects(
+    publisher.getPublishStatus({ sessionToken, idempotencyKey: "receipt-cross-provider-123456" }),
+    error => error.code === "RECEIPT_NOT_FOUND"
+  );
 });

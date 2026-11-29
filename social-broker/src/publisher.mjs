@@ -78,7 +78,9 @@ export class SocialPublishingService {
       `publish-approval:${session.installationId}`, Math.floor(this.now() / 60_000), 10
     ))) throw new BrokerError("RATE_LIMITED", "Demasiadas aprobaciones. Espera un minuto.", 429);
     const draft = await this.repository.getDraft(draftId, session.ownerId, session.installationId);
-    if (!draft || draft.expiresAt < this.now()) throw new BrokerError("DRAFT_EXPIRED", "La vista previa ha caducado.");
+    if (!draft || draft.expiresAt < this.now() || draft.provider !== session.provider) {
+      throw new BrokerError("DRAFT_EXPIRED", "La vista previa no existe, ha caducado o pertenece a otro conector.");
+    }
     if (!constantHashMatch(draft.contentHash, contentHash)) {
       throw new BrokerError("CONTENT_CHANGED", "El contenido ha cambiado desde la vista previa. Genera otra vista previa.");
     }
@@ -112,7 +114,7 @@ export class SocialPublishingService {
     const draft = await this.repository.getDraft(
       approval.draftId, session.ownerId, session.installationId
     );
-    if (!draft || draft.expiresAt < this.now() ||
+    if (!draft || draft.expiresAt < this.now() || draft.provider !== session.provider ||
         draft.accountId !== approval.accountId ||
         !constantHashMatch(draft.contentHash, approval.contentHash)) {
       throw new BrokerError("DRAFT_INVALID", "La vista previa ya no está disponible.");
@@ -187,7 +189,8 @@ export class SocialPublishingService {
       throw new BrokerError("INVALID_RECEIPT_ID", "Identificador de publicación no válido.");
     }
     const receipt = await this.repository.getReceipt(idempotencyKey);
-    if (!receipt || receipt.ownerId !== session.ownerId) {
+    if (!receipt || receipt.ownerId !== session.ownerId ||
+        receipt.result?.provider !== session.provider) {
       throw new BrokerError("RECEIPT_NOT_FOUND", "Publicación no encontrada.", 404);
     }
     if (receipt.status !== "PENDING" || receipt.result?.provider !== "TIKTOK") return receipt;
@@ -332,7 +335,10 @@ export class SocialPublishingService {
           privacy_level: content.privacyLevel,
           disable_comment: content.disableComment,
           disable_duet: content.disableDuet,
-          disable_stitch: content.disableStitch
+          disable_stitch: content.disableStitch,
+          brand_content_toggle: content.brandContentToggle,
+          brand_organic_toggle: content.brandOrganicToggle,
+          is_aigc: content.isAigc
         },
         source_info: {
           source: "PULL_FROM_URL",
@@ -462,7 +468,10 @@ function normalizeContent(provider, input, mediaSourceHosts) {
       type, mediaUrl, title, privacyLevel,
       disableComment: input.disableComment === true,
       disableDuet: input.disableDuet === true,
-      disableStitch: input.disableStitch === true
+      disableStitch: input.disableStitch === true,
+      brandContentToggle: input.brandContentToggle === true,
+      brandOrganicToggle: input.brandOrganicToggle === true,
+      isAigc: input.isAigc === true
     };
   }
   if (provider === "YOUTUBE") {

@@ -13,7 +13,11 @@ enum class ConnectorAuthorizationDecision {
  */
 object ConnectorActionGate {
     private val writeOperationsByConnector = mapOf(
-        ConnectorId.GITHUB to setOf("create_branch", "commit_changes", "create_pull_request")
+        ConnectorId.GITHUB to setOf("create_branch", "commit_changes", "create_pull_request"),
+        ConnectorId.INSTAGRAM to setOf("create_publish_preview", "approve_publish"),
+        ConnectorId.TIKTOK to setOf("create_publish_preview", "approve_publish"),
+        ConnectorId.YOUTUBE to setOf("create_publish_preview", "approve_publish"),
+        ConnectorId.FACEBOOK to setOf("create_publish_preview", "approve_publish")
     )
 
     private val readOnlyOperationsByConnector = mapOf(
@@ -23,7 +27,11 @@ object ConnectorActionGate {
             "list_commits", "list_workflow_runs", "list_files", "get_file"
         ),
         ConnectorId.GOOGLE_MAPS to setOf("search_place", "navigate"),
-        ConnectorId.PESCAIA to setOf("search_public")
+        ConnectorId.PESCAIA to setOf("search_public"),
+        ConnectorId.INSTAGRAM to setOf("list_accounts", "get_publish_status"),
+        ConnectorId.TIKTOK to setOf("list_accounts", "get_publish_status"),
+        ConnectorId.YOUTUBE to setOf("list_accounts", "get_publish_status"),
+        ConnectorId.FACEBOOK to setOf("list_accounts", "get_publish_status")
     )
 
     fun evaluate(
@@ -32,13 +40,6 @@ object ConnectorActionGate {
         connectorConnected: Boolean
     ): ConnectorAuthorizationDecision {
         if (!connectorConnected) return ConnectorAuthorizationDecision.DENY
-
-        // Social providers stay deny-by-default until a reviewed OAuth broker and
-        // provider-specific publishing adapter are registered and explicitly allowlisted.
-        if (action.connectorId in setOf(
-                ConnectorId.INSTAGRAM, ConnectorId.TIKTOK, ConnectorId.YOUTUBE, ConnectorId.FACEBOOK
-            )
-        ) return ConnectorAuthorizationDecision.DENY
 
         return when (action.risk) {
             ConnectorRisk.READ_ONLY -> {
