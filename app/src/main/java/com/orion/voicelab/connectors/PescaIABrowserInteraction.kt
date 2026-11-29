@@ -70,7 +70,7 @@ internal object PescaIABrowserInteraction {
                 if (element.tag.lowercase() != "select" || request.value == null) Decision.DENY
                 else if (request.userRequestedExactAction) Decision.ALLOW else Decision.REQUIRE_CONFIRMATION
             }
-            ActionKind.SUBMIT -> Decision.REQUIRE_CONFIRMATION
+            ActionKind.SUBMIT -> if (request.userRequestedExactAction) Decision.ALLOW else Decision.REQUIRE_CONFIRMATION
         }
     }
 
