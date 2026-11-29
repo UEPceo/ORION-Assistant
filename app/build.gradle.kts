@@ -21,8 +21,24 @@ android {
         buildConfigField(
             "String",
             "ORION_GITHUB_CLIENT_ID",
-            "\"${githubClientId}\""
+            "\"\${githubClientId}\""
         )
+
+        val socialBrokerBaseUrl = providers.gradleProperty("ORION_SOCIAL_BROKER_BASE_URL").orNull
+            ?: System.getenv("ORION_SOCIAL_BROKER_BASE_URL").orEmpty()
+        val socialBrokerUri = socialBrokerBaseUrl.takeIf { it.isNotBlank() }?.let {
+            java.net.URI(it).also { uri ->
+                require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null) {
+                    "ORION_SOCIAL_BROKER_BASE_URL must be an HTTPS URL without user info"
+                }
+            }
+        }
+        buildConfigField(
+            "String",
+            "ORION_SOCIAL_BROKER_BASE_URL",
+            "\"\${socialBrokerBaseUrl}\""
+        )
+        manifestPlaceholders["orionSocialBrokerHost"] = socialBrokerUri?.host ?: "orion.example.com"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
