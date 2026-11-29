@@ -49,7 +49,7 @@ class ComfyUiCredentialStoreInstrumentedTest {
     }
 
     @Test fun rejectsHeaderInjectionInBearerToken() {
-        assertTrue(ComfyUiCredentialStore.save(context, "token\\r\\nAuthorization: evil").isFailure)
+        assertTrue(ComfyUiCredentialStore.save(context, "token\r\nAuthorization: evil").isFailure)
     }
 
     private fun clean() {
