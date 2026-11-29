@@ -26,23 +26,23 @@ class GenerationBudgetPolicyTest {
     }
 
     @Test
-    fun availableRamConstrainsOutputBudget() {
-        val reserve = 1_342_177_280L
+    fun availableRamConstrainsOutputBudgetByPressureTier() {
+        val mib = 1024L * 1024L
         assertEquals(
             128,
-            GenerationBudgetPolicy.maxOutputTokens(
-                InferenceTaskClass.EXPERT_ANALYSIS,
-                4096,
-                reserve + 128L * 49_152L
-            )
+            GenerationBudgetPolicy.maxOutputTokens(InferenceTaskClass.EXPERT_ANALYSIS, 4096, 200L * mib)
         )
         assertEquals(
-            32,
-            GenerationBudgetPolicy.maxOutputTokens(
-                InferenceTaskClass.EXPERT_ANALYSIS,
-                4096,
-                reserve
-            )
+            256,
+            GenerationBudgetPolicy.maxOutputTokens(InferenceTaskClass.EXPERT_ANALYSIS, 4096, 400L * mib)
+        )
+        assertEquals(
+            512,
+            GenerationBudgetPolicy.maxOutputTokens(InferenceTaskClass.EXPERT_ANALYSIS, 4096, 800L * mib)
+        )
+        assertEquals(
+            1024,
+            GenerationBudgetPolicy.maxOutputTokens(InferenceTaskClass.EXPERT_ANALYSIS, 4096, 2_048L * mib)
         )
     }
 
