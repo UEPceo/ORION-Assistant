@@ -3,6 +3,8 @@ package com.orion.voicelab.ui
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Network
+import androidx.compose.runtime.DisposableEffect
 import android.os.StatFs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +49,8 @@ object OrionSelfRepairManager {
         val findings: List<String>
     )
 
+    internal fun shouldCleanCache(availableBytes: Long): Boolean = availableBytes < LOW_STORAGE_THRESHOLD_BYTES
+
     fun hasValidatedInternet(context: Context): Boolean {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return false
@@ -63,7 +67,7 @@ object OrionSelfRepairManager {
         val findings = mutableListOf<String>()
         var removed = 0L
 
-        if (before < LOW_STORAGE_THRESHOLD_BYTES) {
+        if (shouldCleanCache(before)) {
             findings += "Almacenamiento bajo: ${before / MB} MB libres."
             removed = clearPrivateCache(app.cacheDir)
             findings += if (removed > 0L) {
@@ -137,8 +141,27 @@ fun OrionSelfRepairSection(state: VoiceLabUiState) {
     var running by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<OrionSelfRepairManager.Result?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val internetAvailable = remember(context) {
-        OrionSelfRepairManager.hasValidatedInternet(context)
+    var internetAvailable by remember(context) {
+        mutableStateOf(OrionSelfRepairManager.hasValidatedInternet(context))
+    }
+    DisposableEffect(context) {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                internetAvailable = OrionSelfRepairManager.hasValidatedInternet(context)
+            }
+            override fun onLost(network: Network) {
+                internetAvailable = OrionSelfRepairManager.hasValidatedInternet(context)
+            }
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                internetAvailable = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }
+        }
+        runCatching { manager?.registerDefaultNetworkCallback(callback) }
+        onDispose {
+            runCatching { manager?.unregisterNetworkCallback(callback) }
+        }
     }
 
     Card(
@@ -161,7 +184,7 @@ fun OrionSelfRepairSection(state: VoiceLabUiState) {
                 color = if (internetAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
             )
             Text(
-                "Seguridad: no borra conversaciones, memoria, bases de datos ni modelos; no cambia permisos ni instala código remoto. La limpieza se limita a la caché temporal privada y solo se realiza si quedan menos de 300 MB libres.",
+                "Seguridad: no borra conversaciones, memoria, bases de datos ni modelos; no cambia permisos ni instala código remoto. La limpieza se limita a la caché temporal privada y solo se realiza si quedan menos de 300 MB libres. Esta primera versión no descarga parches ni ejecuta órdenes remotas; el catálogo online firmado queda desactivado hasta disponer de una clave pública y un endpoint verificados.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
