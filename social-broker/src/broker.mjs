@@ -33,16 +33,20 @@ export class MemoryBrokerRepository {
     return value ? structuredClone(value) : null;
   }
   async saveAccount(value) { this.accounts.set(value.id, structuredClone(value)); return value.id; }
-  async getAccount(id, ownerId) {
+  async getAccount(id, ownerId, installationId) {
     const value = this.accounts.get(id);
-    return value && value.ownerId === ownerId ? structuredClone(value) : null;
+    return value && value.ownerId === ownerId &&
+      (!installationId || value.installationId === installationId) ? structuredClone(value) : null;
   }
-  async listAccounts(ownerId) {
-    return [...this.accounts.values()].filter(x => x.ownerId === ownerId).map(({ encryptedTokens, ...x }) => structuredClone(x));
+  async listAccounts(ownerId, installationId) {
+    return [...this.accounts.values()].filter(x => x.ownerId === ownerId &&
+      (!installationId || x.installationId === installationId))
+      .map(({ encryptedTokens, ...x }) => structuredClone(x));
   }
-  async deleteAccount(id, ownerId) {
+  async deleteAccount(id, ownerId, installationId) {
     const value = this.accounts.get(id);
-    if (!value || value.ownerId !== ownerId) return false;
+    if (!value || value.ownerId !== ownerId ||
+        (installationId && value.installationId !== installationId)) return false;
     this.accounts.delete(id);
     return true;
   }
