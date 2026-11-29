@@ -4,5 +4,5 @@
   "version": "0.1.0",
   "type": "module",
   "engines": { "node": ">=22" },
-  "scripts": { "test": "node --test", "check": "node --check src/broker.mjs && node --check src/providers.mjs && node --check src/crypto.mjs" }
+  "scripts": { "test": "node --test", "check": "node --check src/broker.mjs && node --check src/providers.mjs && node --check src/crypto.mjs && node --check src/http-handler.mjs && node --check src/postgres-repository.mjs" }
 }
