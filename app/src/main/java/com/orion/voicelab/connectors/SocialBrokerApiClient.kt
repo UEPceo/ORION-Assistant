@@ -265,7 +265,7 @@ class SocialBrokerApiClient(
         val url = URL(baseUrl)
         require(url.protocol == "https" && url.host.isNotBlank() && url.userInfo == null &&
             url.query == null && url.ref == null && url.port in setOf(-1, 443) &&
-            url.path.isNullOrBlank() || url.path == "/") {
+            (url.path.isNullOrBlank() || url.path == "/")) {
             "La URL del servicio social debe usar HTTPS."
         }
         return url
