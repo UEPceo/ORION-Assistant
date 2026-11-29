@@ -1,4 +1,4 @@
-import { encryptJson, decryptJson, randomToken, sha256, constantTimeEqual } from "./crypto.mjs";
+import { encryptJson, decryptJson, randomToken, sha256, validateEncryptionKey } from "./crypto.mjs";
 
 const MAX_CODE_AGE_MS = 5 * 60 * 1000;
 const MAX_APP_CODE_AGE_MS = 60 * 1000;
@@ -103,7 +103,7 @@ export class SocialOAuthBroker {
     appLinkBaseUrl
   }) {
     if (!repository) throw new Error("A durable broker repository is required");
-    if (!encryptionKey) throw new Error("TOKEN_ENCRYPTION_KEY is required");
+    validateEncryptionKey(encryptionKey);
     if (!appLinkBaseUrl || !isHttps(appLinkBaseUrl)) throw new Error("A verified HTTPS app link base URL is required");
     this.repository = repository;
     this.providers = providerConfigurations || {};
