@@ -317,10 +317,10 @@ class GitHubApiClient(
                 }
                 if (bytes != null && bytes.size() > 0) {
                     val safeName = entry.name.substringAfterLast('/').substringAfterLast('\\').take(120)
-                    output.append("\\n--- ").append(safeName).append(" ---\\n")
+                    output.append("\n--- ").append(safeName).append(" ---\n")
                     output.append(
                         PlanSecretGuard.redact(String(bytes.toByteArray(), Charsets.UTF_8), MAX_WORKFLOW_LOG_OUTPUT_CHARS)
-                    ).append('\\n')
+                    ).append('\n')
                 }
                 zip.closeEntry()
             }
