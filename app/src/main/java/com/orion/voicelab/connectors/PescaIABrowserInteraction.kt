@@ -19,6 +19,8 @@ internal object PescaIABrowserInteraction {
         val elements: List<Element>
     )
 
+    data class Option(val value: String, val label: String, val enabled: Boolean)
+
     data class Element(
         val nodeId: String,
         val tag: String,
@@ -29,7 +31,8 @@ internal object PescaIABrowserInteraction {
         val inputType: String?,
         val enabled: Boolean,
         val editable: Boolean,
-        val formId: String?
+        val formId: String?,
+        val options: List<Option> = emptyList()
     )
 
     data class Request(
@@ -37,7 +40,8 @@ internal object PescaIABrowserInteraction {
         val pageVersion: Long,
         val nodeId: String? = null,
         val value: String? = null,
-        val userRequestedExactAction: Boolean = false
+        val userRequestedExactAction: Boolean = false,
+        val confirmationGranted: Boolean = false
     )
 
     fun decide(snapshot: PageSnapshot, request: Request): Decision {
@@ -57,7 +61,7 @@ internal object PescaIABrowserInteraction {
             ActionKind.CLICK -> {
                 val href = element.href
                 if (href != null && !isAllowedPageUrl(resolveUrl(snapshot.url, href))) Decision.DENY
-                else if (element.role == "submit" || type == "submit" || type == "image") Decision.REQUIRE_CONFIRMATION
+                else if ((element.role == "submit" || type == "submit" || type == "image") && !request.confirmationGranted) Decision.REQUIRE_CONFIRMATION
                 else if (request.userRequestedExactAction) Decision.ALLOW else Decision.REQUIRE_CONFIRMATION
             }
             ActionKind.FILL -> {
@@ -69,7 +73,7 @@ internal object PescaIABrowserInteraction {
                 if (element.tag.lowercase() != "select" || request.value == null) Decision.DENY
                 else if (request.userRequestedExactAction) Decision.ALLOW else Decision.REQUIRE_CONFIRMATION
             }
-            ActionKind.SUBMIT -> Decision.REQUIRE_CONFIRMATION
+            ActionKind.SUBMIT -> if (request.confirmationGranted) Decision.ALLOW else Decision.REQUIRE_CONFIRMATION
         }
     }
 
@@ -83,8 +87,8 @@ internal object PescaIABrowserInteraction {
             return (aria || labelled || e.getAttribute('title') || e.getAttribute('placeholder') || '').trim().slice(0,180);
           };
           const nodes = Array.from(document.querySelectorAll(
-            'a,button,input,select,textarea,[role="button"],[role="link"],[tabindex]'
-          )).filter(visible).slice(0,300);
+            'a,button,input,select,textarea,form,summary,[role],[tabindex],[contenteditable="true"]'
+          )).filter(visible).slice(0,500);
           nodes.forEach((e,i) => e.setAttribute('data-orion-node', String(i)));
           return JSON.stringify({
             url: location.href,
@@ -97,7 +101,11 @@ internal object PescaIABrowserInteraction {
               href: e.href || null, inputType: e.type || null,
               enabled: !e.disabled && e.getAttribute('aria-disabled') !== 'true',
               editable: e.isContentEditable || ['INPUT','TEXTAREA'].includes(e.tagName),
-              formId: e.form?.id || null
+              formId: e.form?.id || null,
+              options: e.tagName === 'SELECT' ? Array.from(e.options).slice(0,50).map(o => ({
+                value: o.value, label: (o.label || o.textContent || '').trim().slice(0,120),
+                enabled: !o.disabled
+              })) : []
             }))
           });
         })()
@@ -105,14 +113,14 @@ internal object PescaIABrowserInteraction {
 
     /** Node ids are snapshot-local; never accept raw CSS selectors from model output. */
     fun actionScript(request: Request): String? {
-        val nodeId = request.nodeId?.toIntOrNull()?.takeIf { it in 0..299 }
+        val nodeId = request.nodeId?.toIntOrNull()?.takeIf { it in 0..499 }
         if (request.kind !in setOf(ActionKind.SCROLL, ActionKind.INSPECT) && nodeId == null) return null
         val quotedValue = JSONObject.quote(request.value.orEmpty())
         val target = nodeId?.let { "document.querySelector('[data-orion-node=\"$it\"]')" } ?: "null"
         return when (request.kind) {
             ActionKind.CLICK -> "(() => { const e=$target; if(!e || e.disabled) return false; e.click(); return true; })()"
-            ActionKind.FILL -> "(() => { const e=$target; if(!e || ['password','file','hidden'].includes(e.type)) return false; e.focus(); if(e.isContentEditable){ e.textContent=$quotedValue; e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:$quotedValue})); return true; } if(!('value' in e)) return false; e.value=$quotedValue; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()"
-            ActionKind.SELECT -> "(() => { const e=$target; if(!e || e.tagName!=='SELECT' || !Array.from(e.options).some(o=>o.value===$quotedValue)) return false; e.value=$quotedValue; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()"
+            ActionKind.FILL -> "(() => { const e=$target; if(!e || ['password','file','hidden'].includes(e.type)) return false; e.focus(); if(e.isContentEditable){ e.textContent=$quotedValue; e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:$quotedValue})); return true; } if(!('value' in e)) return false; const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value')?.set; if(setter) setter.call(e,$quotedValue); else e.value=$quotedValue; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()"
+            ActionKind.SELECT -> "(() => { const e=$target; if(!e || e.tagName!=='SELECT' || !Array.from(e.options).some(o=>o.value===$quotedValue && !o.disabled)) return false; e.value=$quotedValue; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()"
             ActionKind.SUBMIT -> "(() => { const e=$target; const f=e?.form || (e?.tagName==='FORM'?e:null); if(!f) return false; f.requestSubmit(); return true; })()"
             ActionKind.SCROLL -> "window.scrollBy({top:Math.max(-1200,Math.min(1200,Number($quotedValue)||600)),behavior:'smooth'}); true"
             ActionKind.INSPECT -> "true"
