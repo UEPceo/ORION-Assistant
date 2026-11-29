@@ -211,4 +211,21 @@ class AudioPlaybackEngineTest {
     }
 
 
+    @Test
+    fun negativeDrainTimeoutIsClampedToImmediateDeadline() {
+        var sleeps = 0
+        assertFalse(
+            awaitPlaybackDrain(
+                targetFrames = 1L,
+                timeoutMs = -10L,
+                shouldContinue = { true },
+                playbackHeadFrames = { 0L },
+                elapsedRealtimeMs = { 5L },
+                sleep = { sleeps++; true }
+            )
+        )
+        assertEquals(0, sleeps)
+    }
+
+
 }
