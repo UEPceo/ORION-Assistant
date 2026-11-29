@@ -59,6 +59,33 @@ object DeviceMetrics {
         )
     }
 
+    /**
+     * Actionable local warnings derived from a device snapshot.
+     * Thresholds are conservative heuristics, not medical or hardware safety guarantees.
+     */
+    fun healthWarnings(snapshot: Snapshot): List<String> = buildList {
+        if (snapshot.lowMemory || snapshot.availRamMb < 700L) {
+            add("RAM baja (${snapshot.availRamMb} MB libres): evita cargar modelos adicionales y libera memoria.")
+        }
+        val thermal = snapshot.thermalStatus.lowercase(Locale.ROOT)
+        if (thermal in setOf("severo", "crítico", "emergencia", "apagado inminente")) {
+            add("Estado térmico ${snapshot.thermalStatus}: reduce generación y trabajo en segundo plano.")
+        } else if (thermal == "moderado") {
+            add("Temperatura moderada: limita tareas intensivas hasta que el dispositivo se enfríe.")
+        }
+        if (!snapshot.batteryTempC.isNaN() && snapshot.batteryTempC >= 50f) {
+            add("Temperatura de batería muy elevada (${formatTemp(snapshot.batteryTempC)}): pausa tareas intensivas.")
+        } else if (!snapshot.batteryTempC.isNaN() && snapshot.batteryTempC >= 45f) {
+            add("Batería caliente (${formatTemp(snapshot.batteryTempC)}): reduce la carga sostenida.")
+        }
+        if (snapshot.batteryPercent in 0..15) {
+            add("Batería baja (${snapshot.batteryPercent}%): desactiva tareas no esenciales.")
+        }
+        if (snapshot.freeStorageMb < 500L) {
+            add("Almacenamiento bajo (${snapshot.freeStorageMb} MB): no descargues modelos hasta liberar espacio.")
+        }
+    }
+
     fun deviceSummary(): String {
         val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else "n/d"
         return "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
