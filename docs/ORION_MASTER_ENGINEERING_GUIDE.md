@@ -264,7 +264,7 @@ Cada conector debe implementar el contrato común, declararse en el registro, ex
 - **Calendario Android:** integración condicionada a permisos y flujo de revisión de evento; validar cada operación.
 - **Google Maps:** intents de búsqueda y navegación; no equivale a API Places ni seguimiento continuo.
 - **PescaIA:** lectura limitada de contenido público; los datos privados requieren contrato y autenticación explícitos.
-- **Instagram, TikTok, YouTube y Facebook:** base OAuth y broker en desarrollo; no se consideran conectores operativos hasta completar credenciales de desarrollador, consentimiento real, callbacks, intercambio/rotación de tokens, publicación por proveedor, pruebas E2E y auditoría.
+- **Instagram, TikTok, YouTube y Facebook:** ya existe base OAuth, broker server-side, cliente Android, adaptadores por proveedor registrados en ConnectorRegistry/Dispatcher y flujo UI de vista previa → aprobación de un solo uso → publicación → estado. El dispatcher aplica allowlists y clasificación de riesgo; la UI enruta publicación y desconexión a través del dispatcher. El planificador solo puede leer cuentas/estados: las escrituras sociales siguen bloqueadas en propuestas estructuradas hasta que la interfaz de planes pueda mostrar el contenido exacto y pedir aprobación contextual. TikTok incluye privacidad del creador y campos de declaración de contenido comercial/IA. **No son operativos en producción:** faltan host HTTPS, PostgreSQL, secretos de proveedor en gestor seguro, callbacks registrados, revisiones de Meta/TikTok/Google, assetlinks de firma Play y pruebas E2E con cuentas reales.
 - **Vercel:** acceso de inspección de solo lectura autorizado; cambios y consumo de recursos bloqueados por la regla del propietario.
 
 ### Política especial Vercel
@@ -347,18 +347,35 @@ No abrir demasiadas ramas que compitan por el mismo archivo o generen CI redunda
 
 ## 17. Estado del trabajo abierto al 29-11-2026
 
-El estado cambia continuamente; consultar GitHub antes de continuar. En la fecha de esta revisión:
+El estado cambia continuamente; consultar GitHub antes de continuar. La siguiente fotografía recoge el trabajo iniciado en esta revisión. Las ramas apiladas deben integrarse en orden de dependencia y solo tras revisar todos los checks del HEAD actual.
 
-- PR #73: base OAuth nativa para cuentas sociales; no fusionada. Se añadió state/PKCE, validación de redirect, expiración y consumo único. Las redes sociales siguen bloqueadas hasta broker y adaptadores operativos.
-- PR #74: broker social; incluye servicio aislado, almacenamiento y pruebas de broker. Último estado observado: workflows de broker, calidad, APK debug y checks aislados completados correctamente en SHA `a14574c5c88874dc621c325623b50e04421d356b`. Esto no demuestra despliegue ni E2E con proveedores reales.
-- PR #75: razonamiento crítico y política Vercel. La última ejecución de calidad falló por inicialización de `ConnectorActionGateTest`; el archivo de tests se corrigió para volver a ejecutar CI. Comprobar el HEAD actual.
-- PR #76: habilidad de marketing. Falló una prueba por la selección del dominio de negocio; se corrigió el router para incluir métricas y adquisición. La última ejecución de calidad quedó en curso; consultar estado actual.
-- PR #77: expansión del grafo conceptual. Se corrigió la estructura de tests JUnit; la última ejecución de calidad quedó en curso. Consultar estado actual.
-- PR #3: recuperación de logs y reparación guiada de CI; sigue pendiente de validación integral.
-- Vercel: bloqueado para cambios y consumo de recursos. No se ha desplegado el broker ni se ha creado infraestructura.
+### Conectores sociales
 
-Este registro es una fotografía histórica, no una afirmación del estado actual. No fusionar por inferencia: revisar el PR, SHA, todos los checks, diff y autorización aplicable.
+- **PR #73:** bootstrap OAuth nativo: state aleatorio, PKCE donde se admite, validación HTTPS/App Link, expiración y callback de un solo uso. Abierto.
+- **PR #74:** broker OAuth y publicación server-side. CI completado correctamente en SHA `a14574c5c88874dc621c325623b50e04421d356b`. Abierto.
+- **PR #79:** corrige la consulta de cuenta en desconexión para incluir el identificador de instalación exigido por PostgreSQL. Todos los checks observados completados correctamente. Abierto.
+- **PR #80:** vincula las sesiones breves al proveedor de la cuenta ancla y bloquea acceso cruzado entre Instagram, TikTok, YouTube y Facebook. Todos los checks observados completados correctamente. Abierto.
+- **PR #81:** completa campos de TikTok Direct Post para contenido de marca, negocio propio y declaración de contenido generado/modificado con IA. Todos los checks observados completados correctamente. Abierto.
+- **PR #82:** registra adaptadores sociales en ConnectorRegistry/Dispatcher, aplica allowlists, confirma acciones de escritura y permite al planificador solo lecturas seguras. Todos los checks observados completados correctamente. Abierto.
+- **PR #83:** enruta la publicación y desconexión de la UI por ConnectorDispatcher; añade confirmación para desconectar. En la última consulta, APK debug e isolated checks pasaron; quality checks seguían en curso. Abierto.
+- **Pendiente de producción:** credenciales y revisión de cada plataforma, base de datos dedicada, host HTTPS, callbacks, App Links de firma Play, despliegue autorizado y E2E con cuentas reales. Ninguna cuenta social se ha autenticado ni se ha publicado contenido desde esta fase.
 
+### Memoria, conocimiento y capacidades creativas
+
+- **PR #75:** razonamiento crítico y política Vercel. Revisar el estado de todos los checks en el HEAD actual antes de integrar.
+- **PR #76:** estrategia de marketing y routing con evidencia fresca. CI del HEAD base completado; **PR #85** añade precedencia para analítica de contenido y un prompt especializado. CI de PR #85 en curso en la última consulta.
+- **PR #77:** amplía asociaciones del grafo conceptual para negocio, IA y multimedia.
+- **PR #84:** integra el grafo en el ranking del corpus local, reconoce conceptos compuestos como “redes neuronales” y aplica un impulso débil limitado a 0,06. Mantiene filtros de dominio/jurisdicción y no eleva autoridad de fuentes. CI en curso.
+- **PR #78:** incorpora este documento maestro. CI del HEAD observado completado correctamente.
+
+### Ingeniería y continuidad
+
+- **PR #3:** recuperación de logs y reparación guiada de CI; sigue pendiente de validación integral.
+- **PR #72:** integración DOM de PescaIA en el planificador, fusionada; verificación real en dispositivo todavía pendiente.
+- **PR #66–#68:** mejoras de recuperación episódica, presupuesto adaptativo por RAM y resolución anafórica, fusionadas según el historial de trabajo.
+- **Vercel:** acceso de inspección de solo lectura autorizado; no se ha creado, modificado, desplegado ni consumido ningún recurso. La prohibición de cambios sigue activa.
+
+Este registro es una fotografía histórica, no una afirmación del estado actual. No fusionar por inferencia: revisar el PR, SHA, todos los checks, diff y autorización aplicable. La existencia de un adaptador o un CI verde no demuestra funcionamiento E2E con proveedores reales.
 ## 18. Procedimiento de incorporación para otro ingeniero
 
 Antes de empezar:
