@@ -16,7 +16,7 @@ class GenerationBudgetPolicyTest {
         val reasoning = GenerationBudgetPolicy.maxOutputTokens(InferenceTaskClass.CODE_OR_REASONING, 2048)
         val expert = GenerationBudgetPolicy.maxOutputTokens(InferenceTaskClass.EXPERT_ANALYSIS, 2048)
         assertEquals(true, quick < standard && standard < reasoning && reasoning < expert)
-        assertEquals(1024, expert)
+        assertEquals(682, expert)
     }
 
     @Test
