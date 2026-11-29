@@ -104,7 +104,7 @@ export class SocialOAuthBroker {
       provider,
       installationId,
       redirectUri: config.redirectUri,
-      codeVerifier,
+      encryptedCodeVerifier: encryptJson({ codeVerifier }, this.encryptionKey),
       expiresAt,
       createdAt: this.now()
     });
@@ -140,7 +140,8 @@ export class SocialOAuthBroker {
     if (transaction.expiresAt < this.now()) throw new BrokerError("EXPIRED_STATE", "La solicitud OAuth ha caducado.");
     const config = this.provider(provider);
     if (transaction.redirectUri !== config.redirectUri) throw new BrokerError("REDIRECT_MISMATCH", "La URI de retorno no coincide.");
-    const tokens = await this.exchangeAuthorizationCode(config, code, transaction.codeVerifier);
+    const { codeVerifier } = decryptJson(transaction.encryptedCodeVerifier, this.encryptionKey);
+    const tokens = await this.exchangeAuthorizationCode(config, code, codeVerifier);
     const identity = await this.fetchIdentity(config, tokens.access_token);
     if (!identity?.id) throw new BrokerError("IDENTITY_MISSING", "El proveedor no devolvió una identidad válida.", 502);
 
@@ -197,6 +198,58 @@ export class SocialOAuthBroker {
       expiresAt: this.now() + 15 * 60 * 1000
     });
     return { sessionToken, expiresIn: 900, accountId: value.accountId };
+  }
+
+  async getValidAccessToken({ sessionToken, accountId }) {
+    const session = await this.requireSession(sessionToken);
+    const account = await this.repository.getAccount(accountId, session.ownerId);
+    if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
+    const tokens = decryptJson(account.encryptedTokens, this.encryptionKey);
+    if (tokens.accessExpiresAt > this.now() + 60_000) return tokens.accessToken;
+    if (!tokens.refreshToken) throw new BrokerError("REAUTH_REQUIRED", "Es necesario volver a conectar esta cuenta.", 401);
+    const refreshed = await this.refreshProviderTokens(account.provider, tokens.refreshToken);
+    if (!refreshed.access_token) throw new BrokerError("REFRESH_FAILED", "No se pudo renovar la autorización.", 401);
+    const next = {
+      accessToken: refreshed.access_token,
+      refreshToken: refreshed.refresh_token || tokens.refreshToken,
+      tokenType: refreshed.token_type || tokens.tokenType || "Bearer",
+      accessExpiresAt: this.now() + boundedSeconds(refreshed.expires_in, 3600) * 1000,
+      refreshExpiresAt: refreshed.refresh_expires_in
+        ? this.now() + boundedSeconds(refreshed.refresh_expires_in, 180 * 24 * 60 * 60) * 1000
+        : tokens.refreshExpiresAt
+    };
+    await this.repository.saveAccount({
+      ...account,
+      encryptedTokens: encryptJson(next, this.encryptionKey),
+      scopes: String(refreshed.scope || account.scopes.join(" ")).split(/[ ,]+/).filter(Boolean),
+      updatedAt: this.now()
+    });
+    return next.accessToken;
+  }
+
+  async refreshProviderTokens(provider, refreshToken) {
+    const config = this.provider(provider);
+    if (provider === "INSTAGRAM") {
+      const url = new URL("https://graph.instagram.com/refresh_access_token");
+      url.search = new URLSearchParams({ grant_type: "ig_refresh_token", access_token: refreshToken }).toString();
+      return this.requestJson(url, { method: "GET", headers: { accept: "application/json" } });
+    }
+    if (provider === "FACEBOOK") {
+      throw new BrokerError("REAUTH_REQUIRED", "Facebook requiere volver a autorizar esta conexión.", 401);
+    }
+    const body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken });
+    if (provider === "TIKTOK") {
+      body.set("client_key", config.clientId);
+      body.set("client_secret", config.clientSecret);
+    } else {
+      body.set("client_id", config.clientId);
+      body.set("client_secret", config.clientSecret);
+    }
+    return this.requestJson(config.tokenEndpoint, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      body
+    });
   }
 
   async listAccounts(sessionToken) {
