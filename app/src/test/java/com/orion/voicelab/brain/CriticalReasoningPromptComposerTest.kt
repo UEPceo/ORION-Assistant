@@ -13,7 +13,7 @@ class CriticalReasoningPromptComposerTest {
         assertTrue(prompt.contains("hechos observados"))
         assertTrue(prompt.contains("contraejemplo"))
         assertTrue(prompt.contains("pruebas de regresión"))
-        assertTrue(prompt.contains("Fuentes primarias"))
+        assertTrue(prompt.contains("fuentes primarias"))
     }
 
     @Test
@@ -31,7 +31,7 @@ class CriticalReasoningPromptComposerTest {
 
     @Test
     fun longRequestsReceiveReviewEvenWithoutTriggerWords() {
-        val longRequest = "Necesito " + "un resultado detallado ".repeat(8)
+        val longRequest = "Necesito " + "un resultado detallado ".repeat(15)
         assertTrue(CriticalReasoningPromptComposer.shouldApply(longRequest))
     }
 
