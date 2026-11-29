@@ -22,15 +22,19 @@ object GenerationBudgetPolicy {
         // Reserve most of the context for the system prompt and conversation.
         val contextLimit = (contextWindowTokens / 3).coerceAtLeast(MIN_OUTPUT_TOKENS)
         val memoryLimit = availableRamBytes?.let { available ->
-            val usable = (available - MEMORY_RESERVE_BYTES).coerceAtLeast(0L)
-            (usable / ESTIMATED_BYTES_PER_OUTPUT_TOKEN)
-                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                .coerceAtLeast(MIN_OUTPUT_TOKENS)
+            when {
+                available < LOW_MEMORY_BYTES -> 128
+                available < MODERATE_MEMORY_BYTES -> 256
+                available < COMFORTABLE_MEMORY_BYTES -> 512
+                else -> Int.MAX_VALUE
+            }
         } ?: Int.MAX_VALUE
         return minOf(taskLimit, contextLimit, memoryLimit).coerceAtLeast(MIN_OUTPUT_TOKENS)
     }
 
     private const val MIN_OUTPUT_TOKENS = 32
-    private const val MEMORY_RESERVE_BYTES = 1_342_177_280L // 1.25 GiB for Android, audio and native runtime
-    private const val ESTIMATED_BYTES_PER_OUTPUT_TOKEN = 49_152L // 48 KiB conservative KV/cache allowance
+    private const val MIB = 1024L * 1024L
+    private const val LOW_MEMORY_BYTES = 256L * MIB
+    private const val MODERATE_MEMORY_BYTES = 512L * MIB
+    private const val COMFORTABLE_MEMORY_BYTES = 1024L * MIB
 }
