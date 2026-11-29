@@ -137,7 +137,7 @@ class SocialOAuthAuthorization(
         if (request.state != returnedState) {
             return SocialOAuthCallbackResult.Rejected(Rejection.STATE_MISMATCH)
         }
-        if (request.redirectUri != callbackUri) {
+        if (!matchesRedirect(request.redirectUri, callbackUri)) {
             return SocialOAuthCallbackResult.Rejected(Rejection.REDIRECT_MISMATCH)
         }
         if (nowMillis() > request.expiresAt) {
@@ -157,6 +157,17 @@ class SocialOAuthAuthorization(
             codeVerifier = request.codeVerifier
         )
     }
+
+    private fun matchesRedirect(expected: String, actual: String): Boolean = runCatching {
+        val expectedUri = java.net.URI(expected)
+        val actualUri = java.net.URI(actual)
+        expectedUri.scheme.equals(actualUri.scheme, ignoreCase = true) &&
+            expectedUri.host.equals(actualUri.host, ignoreCase = true) &&
+            expectedUri.port == actualUri.port &&
+            expectedUri.path == actualUri.path &&
+            actualUri.userInfo == null &&
+            actualUri.fragment == null
+    }.getOrDefault(false)
 
     private fun randomUrlSafe(bytes: Int): String {
         val value = ByteArray(bytes)
