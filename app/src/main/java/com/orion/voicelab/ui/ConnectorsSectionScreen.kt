@@ -544,3 +544,39 @@ private fun ConnectorProviderCard(
         }
     }
 }
+
+@Composable
+private fun SocialPublishingSecurityCard() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                "Cuentas sociales y publicaciones",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "Instagram, TikTok, YouTube y Facebook se conectarán mediante la pantalla oficial de autorización de cada proveedor. ORION nunca pedirá ni guardará tu contraseña de esas cuentas.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "Antes de publicar, ORION mostrará cuenta, plataforma, texto, vídeo o imagen, privacidad y fecha. Cada publicación exigirá una aprobación independiente; conectar una cuenta no autoriza publicaciones futuras.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "Estado: integración OAuth y servicio seguro de publicación pendientes. Los conectores todavía no ejecutan acciones.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+        }
+    }
+}
+
