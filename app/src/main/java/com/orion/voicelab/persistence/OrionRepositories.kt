@@ -79,21 +79,49 @@ class ConversationRepository(
         excludedConversationId: Long,
         limit: Int = 400
     ): List<EpisodeEvidence> {
-        val rows = dao.getHistoricalEpisodeMessages(
-            excludedConversationId = excludedConversationId,
-            limit = limit.coerceIn(1, 800)
-        )
-        val messages = rows.map { row ->
-            EpisodeEvidence(
-                conversationId = row.conversationId,
-                conversationTitle = row.conversationTitle,
-                role = if (row.role == ChatRole.USER.name) ChatRole.USER else ChatRole.ASSISTANT,
-                text = row.text,
-                timestampMs = row.createdAtMs
+        // Search the newest page first. Only scan older history when the query
+        // has not produced enough distinct episode matches; keep each page bounded.
+        val pageSize = limit.coerceIn(100, 800)
+        val maxPages = 4
+        val candidateEvidence = mutableListOf<EpisodeEvidence>()
+        var offset = 0
+        var pagesRead = 0
+        var enoughDistinctEpisodes = false
+
+        while (pagesRead < maxPages && !enoughDistinctEpisodes) {
+            val rows = dao.getHistoricalEpisodeMessages(
+                excludedConversationId = excludedConversationId,
+                limit = pageSize,
+                offset = offset
             )
+            if (rows.isEmpty()) break
+
+            val messages = rows.map { row ->
+                EpisodeEvidence(
+                    conversationId = row.conversationId,
+                    conversationTitle = row.conversationTitle,
+                    role = if (row.role == ChatRole.USER.name) ChatRole.USER else ChatRole.ASSISTANT,
+                    text = row.text,
+                    timestampMs = row.createdAtMs
+                )
+            }
+            val pageEpisodes = EpisodicMemorySelector.groupIntoEpisodes(messages)
+            val pageMatches = EpisodicMemorySelector.select(query, pageEpisodes, maxResults = 4)
+            candidateEvidence += pageMatches
+            enoughDistinctEpisodes = candidateEvidence.map { it.episodeId }.filter(String::isNotBlank).distinct().size >= 4
+
+            offset += rows.size
+            pagesRead += 1
+            if (rows.size < pageSize) break
         }
-        val episodes = EpisodicMemorySelector.groupIntoEpisodes(messages)
-        return EpisodicMemorySelector.select(query, episodes)
+
+        return EpisodicMemorySelector.select(
+            query = query,
+            episodes = candidateEvidence.distinctBy {
+                "${it.conversationId}:${it.timestampMs}:${it.role.name}:${it.text}"
+            },
+            maxResults = 4
+        )
     }
 
     suspend fun appendUserMessage(
