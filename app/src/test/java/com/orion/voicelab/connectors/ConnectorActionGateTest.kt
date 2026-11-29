@@ -284,6 +284,10 @@ class ConnectorActionGateTest {
             false,
             VercelChangeAuthorization.isExplicitlyAuthorized("Cambio autorizado por Eduardo Álamo García")
         )
+        assertEquals(
+            false,
+            VercelChangeAuthorization.isExplicitlyAuthorized("Cambio autorizado por Eduardo alamo García ")
+        )
     }
 
 
