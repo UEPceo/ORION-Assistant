@@ -105,6 +105,28 @@ class DraftCoverageGuardTest {
     }
 
     @Test
+    fun extractedClaimCannotDropNegativeSignFromNumber() {
+        val draft = "La temperatura es de -5 grados."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length, "La temperatura es de 5 grados."))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
+    fun extractedClaimCannotDropPercentageUnit() {
+        val draft = "La batería conserva el 50% de capacidad."
+        val report = DraftCoverageGuard.inspect(
+            draft,
+            listOf(DraftClaimSpan("claim-1", 0, draft.length, "La batería conserva el 50 de capacidad."))
+        )
+        assertFalse(report.complete)
+        assertEquals(1, report.issues.size)
+    }
+
+    @Test
     fun extractedClaimPreservingNumberAndNegationPassesQualifierCheck() {
         val draft = "The feature is not available for 8 devices."
         val report = DraftCoverageGuard.inspect(
