@@ -66,3 +66,10 @@ Referencias de modelos:
 ## Pendiente de validación
 
 El código y la navegación están incorporados, pero no se ha ejecutado todavía una compilación completa ni una prueba en el Samsung. Antes de declarar esta fase cerrada hay que compilar y corregir posibles incompatibilidades de API/Compose, validar descargas reales de cada paquete, cambiar de voz con el motor cargado y probar rutas de audio en el dispositivo.
+
+
+## Preset de voz con ritmo pausado (2026-11-29)
+
+Se añade «Estilo Rajoy · voz genérica» al selector básico de voz. Reutiliza el speaker masculino español Sharvard ya incluido y aplica una velocidad de síntesis de 0,88x. No incorpora una grabación, modelo clonado ni reproducción de la voz real de Mariano Rajoy; el nombre identifica únicamente el estilo de ritmo solicitado. No requiere descarga adicional y conserva la selección mediante la preferencia de voz existente.
+
+La selección de velocidad queda acotada en el motor TTS (0,75x–1,25x) para impedir valores fuera del rango previsto. La voz comparte el modelo base con Sharvard masculina, por lo que cambiar entre ambas no fuerza una descarga ni una recarga innecesaria del modelo.
