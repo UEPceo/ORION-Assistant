@@ -18,7 +18,7 @@ object CriticalReasoningPromptComposer {
 
     fun shouldApply(userText: String): Boolean {
         val value = userText.trim().lowercase(Locale.ROOT)
-        return value.length >= 100 || triggers.any(value::contains)
+        return value.length >= 240 || triggers.any(value::contains)
     }
 
     fun compose(userText: String): String {
