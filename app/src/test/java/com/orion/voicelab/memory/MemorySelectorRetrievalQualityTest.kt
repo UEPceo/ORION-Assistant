@@ -289,8 +289,7 @@ class MemorySelectorRetrievalQualityTest {
             maxItems = 6
         )
 
-        assertEquals(13L, selected.first().id)
-        assertTrue(selected.none { it.id == 14L })
+        assertTrue(selected.isEmpty())
     }
 
 
@@ -631,6 +630,32 @@ class MemorySelectorRetrievalQualityTest {
         val old = now - 900L * 24L * 60L * 60L * 1000L
         assertEquals(0.0, MemorySelector.freshnessBonus(MemoryCategory.IDENTITY, old, now), 0.0)
         assertEquals(0.0, MemorySelector.freshnessBonus(MemoryCategory.GENERAL, old, now), 0.0)
+    }
+
+    @Test
+    fun identityMemoryRequiresAnIdentityCueOrDirectTopicalEvidence() {
+        val identity = MemoryItem(
+            id = 54,
+            category = MemoryCategory.IDENTITY,
+            content = "El usuario prefiere que le llamen Eduardo",
+            importance = 5
+        )
+
+        val unrelated = MemorySelector.selectRelevantMemories(
+            query = "¿Qué opinas de esta situación?",
+            recentHistory = emptyList(),
+            allMemories = listOf(identity),
+            maxItems = 1
+        )
+        val direct = MemorySelector.selectRelevantMemories(
+            query = "¿Cómo me llamo?",
+            recentHistory = emptyList(),
+            allMemories = listOf(identity),
+            maxItems = 1
+        )
+
+        assertTrue(unrelated.isEmpty())
+        assertEquals(54L, direct.single().id)
     }
 
 }
