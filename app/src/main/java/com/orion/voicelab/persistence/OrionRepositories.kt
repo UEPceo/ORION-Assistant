@@ -81,7 +81,7 @@ class ConversationRepository(
     ): List<EpisodeEvidence> {
         // Search the newest page first. Only scan older history when the query
         // has not produced enough distinct episode matches; keep each page bounded.
-        val pageSize = limit.coerceIn(100, 800)
+        val pageSize = limit.coerceIn(100, 400)
         val maxPages = 4
         val candidateEvidence = mutableListOf<EpisodeEvidence>()
         var offset = 0
