@@ -2,6 +2,11 @@ package com.orion.voicelab.ui
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.widget.ImageView
+import android.widget.MediaController
+import android.widget.VideoView
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +44,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.connectors.AndroidKeystoreConnectorCredentialStore
@@ -56,7 +64,9 @@ import com.orion.voicelab.connectors.gmail.GmailCredentialManager
 import com.orion.voicelab.connectors.github.GitHubCredentialManager
 import com.orion.voicelab.connectors.github.GitHubDeviceAuthorizationResult
 import com.orion.voicelab.connectors.github.GitHubDeviceFlowAuthenticator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 @Composable
@@ -949,6 +959,15 @@ private fun SocialPublishControls(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Plataforma: ${provider.name}")
                     Text("Destino: ${current.optString("destination")}")
+                    current.optJSONObject("content")?.let { content ->
+                        val mediaUrl = content.optString("mediaUrl")
+                        if (mediaUrl.isNotBlank()) {
+                            SocialMediaPreview(
+                                mediaUrl = mediaUrl,
+                                mediaType = content.optString("type")
+                            )
+                        }
+                    }
                     Text("Contenido: ${current.optJSONObject("content")?.toString() ?: ""}")
                     Text(
                         "Al confirmar, ORION enviará este contenido a la cuenta indicada. Esta aprobación solo sirve para esta publicación.",
@@ -992,6 +1011,70 @@ private fun SocialPublishControls(
             dismissButton = {
                 TextButton(enabled = !busy, onClick = { preview = null }) {
                     Text("Cancelar")
+                }
+            }
+        )
+    }
+}
+
+
+@Composable
+private fun SocialMediaPreview(mediaUrl: String, mediaType: String) {
+    val context = LocalContext.current
+    if (mediaType.equals("IMAGE", ignoreCase = true)) {
+        var bitmap by remember(mediaUrl) { mutableStateOf<Bitmap?>(null) }
+        var failed by remember(mediaUrl) { mutableStateOf(false) }
+        LaunchedEffect(mediaUrl) {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val connection = java.net.URL(mediaUrl).openConnection().apply {
+                        connectTimeout = 8_000
+                        readTimeout = 12_000
+                    }
+                    val type = connection.contentType.orEmpty()
+                    require(type.startsWith("image/")) { "La URL no contiene una imagen." }
+                    require(connection.contentLength <= 10 * 1024 * 1024 || connection.contentLength < 0) {
+                        "La imagen supera el límite de vista previa."
+                    }
+                    val bytes = connection.getInputStream().use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8 * 1024)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 10 * 1024 * 1024) { "La imagen supera el límite de vista previa." }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: throw IllegalStateException("No se pudo decodificar la imagen.")
+                }
+            }
+            bitmap = result.getOrNull()
+            failed = result.isFailure
+        }
+        when {
+            bitmap != null -> Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Vista previa de la imagen",
+                modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
+            )
+            failed -> Text("No se pudo cargar la vista previa de la imagen.")
+            else -> Text("Cargando vista previa de imagen…")
+        }
+    } else {
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(220.dp),
+            factory = { viewContext ->
+                VideoView(viewContext).apply {
+                    setVideoURI(Uri.parse(mediaUrl))
+                    val controls = MediaController(viewContext)
+                    controls.setAnchorView(this)
+                    setMediaController(controls)
+                    setOnPreparedListener { player -> player.isLooping = false }
                 }
             }
         )
