@@ -17,9 +17,8 @@ androidxTestExtJunit = "1.2.1"
 googlePlayServicesAuth = "22.0.0"
 room = "2.8.4"
 work = "2.10.1"
-# sherpa-onnx v1.13.8 is built against ONNX Runtime 1.28.2.
-# Keep the Java/Kotlin runtime on the exact same native ABI version.
-onnxRuntime = "1.28.2"
+# Use the published Android artifact version available on Maven Central.
+onnxRuntime = "1.28.0"
 onnxExtensions = "0.13.0"
 sqlcipher = "4.6.1"
 ksp = "2.3.6"
