@@ -123,7 +123,7 @@ object PlanProposalParser {
                         ConnectorId.GITHUB to "list_issues" -> setOf("repository")
                         ConnectorId.GOOGLE_MAPS to "search_place" -> setOf("destination")
                         ConnectorId.PESCAIA to "search_public" -> setOf("query")
-                        ConnectorId.PESCAIA to "scroll" -> emptySet(),
+                        ConnectorId.PESCAIA to "scroll" -> emptySet()
                         ConnectorId.INSTAGRAM to "get_publish_status",
                         ConnectorId.TIKTOK to "get_publish_status",
                         ConnectorId.YOUTUBE to "get_publish_status",
