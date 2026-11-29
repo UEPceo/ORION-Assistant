@@ -379,8 +379,9 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 LanguageModelProfileCatalog.byId(languageModel.profileId) ?: LanguageModelProfileCatalog.profiles.first()
             )
             val planningGuidance = PlanningPromptComposer.compose(userText)
+            val criticalReviewGuidance = CriticalReasoningPromptComposer.compose(userText)
             val fixedPromptChars = baseContext.systemPrompt.length + modelGuidance.length +
-                planningGuidance.length + creativeContext.length + selfKnowledgeContext.length + 120
+                planningGuidance.length + criticalReviewGuidance.length + creativeContext.length + selfKnowledgeContext.length + 120
             val historyChars = baseContext.recentHistory.sumOf { it.content.length + 40 }
             val evidenceBudget = ContextWindowBudgetPolicy.evidenceChars(
                 languageModel.contextWindowTokens,
@@ -399,6 +400,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     knowledgePrompt = budgetedBrainPrompt,
                     modelGuidance = modelGuidance,
                     planningGuidance = planningGuidance,
+                    criticalReviewGuidance = criticalReviewGuidance,
                     creativeContext = creativeContext,
                     selfKnowledgeContext = selfKnowledgeContext
                 )
