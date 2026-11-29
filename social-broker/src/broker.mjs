@@ -354,7 +354,7 @@ export class SocialOAuthBroker {
     if (config.provider === "FACEBOOK") url.searchParams.set("access_token", accessToken);
     const result = await this.requestJson(url, {
       method: "GET",
-      headers: { authorization: \`Bearer \${accessToken}\`, accept: "application/json" }
+      headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" }
     });
     if (result.error) throw providerFailure(result);
     if (config.provider === "YOUTUBE") {
