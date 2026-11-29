@@ -52,9 +52,9 @@ internal fun awaitPlaybackDrain(
     if (targetFrames <= 0L) return true
     val deadline = elapsedRealtimeMs() + timeoutMs.coerceAtLeast(0L)
     while (shouldContinue()) {
-        if (playbackHeadFrames() >= targetFrames) return true
+        val played = try { playbackHeadFrames() } catch (_: Exception) { return false }\n        if (played >= targetFrames) return true
         if (elapsedRealtimeMs() >= deadline) return false
-        sleep(AUDIO_DRAIN_POLL_MS)
+        if (!sleep(AUDIO_DRAIN_POLL_MS)) return false
     }
     return false
 }
