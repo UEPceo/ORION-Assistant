@@ -3,7 +3,7 @@ import { sha256 } from "./crypto.mjs";
 
 const MAX_BODY_BYTES = 16 * 1024;
 
-export function createSocialBrokerHandler({ broker, authenticateAppRequest }) {
+export function createSocialBrokerHandler({ broker, publisher, authenticateAppRequest }) {
   if (!broker) throw new Error("Broker is required");
   const authenticate = authenticateAppRequest || authenticateInstallation;
 
@@ -45,6 +45,39 @@ export function createSocialBrokerHandler({ broker, authenticateAppRequest }) {
           ownerId: identity.ownerId,
           installationId: identity.installationId,
           provider
+        });
+        return sendJson(response, 200, result);
+      }
+
+      if (method === "POST" && url.pathname === "/v1/social/publish/preview") {
+        if (!publisher) throw new BrokerError("PUBLISHING_UNAVAILABLE", "La publicación aún no está configurada.", 503);
+        const body = await readJsonBody(request);
+        const result = await publisher.createPreview({
+          sessionToken: bearer(request),
+          accountId: body.accountId,
+          content: body.content
+        });
+        return sendJson(response, 200, result);
+      }
+
+      if (method === "POST" && url.pathname === "/v1/social/publish/approve") {
+        if (!publisher) throw new BrokerError("PUBLISHING_UNAVAILABLE", "La publicación aún no está configurada.", 503);
+        const body = await readJsonBody(request);
+        const result = await publisher.approveDraft({
+          sessionToken: bearer(request),
+          draftId: body.draftId,
+          contentHash: body.contentHash,
+          userConfirmed: body.userConfirmed === true
+        });
+        return sendJson(response, 200, result);
+      }
+
+      if (method === "POST" && url.pathname === "/v1/social/publish") {
+        if (!publisher) throw new BrokerError("PUBLISHING_UNAVAILABLE", "La publicación aún no está configurada.", 503);
+        const body = await readJsonBody(request);
+        const result = await publisher.publish({
+          sessionToken: bearer(request),
+          approvalId: body.approvalId
         });
         return sendJson(response, 200, result);
       }
