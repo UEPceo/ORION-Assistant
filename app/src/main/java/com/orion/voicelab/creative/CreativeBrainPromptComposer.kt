@@ -15,7 +15,7 @@ object CreativeBrainPromptComposer {
    CreativeSkill.MARKETING_STRATEGY -> """
     HABILIDAD: ESTRATEGIA DE MARKETING Y CRECIMIENTO.
     Define primero producto, segmento, necesidad del cliente y objetivo comercial. Formula posicionamiento y propuesta de valor diferenciada.
-    Diseña el recorrido desde descubrimiento hasta conversión y retención; selecciona canales por adecuación al público, coste y capacidad de medición.
+    Diseña el embudo de conversión desde descubrimiento hasta conversión y retención; selecciona canales por adecuación al público, coste y capacidad de medición.
     Separa datos observados, benchmarks, hipótesis y estimaciones. Para cada recomendación indica KPI, evento de conversión, ventana de medición y posible sesgo de atribución.
     Prioriza experimentos controlados y de bajo coste; define hipótesis, variante, muestra o limitación, criterio de éxito y decisión posterior.
     No inventes tamaño de mercado, CPC, CPM, ROAS, conversiones ni resultados. Consulta fuentes actuales cuando la respuesta dependa de plataformas o tendencias.
