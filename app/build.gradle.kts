@@ -6,6 +6,51 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Sherpa-ONNX v1.13.8 is built against ONNX Runtime 1.28.2.
+// Microsoft Maven Central currently publishes 1.28.0 but not 1.28.2.
+// Use the upstream Android AAR archive and verify its pinned checksum.
+val onnxRuntimeAarFile = layout.buildDirectory.file(
+    "generated/onnxruntime/onnxruntime-android-1.28.2.aar"
+)
+val downloadPinnedOnnxRuntimeAndroid by tasks.registering {
+    outputs.file(onnxRuntimeAarFile)
+    doLast {
+        val target = onnxRuntimeAarFile.get().asFile
+        val expectedSha256 = "01518867f78241138b6aa25925802e843a4fa9085af8d303d49e35bbb52aff4d"
+        fun sha256(file: java.io.File): String =
+            java.security.MessageDigest.getInstance("SHA-256")
+                .digest(file.readBytes())
+                .joinToString("") { "%02x".format(it) }
+
+        if (target.isFile && sha256(target) == expectedSha256) return@doLast
+        target.parentFile.mkdirs()
+        val temporary = java.io.File(target.parentFile, "${target.name}.part")
+        try {
+            val connection = java.net.URL(
+                "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-android-1.28.2.zip"
+            ).openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 180_000
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty("User-Agent", "ORION-Android-Build")
+            connection.inputStream.use { input ->
+                temporary.outputStream().use { output -> input.copyTo(output) }
+            }
+            check(sha256(temporary) == expectedSha256) {
+                "ONNX Runtime 1.28.2 archive SHA-256 verification failed"
+            }
+            java.nio.file.Files.move(
+                temporary.toPath(),
+                target.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING
+            )
+        } catch (error: Exception) {
+            temporary.delete()
+            throw GradleException("Could not obtain verified ONNX Runtime 1.28.2 Android AAR", error)
+        }
+    }
+}
+
 android {
     namespace = "com.orion.voicelab"
     compileSdk = 36
@@ -136,10 +181,8 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            // sherpa-onnx and the direct ONNX Runtime dependency ship the same SONAME.
-            // Keep Sherpa-ONNX first: its JNI bridge is built against ONNX Runtime
-            // 1.28.2 (upstream Android build pin). The duplicate SONAME must resolve
-            // to Sherpa's matching native runtime, not the direct 1.28.0 AAR copy.
+            // Sherpa and the Java ONNX Runtime API use the same pinned 1.28.2 AAR.
+            // The archive is verified before it is added to the Android runtime classpath.
             pickFirsts += "**/libonnxruntime.so"
         }
     }
@@ -167,10 +210,11 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.work.runtime.ktx)
-    // Order matters: pickFirst below must retain Sherpa's bundled ONNX Runtime 1.28.2.
     implementation(libs.sherpa.onnx)
-    implementation(libs.onnxruntime.android)
-    implementation(libs.onnxruntime.extensions.android)
+    implementation(files(onnxRuntimeAarFile).builtBy(downloadPinnedOnnxRuntimeAndroid))
+    implementation(libs.onnxruntime.extensions.android) {
+        exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android")
+    }
     ksp(libs.androidx.room.compiler)
     implementation(libs.commons.compress)
     implementation(libs.llamacpp.kotlin)
