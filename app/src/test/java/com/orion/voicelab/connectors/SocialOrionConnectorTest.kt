@@ -1,6 +1,7 @@
 package com.orion.voicelab.connectors
 
 import org.json.JSONObject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,6 +28,19 @@ class SocialOrionConnectorTest {
         val metadata = org.json.JSONArray(success.externalId!!)
         assertEquals("account-12345678", metadata.getJSONObject(0).getString("id"))
         assertEquals("PescaIA", metadata.getJSONObject(0).getString("displayName"))
+    }
+
+    @Test
+    fun connectionStatePropagatesCoroutineCancellation() = runBlocking {
+        val api = FakeSocialBroker().apply { cancelOnConfigured = true }
+        val connector = SocialOrionConnector(SocialBrokerProvider.INSTAGRAM, api)
+        var cancelled = false
+        try {
+            connector.connectionState()
+        } catch (_: CancellationException) {
+            cancelled = true
+        }
+        assertTrue(cancelled)
     }
 
     @Test
@@ -133,10 +147,14 @@ class SocialOrionConnectorTest {
 
     private class FakeSocialBroker : SocialBrokerOperations {
         var publishCalls = 0
+        var cancelOnConfigured = false
         var accounts = listOf(
             SocialBrokerAccount("account-12345678", SocialBrokerProvider.INSTAGRAM, "provider-id", "PescaIA", emptyList())
         )
-        override suspend fun isConfigured() = true
+        override suspend fun isConfigured(): Boolean {
+            if (cancelOnConfigured) throw CancellationException("test cancellation")
+            return true
+        }
         override suspend fun hasSession(provider: SocialBrokerProvider) = true
         override suspend fun listAccounts(provider: SocialBrokerProvider) = accounts
         override suspend fun createPublishPreview(
