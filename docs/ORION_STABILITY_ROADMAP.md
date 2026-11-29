@@ -30,7 +30,7 @@ Archivo: `app/src/test/java/com/orion/voicelab/audio/AudioPlaybackEngineTest.kt`
 - Resultado cero, negativo, mayor que el solicitado y excepción.
 - Cancelación entre bloques.
 
-Estas pruebas se han añadido, pero todavía no se han ejecutado. No se afirma que pasen.
+CI ejecutó `testDebugUnitTest` en el commit `ba78eb43712bb715b2ecefdd63edc75a7c769a0c`: **447 pruebas, 0 fallos, 0 omitidas, 12.687 s**. El reporte se subió como artefacto `ORION-test-reports` (run 46237446112).
 
 ### Criterios de salida de fase
 
@@ -73,6 +73,9 @@ El estado de CI de `main` no pudo confirmarse mediante checks asociados (la API 
 - Quinto commit: `f78ba027530749ebdb5b6d4bc7009abc8f400054` (diagnósticos etiquetados como Voz TTS).
 - Sexto commit: `83ce3bf6643321b628146b9e3c2fd4c32ac42c54` (rechazar sampleCount negativo).
 - Séptimo commit: `724f2a9b1a9e3b8c94f0d67b2a8e57bcf097a422` (regresión para sampleCount inválido). 
-- Tests/build: pendientes de CI.
-- APK: no generado/verificado todavía.
+- Unit/Robolectric: 447/447 correctas, 0 fallos (run 46237446112).
+- Debug APK: build y upload correctos (run 46237446126; artefacto 15300163012, 88.9 MB).
+- APK extraído y verificado: `app-debug.apk`, SHA-256 `dc9e29806594ce6a8fe14866d9847eb555e6cb4417d5fb5d3da5faef9fa789dc`.
+- Release minificado/R8/JNI: sigue en curso en run 46237446112; aún sin resultado.
+- Checks aislados: correctos (run 46237446143). 
 - Validación física: pendiente.
