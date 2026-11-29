@@ -22,8 +22,12 @@ import androidx.compose.material3.Text
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.connectors.AndroidKeystoreConnectorCredentialStore
 import com.orion.voicelab.connectors.ConnectorDescriptor
+import com.orion.voicelab.connectors.SocialBrokerApiClient
+import com.orion.voicelab.connectors.SocialBrokerProvider
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.RevokeAccessRequest
@@ -59,6 +65,7 @@ fun ConnectorsSectionScreen(
     val credentialStore = remember(context) { AndroidKeystoreConnectorCredentialStore(context) }
     val githubCredentials = remember(credentialStore) { GitHubCredentialManager(credentialStore) }
     val githubAuth = remember { GitHubDeviceFlowAuthenticator() }
+    val socialBroker = remember(credentialStore) { SocialBrokerApiClient(credentialStore) }
     val gmailCredentials = remember(credentialStore, context) {
         GmailCredentialManager(credentialStore, silentRefresh = {
             val request = AuthorizationRequest.builder()
@@ -326,6 +333,12 @@ fun ConnectorsSectionScreen(
                 GoogleMapsConnectorCard()
             } else if (connector.id.name == "PESCAIA") {
                 PescaIAConnectorCard()
+            } else if (connector.id.name in setOf("INSTAGRAM", "TIKTOK", "YOUTUBE", "FACEBOOK")) {
+                SocialConnectorCard(
+                    connector = connector,
+                    provider = SocialBrokerProvider.valueOf(connector.id.name),
+                    api = socialBroker
+                )
             } else {
                 ConnectorProviderCard(connector)
             }
@@ -572,7 +585,7 @@ private fun SocialPublishingSecurityCard() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "Estado: integración OAuth y servicio seguro de publicación pendientes. Los conectores todavía no ejecutan acciones.",
+                "La base del broker OAuth ya está en desarrollo. Para conectar cuentas reales faltan la configuración del servicio y la aprobación de las aplicaciones oficiales. La publicación seguirá bloqueada hasta completar sus controles y pruebas.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.tertiary
             )
@@ -580,3 +593,128 @@ private fun SocialPublishingSecurityCard() {
     }
 }
 
+
+
+@Composable
+private fun SocialConnectorCard(
+    connector: ConnectorDescriptor,
+    provider: SocialBrokerProvider,
+    api: SocialBrokerApiClient
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var accounts by remember(provider) { mutableStateOf(emptyList<com.orion.voicelab.connectors.SocialBrokerAccount>()) }
+    var busy by remember(provider) { mutableStateOf(false) }
+    var status by remember(provider) { mutableStateOf("Comprobando configuración…") }
+
+    val refresh: suspend () -> Unit = {
+        if (!api.isConfigured()) {
+            accounts = emptyList()
+            status = "Servicio OAuth pendiente de configurar."
+        } else {
+            runCatching { api.listAccounts(provider) }
+                .onSuccess { result ->
+                    accounts = result
+                    status = if (result.isEmpty()) "No conectado" else
+                        result.joinToString { it.displayName.ifBlank { provider.name } }
+                }
+                .onFailure {
+                    accounts = emptyList()
+                    status = it.message ?: "No se pudo consultar la conexión."
+                }
+        }
+    }
+
+    LaunchedEffect(api, provider) { refresh() }
+    DisposableEffect(lifecycleOwner, api, provider) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) scope.launch { refresh() }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(connector.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = if (accounts.isNotEmpty()) "Conectado" else "OAuth oficial",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (accounts.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
+                )
+            }
+            Text(connector.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (accounts.isNotEmpty()) {
+                accounts.forEach { account ->
+                    Text(
+                        text = "Cuenta: \${account.displayName}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (busy) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator()
+                    Text("Esperando autorización…", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (accounts.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            runCatching { api.disconnect(provider, accounts.first().id) }
+                                .onSuccess {
+                                    accounts = emptyList()
+                                    status = "Cuenta desconectada y sesión local eliminada."
+                                }
+                                .onFailure { status = it.message ?: "No se pudo desconectar la cuenta." }
+                            busy = false
+                        }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Desconectar \${connector.displayName}")
+                }
+            } else {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            status = "Preparando autorización segura…"
+                            runCatching { api.beginConnection(provider) }
+                                .onSuccess { authorizationUrl ->
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authorizationUrl)))
+                                    }.onFailure {
+                                        status = "No se pudo abrir el navegador del sistema."
+                                    }
+                                }
+                                .onFailure { status = it.message ?: "No se pudo iniciar OAuth." }
+                            busy = false
+                        }
+                    },
+                    enabled = !busy && runCatching { api.isConfigured() }.getOrDefault(false),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Conectar \${connector.displayName}")
+                }
+            }
+        }
+    }
+}
