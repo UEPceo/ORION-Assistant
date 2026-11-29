@@ -2,13 +2,13 @@ package com.orion.voicelab.memory
 
 import com.orion.voicelab.data.EpisodeEvidence
 import com.orion.voicelab.data.EpisodicType
+import com.orion.voicelab.knowledge.CrossDomainConceptGraph
 import java.text.Normalizer
 import java.util.Locale
 
 /**
- * Deterministic lexical retrieval over verbatim historical messages.
- * Results retain source conversation, speaker and timestamp; this layer never
- * upgrades an assistant statement into a verified fact.
+ * Deterministic retrieval over verbatim historical messages.
+ * Semantic aliases are discovery hints only; provenance and quoted source text remain authoritative.
  */
 internal object EpisodicMemorySelector {
     private val stopWords = setOf(
@@ -17,19 +17,27 @@ internal object EpisodicMemorySelector {
         "hay", "la", "las", "lo", "los", "me", "mi", "muy", "o", "para",
         "por", "que", "se", "su", "un", "una", "y", "yo"
     )
+    private val negationMarkers = setOf("no", "sin", "nunca", "jamas", "never", "not", "without")
 
-    private fun tokens(value: String): Set<String> {
-        val normalized = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+    private fun normalize(value: String): String =
+        Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
             .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
             .replace(Regex("[^a-z0-9\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
-        return normalized.split(' ').filter { (it.length >= 3 || it == "no") && it !in stopWords }.toSet()
-    }
 
+    private fun tokens(value: String): Set<String> =
+        normalize(value).split(' ')
+            .filter { (it.length >= 3 || it in negationMarkers) && it !in stopWords }
+            .toSet()
+
+    private fun concepts(value: String): Set<String> =
+        tokens(value).flatMap(CrossDomainConceptGraph::directConcepts).toSet()
+
+    private fun hasNegation(value: String): Boolean = tokens(value).any { it in negationMarkers }
 
     private fun classify(text: String): EpisodicType {
-        val value = text.lowercase(Locale.ROOT)
+        val value = normalize(text)
         return when {
             listOf("prefiero", "me gusta", "no me gusta", "quiero", "me interesa").any(value::contains) -> EpisodicType.PREFERENCE
             listOf("hemos decidido", "queda decidido", "acordamos", "elegimos", "decido", "decidimos").any(value::contains) -> EpisodicType.DECISION
@@ -45,15 +53,25 @@ internal object EpisodicMemorySelector {
     fun groupIntoEpisodes(messages: List<EpisodeEvidence>): List<EpisodeEvidence> {
         val grouped = messages.groupBy { it.conversationId }.values.flatMap { conversationMessages ->
             val groups = mutableListOf<MutableList<EpisodeEvidence>>()
-            conversationMessages.sortedBy { it.timestampMs }.forEach { message ->
-                val current = groups.lastOrNull()
-                if (current == null || message.timestampMs - current.last().timestampMs > 30 * 60 * 1000L || current.size >= 8 || tokens(current.last().text).intersect(tokens(message.text)).isEmpty()) {
-                    groups.add(mutableListOf(message))
-                } else current.add(message)
-            }
-            groups.flatMap { group ->
+            conversationMessages.sortedWith(compareBy<EpisodeEvidence> { it.timestampMs }.thenBy { it.text })
+                .forEach { message ->
+                    val current = groups.lastOrNull()
+                    val related = current?.last()?.let { previous ->
+                        tokens(previous.text).intersect(tokens(message.text)).isNotEmpty() ||
+                            concepts(previous.text).intersect(concepts(message.text)).isNotEmpty()
+                    } ?: false
+                    if (current == null ||
+                        message.timestampMs - current.last().timestampMs > 30 * 60 * 1000L ||
+                        current.size >= 8 ||
+                        !related
+                    ) {
+                        groups.add(mutableListOf(message))
+                    } else current.add(message)
+                }
+            groups.flatMapIndexed { index, group ->
                 val type = classify(group.joinToString(" ") { it.text })
-                val id = group.first().conversationId.toString() + ":" + group.first().timestampMs
+                // Include group ordinal so equal timestamps and lexical split groups cannot collide.
+                val id = "${group.first().conversationId}:${group.first().timestampMs}:$index"
                 group.map { it.copy(episodeId = id, episodeType = type, episodeMessageCount = group.size) }
             }
         }
@@ -62,20 +80,52 @@ internal object EpisodicMemorySelector {
 
     fun select(query: String, episodes: List<EpisodeEvidence>, maxResults: Int = 4): List<EpisodeEvidence> {
         val queryTokens = tokens(query)
-        if (queryTokens.isEmpty()) return emptyList()
+        val queryConcepts = concepts(query)
+        if (queryTokens.isEmpty() && queryConcepts.isEmpty()) return emptyList()
         val minimumOverlap = if (queryTokens.size <= 2) 1 else 2
-        val episodeGroups = episodes.groupBy { it.episodeId.ifBlank { it.conversationId.toString() + ":" + it.timestampMs } }
+        val queryNegated = hasNegation(query)
+        val episodeGroups = episodes.groupBy {
+            it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" }
+        }
+
         return episodeGroups.values.mapNotNull { messages ->
-            val episode = messages.maxByOrNull { tokens(it.text).intersect(queryTokens).size } ?: return@mapNotNull null
-            val evidence = episode.copy(text = messages.joinToString(" ") { it.text })
-            val evidenceTokens = tokens(evidence.text)
-            val matched = queryTokens.intersect(evidenceTokens)
-            val coverage = matched.size.toDouble() / queryTokens.size
-            if (matched.size < minimumOverlap || coverage < 0.34) return@mapNotNull null
-            val precision = matched.size.toDouble() / evidenceTokens.size.coerceAtLeast(1)
-            val score = coverage * 0.78 + precision * 0.12 +
-                if (messages.any { it.role.name == "USER" }) 0.06 else 0.0
-            Triple(messages.map { it.copy(matchedTerms = matched, queryCoverage = coverage) }, score, episode.timestampMs)
+            val evidenceText = messages.joinToString(" ") { it.text }
+            // Explicitly negative recall queries must not be answered from affirmative-only evidence.
+            if (queryNegated && messages.none { hasNegation(it.text) }) return@mapNotNull null
+            val evidenceTokens = tokens(evidenceText)
+            val lexicalMatches = queryTokens.intersect(evidenceTokens)
+            val lexicalCoverage = lexicalMatches.size.toDouble() / queryTokens.size.coerceAtLeast(1)
+            val evidenceConcepts = concepts(evidenceText)
+            val conceptMatches = queryConcepts.intersect(evidenceConcepts)
+            val semanticCoverage = conceptMatches.size.toDouble() / queryConcepts.size.coerceAtLeast(1)
+            val lexicalPass = lexicalMatches.size >= minimumOverlap && lexicalCoverage >= 0.34
+            val semanticPass = lexicalMatches.isEmpty() &&
+                queryTokens.size <= 3 &&
+                queryConcepts.isNotEmpty() &&
+                conceptMatches.isNotEmpty()
+            if (!lexicalPass && !semanticPass) return@mapNotNull null
+
+            val precision = lexicalMatches.size.toDouble() / evidenceTokens.size.coerceAtLeast(1)
+            val score = lexicalCoverage * 0.78 + precision * 0.12 +
+                (if (messages.any { it.role.name == "USER" }) 0.06 else 0.0) +
+                semanticCoverage * 0.15
+            val perMessage = messages.map { message ->
+                val messageTokens = tokens(message.text)
+                val matched = queryTokens.intersect(messageTokens)
+                val messageConcepts = queryConcepts.intersect(concepts(message.text))
+                message.copy(
+                    matchedTerms = matched + messageConcepts.map { "concept:$it" },
+                    queryCoverage = matched.size.toDouble() / queryTokens.size.coerceAtLeast(1),
+                    semanticCoverage = messageConcepts.size.toDouble() / queryConcepts.size.coerceAtLeast(1)
+                )
+            }
+            // Keep each selected episode concise while retaining message-level provenance.
+            val selectedMessages = perMessage.sortedWith(
+                compareByDescending<EpisodeEvidence> { it.matchedTerms.count { term -> !term.startsWith("concept:") } }
+                    .thenByDescending { it.semanticCoverage }
+                    .thenByDescending { it.timestampMs }
+            ).take(3).sortedBy { it.timestampMs }
+            Triple(selectedMessages, score, messages.maxOf { it.timestampMs })
         }.sortedWith(
             compareByDescending<Triple<List<EpisodeEvidence>, Double, Long>> { it.second }
                 .thenByDescending { it.third }
@@ -83,5 +133,4 @@ internal object EpisodicMemorySelector {
         ).take(maxResults.coerceIn(1, 8))
             .flatMap { it.first }
     }
-
 }
