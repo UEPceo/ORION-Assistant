@@ -187,3 +187,23 @@ test("Facebook links only Pages where the user can create or manage content", as
   assert.equal(accounts[0].providerAccountId, "page-content-1");
   assert.equal(accounts[0].displayName, "PescaIA Página");
 });
+
+
+test("OAuth connect attempts are rate limited per installation", async () => {
+  const repository = new MemoryBrokerRepository();
+  const broker = new SocialOAuthBroker({
+    repository, providerConfigurations: config(), encryptionKey: key, appLinkBaseUrl,
+    now: () => 1_000_000
+  });
+  for (let index = 0; index < 5; index++) {
+    await broker.beginConnection({
+      ownerId: "owner-0001", provider: "YOUTUBE", installationId: "install-0001"
+    });
+  }
+  await assert.rejects(
+    broker.beginConnection({
+      ownerId: "owner-0001", provider: "YOUTUBE", installationId: "install-0001"
+    }),
+    error => error.code === "RATE_LIMITED" && error.status === 429
+  );
+});
