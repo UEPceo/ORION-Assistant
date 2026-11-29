@@ -73,6 +73,35 @@ class VercelChangeAuthorizationTest {
         ))
     }
 
+    @Test
+    fun confirmationPromptNeverLeaksEnvironmentVariableValues() = runBlocking {
+        val dispatcher = ConnectorDispatcher(ConnectorRegistry(listOf(FakeVercelConnector())))
+        val action = ConnectorAction(
+            connectorId = ConnectorId.VERCEL,
+            operation = "create_environment_variable",
+            arguments = mapOf(
+                "project_id" to "prj_123",
+                "key" to "PROVIDER_SECRET",
+                "environment" to "production",
+                "value" to "DO_NOT_DISPLAY_THIS_SECRET"
+            ),
+            risk = ConnectorRisk.REVERSIBLE_WRITE
+        )
+        val permit = VercelChangeAuthorization.issuePermit(
+            VercelChangeAuthorization.REQUIRED_PHRASE,
+            action
+        ) ?: error("Expected a scoped permit")
+        val result = dispatcher.dispatch(
+            action = action,
+            userRequestedExactAction = true,
+            vercelMutationPermit = permit
+        )
+        assertTrue(result is ConnectorResult.ConfirmationRequired)
+        val prompt = (result as ConnectorResult.ConfirmationRequired).prompt
+        assertTrue(prompt.contains("project_id=prj_123"))
+        assertTrue(!prompt.contains("DO_NOT_DISPLAY_THIS_SECRET"))
+    }
+
     private class FakeVercelConnector : OrionConnector {
         var executions = 0
         override val descriptor = ConnectorDescriptor(
