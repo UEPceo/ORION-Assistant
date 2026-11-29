@@ -169,6 +169,35 @@ class EpisodicMemorySelectorTest {
     }
 
     @Test
+    fun explicitNegativeRecallExcludesAffirmativeMessagesFromSameEpisode() {
+        val negative = EpisodeEvidence(
+            conversationId = 37L,
+            conversationTitle = "Decisión de envío",
+            role = ChatRole.USER,
+            text = "Decidimos no enviar el informe a la oficina.",
+            timestampMs = 1_000L,
+            episodeId = "mixed-decision"
+        )
+        val affirmative = EpisodeEvidence(
+            conversationId = 37L,
+            conversationTitle = "Decisión de envío",
+            role = ChatRole.USER,
+            text = "Decidimos enviar el contrato a la oficina.",
+            timestampMs = 2_000L,
+            episodeId = "mixed-decision"
+        )
+
+        val selected = EpisodicMemorySelector.select(
+            "¿Qué decidimos no enviar?",
+            listOf(negative, affirmative)
+        )
+
+        assertEquals(1, selected.size)
+        assertTrue(selected.single().text.contains("no enviar"))
+        assertTrue(!selected.single().text.contains("contrato"))
+    }
+
+    @Test
     fun explicitNegativeRecallKeepsOriginalNegativeMessage() {
         val negative = EpisodeEvidence(
             conversationId = 33L,
