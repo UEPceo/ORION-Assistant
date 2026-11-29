@@ -8,6 +8,16 @@ import org.junit.Test
 class AudioPlaybackEngineTest {
 
     @Test
+    fun drainCountsFramesRelativeToSessionStart() {
+        assertEquals(300L, playbackFramesSince(100L, 400L))
+    }
+
+    @Test
+    fun relativePlaybackHeadCalculationHandlesUnsignedWraparound() {
+        assertEquals(48L, playbackFramesSince(0xFFFF_FFF0L, 0x20L))
+    }
+
+    @Test
     fun emptyPcmIsSuccessfulWithoutCallingWriter() {
         var calls = 0
 
