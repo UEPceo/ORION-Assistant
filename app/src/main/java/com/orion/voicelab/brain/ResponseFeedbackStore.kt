@@ -8,11 +8,21 @@ import org.json.JSONObject
  * Stores explicit, local-only response feedback. Conversation text, prompts, contacts and sources
  * are deliberately never persisted by this component.
  */
+enum class ResponseFeedbackReason(val label: String) {
+    INACCURATE("Respuesta inexacta"),
+    MISSING_CONTEXT("Faltó contexto"),
+    TOO_LONG("Demasiado larga"),
+    TOO_SHORT("Demasiado breve"),
+    SLOW("Respuesta lenta"),
+    OTHER("Otro motivo")
+}
+
 data class ResponseFeedbackEntry(
     val turnId: String,
     val helpful: Boolean,
     val recordedAtMs: Long,
-    val responseDurationMs: Long
+    val responseDurationMs: Long,
+    val reason: ResponseFeedbackReason? = null
 )
 
 data class UsageFeedbackSnapshot(
@@ -20,7 +30,8 @@ data class UsageFeedbackSnapshot(
     val helpfulCount: Int,
     val unhelpfulCount: Int,
     val helpfulRate: Double,
-    val averageResponseDurationMs: Long
+    val averageResponseDurationMs: Long,
+    val reasonCounts: Map<ResponseFeedbackReason, Int> = emptyMap()
 ) {
     val hasEnoughFeedback: Boolean get() = sampleCount >= MINIMUM_SAMPLE_COUNT
 
@@ -41,6 +52,7 @@ object ResponseFeedbackStore {
         turnId: String,
         helpful: Boolean,
         responseDurationMs: Long,
+        reason: ResponseFeedbackReason? = null,
         nowMs: Long = System.currentTimeMillis()
     ) {
         require(turnId.isNotBlank() && turnId.length <= 128)
@@ -49,7 +61,8 @@ object ResponseFeedbackStore {
             turnId = turnId,
             helpful = helpful,
             recordedAtMs = nowMs,
-            responseDurationMs = responseDurationMs.coerceIn(0L, MAX_RESPONSE_DURATION_MS)
+            responseDurationMs = responseDurationMs.coerceIn(0L, MAX_RESPONSE_DURATION_MS),
+            reason = reason.takeUnless { helpful }
         )
         persist(context, entries.filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }.takeLast(MAX_ENTRIES))
     }
@@ -61,6 +74,10 @@ object ResponseFeedbackStore {
         if (retained.size < stored.size) persist(context, retained)
         return retained.lastOrNull { it.turnId == turnId }?.helpful
     }
+
+    @Synchronized
+    fun reasonFor(context: Context, turnId: String): ResponseFeedbackReason? =
+        readEntries(context).lastOrNull { it.turnId == turnId }?.reason
 
     @Synchronized
     fun clear(context: Context) {
@@ -81,7 +98,8 @@ object ResponseFeedbackStore {
             unhelpfulCount = recent.size - helpful,
             helpfulRate = if (recent.isEmpty()) 0.0 else helpful.toDouble() / recent.size,
             averageResponseDurationMs = if (durationSamples.isEmpty()) 0L
-                else durationSamples.map { it.responseDurationMs }.average().toLong()
+                else durationSamples.map { it.responseDurationMs }.average().toLong(),
+            reasonCounts = recent.mapNotNull { it.reason }.groupingBy { it }.eachCount()
         )
     }
 
@@ -99,7 +117,9 @@ object ResponseFeedbackStore {
                 turnId = id,
                 helpful = item.optBoolean("helpful"),
                 recordedAtMs = timestamp,
-                responseDurationMs = item.optLong("responseDurationMs", 0L).coerceIn(0L, MAX_RESPONSE_DURATION_MS)
+                responseDurationMs = item.optLong("responseDurationMs", 0L).coerceIn(0L, MAX_RESPONSE_DURATION_MS),
+                reason = item.optString("reason").takeIf { it.isNotBlank() }
+                    ?.let { rawReason -> ResponseFeedbackReason.entries.firstOrNull { it.name == rawReason } }
             )
         }
     }.getOrDefault(emptyList())
@@ -112,7 +132,8 @@ object ResponseFeedbackStore {
                 .put("turnId", entry.turnId)
                 .put("helpful", entry.helpful)
                 .put("recordedAtMs", entry.recordedAtMs)
-                .put("responseDurationMs", entry.responseDurationMs))
+                .put("responseDurationMs", entry.responseDurationMs)
+                .put("reason", entry.reason?.name ?: ""))
         }
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_ENTRIES, array.toString()).apply()
