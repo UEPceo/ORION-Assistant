@@ -8,5 +8,5 @@ object VercelChangeAuthorization {
     const val REQUIRED_PHRASE = "Cambio autorizado por Eduardo alamo García"
 
     fun isExplicitlyAuthorized(userMessage: String): Boolean =
-        userMessage.trim() == REQUIRED_PHRASE
+        userMessage == REQUIRED_PHRASE
 }
