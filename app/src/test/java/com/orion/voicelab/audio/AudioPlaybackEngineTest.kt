@@ -19,6 +19,11 @@ class AudioPlaybackEngineTest {
     }
 
     @Test
+    fun negativeSampleCountIsRejected() {
+        assertFalse(writePcmSamples(-1, { false }) { _, _ -> 1 })
+    }
+
+    @Test
     fun writesLargePcmInBoundedChunksAndCompletes() {
         val chunks = mutableListOf<Pair<Int, Int>>()
 
