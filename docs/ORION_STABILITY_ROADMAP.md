@@ -83,3 +83,12 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - Checks aislados: correctos (run 46237446143). 
 - PR #28 fusionada en `main`; commit de integración `322de065f6d1c8747b140606cd54c35710f51563`.
 - Validación física: pendiente.
+
+## Diagnóstico y corrección ONNX Runtime (29-11-2026)
+
+- Informe físico del Samsung: `UnsatisfiedLinkError: cannot locate symbol OrtGetApiBase` al cargar `libsherpa-onnx-jni.so` durante la inicialización de `OfflineRecognizer`. No era un fallo de permisos, AudioRecord ni presión de memoria.
+- Causa: Sherpa-ONNX `v1.13.8` está compilado contra ONNX Runtime `1.28.2`, mientras que Maven Central publica `onnxruntime-android:1.28.0`. Ambos incluyen `libonnxruntime.so` y la selección de una versión incompatible provoca el fallo de enlace nativo.
+- PR #100 integrado en `main` (commit `f1cc3fb31c9230a4b72ea42741c2a864a9ca0fe4`): conserva Sherpa `v1.13.8`, descarga la distribución Android oficial de ONNX Runtime `1.28.2` desde `csukuangfj/onnxruntime-libs`, verifica su SHA-256 antes de usarla como AAR local y excluye la dependencia Maven antigua transitiva.
+- Validación CI del PR #100: APK debug, tests/Robolectric, R8/JNI y checks aislados completados con éxito.
+- Inspección ELF del APK: en `arm64-v8a` y `x86_64`, `libonnxruntime.so`, `libonnxruntime4j_jni.so` y `libsherpa-onnx-jni.so` declaran `VERS_1.28.2`; `libonnxruntime.so` exporta `OrtGetApiBase@@VERS_1.28.2`.
+- APK de depuración validado (SHA-256 `edb366d0c940b4f579254a89272e9b67cf056d155c87cc3ca8f9f8527a06f04e`). La prueba física en el Samsung sigue pendiente: cargar Moonshine, activar el micrófono, transcribir, detener y repetir.
