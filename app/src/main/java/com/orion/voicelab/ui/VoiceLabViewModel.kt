@@ -691,6 +691,18 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         _knowledgeReviews.value = runCatching { brainRuntime.pendingKnowledgeReviews() }.getOrDefault(emptyList())
     }
 
+    suspend fun dispatchConnectorAction(
+        action: com.orion.voicelab.connectors.ConnectorAction,
+        userRequestedExactAction: Boolean,
+        userConfirmed: Boolean = false
+    ): ConnectorResult = withContext(Dispatchers.IO) {
+        connectorRuntime.dispatcher.dispatch(
+            action = action,
+            userRequestedExactAction = userRequestedExactAction,
+            userConfirmed = userConfirmed
+        )
+    }
+
     /** Each invocation requires fresh approval for every unfinished protected step. */
     fun executePlanExecution(
         planId: String,
