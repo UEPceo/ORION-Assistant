@@ -145,6 +145,27 @@ class ConnectorActionGateTest {
     }
 
     @Test
+    fun socialConnectorsAreDeniedUntilProviderBrokerAndAdapterAreExplicitlyEnabled() {
+        listOf(ConnectorId.INSTAGRAM, ConnectorId.TIKTOK, ConnectorId.YOUTUBE, ConnectorId.FACEBOOK).forEach { id ->
+            listOf(
+                ConnectorRisk.READ_ONLY,
+                ConnectorRisk.REVERSIBLE_WRITE,
+                ConnectorRisk.EXTERNAL_SIDE_EFFECT,
+                ConnectorRisk.DESTRUCTIVE
+            ).forEach { risk ->
+                assertEquals(
+                    ConnectorAuthorizationDecision.DENY,
+                    ConnectorActionGate.evaluate(
+                        ConnectorAction(id, "publish_post", risk = risk),
+                        userRequestedExactAction = true,
+                        connectorConnected = true
+                    )
+                )
+            }
+        }
+    }
+
+    @Test
     fun externalSideEffectsAlwaysRequireConfirmation() {
         val action = ConnectorAction(
             connectorId = ConnectorId.GMAIL,
