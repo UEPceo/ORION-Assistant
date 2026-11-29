@@ -32,7 +32,7 @@ object BrainQueryRouter {
                 KnowledgeDomain.INTERNET
             containsAny(normalized, "comunicación", "comunicacion", "redacción", "redaccion", "escritura", "oratoria", "argumentación", "argumentacion", "presentación", "presentacion", "retórica", "retorica", "escucha activa", "storytelling", "narrativa") ->
                 KnowledgeDomain.COMMUNICATION
-            containsAny(normalized, "empresa", "negocio", "ventas", "marketing", "cliente", "mercado", "emprendimiento", "modelo de negocio", "plan de negocio", "pyme", "productividad empresarial") ->
+            containsAny(normalized, "empresa", "negocio", "ventas", "marketing", "cliente", "mercado", "emprendimiento", "modelo de negocio", "plan de negocio", "pyme", "productividad empresarial", "seo", "sem", "cpc", "cpm", "roas", "conversiones", "adquisición", "adquisicion", "campaña", "campana", "funnel", "embudo") ->
                 KnowledgeDomain.BUSINESS
             containsAny(normalized, "finanzas", "inversión", "impuestos", "presupuesto", "dinero", "ahorro", "interés compuesto", "diversificación", "hipoteca", "acciones", "bonos", "crédito", "tae", "inflación") ->
                 KnowledgeDomain.FINANCE
@@ -55,7 +55,9 @@ object BrainQueryRouter {
             KnowledgeDomain.SOCIAL_MEDIA
         )
         val freshness = primary || containsAny(
-            normalized, "hoy", "ahora", "actual", "último", "vigente", "mañana", "esta semana", "precio"
+            normalized, "hoy", "ahora", "actual", "último", "vigente", "mañana", "esta semana", "precio",
+            "marketing", "seo", "sem", "google ads", "meta ads", "cpc", "cpm", "roas", "conversiones",
+            "tendencias", "algoritmo", "campaña", "campana"
         )
         return BrainQuery(
             rawText = text,
