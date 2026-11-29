@@ -52,16 +52,59 @@ internal class PescaIABrowserSession(private val webView: WebView) {
             "scroll" -> PescaIABrowserInteraction.ActionKind.SCROLL
             else -> return ConnectorResult.Failure("Operación DOM de PescaIA no reconocida.", false)
         }
-        val current = snapshot ?: return ConnectorResult.NeedsUserInput("Primero inspecciona la página abierta de PescaIA para obtener los controles y sus identificadores.")
-        if (current.url != currentUrl) {
-            snapshot = null
-            return ConnectorResult.Failure("La página ha cambiado. Vuelve a inspeccionarla antes de actuar.", false)
+        if (snapshot?.url != currentUrl || snapshot == null) {
+            val inspection = inspect()
+            if (inspection !is ConnectorResult.Success) return inspection
         }
+        val current = snapshot ?: return ConnectorResult.Failure("No se pudo inspeccionar la página actual.", true)
+        val requestedVersion = arguments["page_version"]?.toLongOrNull()
+        if (requestedVersion != null && requestedVersion != current.version) {
+            return ConnectorResult.Failure("La inspección DOM está obsoleta. Vuelve a inspeccionar antes de actuar.", false)
+        }
+
+        val explicitNodeId = arguments["node_id"]?.takeIf { it.isNotBlank() }
+        val targetLabel = arguments["target"]?.trim().orEmpty()
+        val nodeId = when {
+            kind == PescaIABrowserInteraction.ActionKind.SCROLL -> null
+            explicitNodeId != null -> {
+                val element = current.elements.firstOrNull { it.nodeId == explicitNodeId }
+                    ?: return ConnectorResult.Failure("El identificador DOM no pertenece a la inspección actual.", false)
+                if (targetLabel.isNotBlank() && !matchesTarget(element, targetLabel)) {
+                    return ConnectorResult.Failure("El identificador y la etiqueta del control no coinciden.", false)
+                }
+                explicitNodeId
+            }
+            targetLabel.isNotBlank() -> {
+                val matches = current.elements.filter { matchesTarget(it, targetLabel) }
+                when (matches.size) {
+                    0 -> return ConnectorResult.Failure("No he encontrado un control visible con la etiqueta '$targetLabel'.", false)
+                    1 -> matches.single().nodeId
+                    else -> return ConnectorResult.NeedsUserInput("Hay varios controles llamados '$targetLabel'. Indica cuál quieres usar.")
+                }
+            }
+            else -> return ConnectorResult.NeedsUserInput("Indica la etiqueta visible del control que quieres utilizar.")
+        }
+
+        var actionValue = arguments["value"]
+        if (kind == PescaIABrowserInteraction.ActionKind.SCROLL && actionValue.isNullOrBlank()) actionValue = "600"
+        if (kind == PescaIABrowserInteraction.ActionKind.SELECT) {
+            val element = current.elements.firstOrNull { it.nodeId == nodeId }
+                ?: return ConnectorResult.Failure("No se encontró el selector indicado.", false)
+            val requestedOption = actionValue?.trim().orEmpty()
+            if (requestedOption.isBlank()) return ConnectorResult.NeedsUserInput("Indica la opción que quieres seleccionar.")
+            val options = element.options.filter { it.enabled && (it.value == requestedOption || it.label.equals(requestedOption, true)) }
+            when (options.size) {
+                0 -> return ConnectorResult.Failure("La opción solicitada no existe o está deshabilitada.", false)
+                1 -> actionValue = options.single().value
+                else -> return ConnectorResult.NeedsUserInput("Hay varias opciones coincidentes. Indica el valor exacto.")
+            }
+        }
+
         val request = PescaIABrowserInteraction.Request(
             kind = kind,
-            pageVersion = arguments["page_version"]?.toLongOrNull() ?: -1L,
-            nodeId = arguments["node_id"],
-            value = arguments["value"],
+            pageVersion = current.version,
+            nodeId = nodeId,
+            value = actionValue,
             userRequestedExactAction = true,
             confirmationGranted = confirmed
         )
@@ -80,10 +123,15 @@ internal class PescaIABrowserSession(private val webView: WebView) {
         val script = PescaIABrowserInteraction.actionScript(request)
             ?: return ConnectorResult.Failure("No se pudo construir una acción DOM segura.", false)
         val result = evaluate(script)
-        val succeeded = result == "true"
-        if (!succeeded) return ConnectorResult.Failure("La página no pudo completar la acción solicitada. Inspecciona de nuevo el DOM.", true)
+        if (result != "true") return ConnectorResult.Failure("La página no pudo completar la acción solicitada. Inspecciona de nuevo el DOM.", true)
         if (kind != PescaIABrowserInteraction.ActionKind.SCROLL) snapshot = null
         return ConnectorResult.Success("Acción '$operation' ejecutada en la página activa de PescaIA.")
+    }
+
+    private fun matchesTarget(element: PescaIABrowserInteraction.Element, target: String): Boolean {
+        val expected = target.trim().lowercase()
+        return expected.isNotBlank() &&
+            (element.label.trim().lowercase() == expected || element.text.trim().lowercase() == expected)
     }
 
     private suspend fun inspect(): ConnectorResult {
