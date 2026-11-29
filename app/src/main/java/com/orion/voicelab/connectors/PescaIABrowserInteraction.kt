@@ -109,7 +109,7 @@ internal object PescaIABrowserInteraction {
         val nodeId = request.nodeId?.toIntOrNull()?.takeIf { it in 0..299 }
         if (request.kind !in setOf(ActionKind.SCROLL, ActionKind.INSPECT) && nodeId == null) return null
         val quotedValue = JSONObject.quote(request.value.orEmpty())
-        val target = nodeId?.let { "document.querySelector('[data-orion-node="' + $it + '"]')" } ?: "null"
+        val target = nodeId?.let { "document.querySelector('[data-orion-node=\"$it\"]')" } ?: "null"
         return when (request.kind) {
             ActionKind.CLICK -> "(() => { const e=$target; if(!e || e.disabled) return false; e.click(); return true; })()"
             ActionKind.FILL -> "(() => { const e=$target; if(!e || !('value' in e) || ['password','file','hidden'].includes(e.type)) return false; e.focus(); e.value=$quotedValue; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()"
