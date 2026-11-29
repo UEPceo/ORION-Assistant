@@ -54,8 +54,12 @@ object ResponseFeedbackStore {
         persist(context, entries.filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }.takeLast(MAX_ENTRIES))
     }
 
-    fun feedbackFor(context: Context, turnId: String): Boolean? =
-        readEntries(context).lastOrNull { it.turnId == turnId }?.helpful
+    @Synchronized
+    fun feedbackFor(context: Context, turnId: String, nowMs: Long = System.currentTimeMillis()): Boolean? {
+        val retained = readEntries(context).filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }
+        if (retained.size < readEntries(context).size) persist(context, retained)
+        return retained.lastOrNull { it.turnId == turnId }?.helpful
+    }
 
     @Synchronized
     fun clear(context: Context) {
@@ -63,8 +67,11 @@ object ResponseFeedbackStore {
             .edit().remove(KEY_ENTRIES).apply()
     }
 
+    @Synchronized
     fun snapshot(context: Context, nowMs: Long = System.currentTimeMillis()): UsageFeedbackSnapshot {
-        val recent = readEntries(context).filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }
+        val stored = readEntries(context)
+        val recent = stored.filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }
+        if (recent.size < stored.size) persist(context, recent)
         val helpful = recent.count { it.helpful }
         val durationSamples = recent.filter { it.responseDurationMs > 0L }
         return UsageFeedbackSnapshot(
