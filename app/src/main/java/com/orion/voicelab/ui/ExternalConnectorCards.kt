@@ -15,6 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,7 +57,7 @@ fun GoogleMapsConnectorCard() {
 
 @Composable
 fun PescaIAConnectorCard() {
-    val context = LocalContext.current
+    var browserOpen by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -61,12 +65,19 @@ fun PescaIAConnectorCard() {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("PescaIA Surfcasting", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("Acceso a la información pública del proyecto. La consulta del contenido de cuenta, bitácora y favoritos todavía requiere una API privada autenticada.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { openPescaIA(context, "https://pescaisurfcasting.company/") }, modifier = Modifier.fillMaxWidth()) { Text("Abrir PescaIA") }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { openPescaIA(context, "https://pescaisurfcasting.company/playas.html") }, modifier = Modifier.weight(1f)) { Text("Playas") }
-                Button(onClick = { openPescaIA(context, "https://pescaisurfcasting.company/metodologia.html") }, modifier = Modifier.weight(1f)) { Text("Fuentes") }
+            Text(
+                "Navegador integrado para consultar páginas dinámicas e interactuar con sus controles. El acceso a datos privados de cuenta sigue pendiente de autorización/API específica.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(onClick = { browserOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Abrir navegador de PescaIA")
             }
+        }
+    }
+    if (browserOpen) {
+        PescaIAEmbeddedBrowser(initialUrl = "https://pescaisurfcasting.company/") {
+            browserOpen = false
         }
     }
 }
