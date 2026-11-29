@@ -15,7 +15,8 @@ object PlanSecretGuard {
         Regex("(?i)\\b(?:hf|npm|pypi)-[A-Za-z0-9_-]{16,}\\b"),
         Regex("(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]{8,}"),
         Regex("(?i)\\bBasic\\s+[A-Za-z0-9+/=]{12,}"),
-        Regex("-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----[\\s\\S]*?-----END (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
+        Regex("-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----[\\s\\S]*?-----END (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----"),
+        Regex("-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----"),
         Regex("(?i)\\b(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|secret|password|passwd|credential|jwt|session[_-]?key)\\b\\s*[:=]\\s*[\\\"\\\']?[^\\s,;\\\"\\\']{6,}"),
         Regex("(?i)([?&](?:access_token|token|api_key|key|password|secret|sig|signature|x-amz-signature|x-amz-credential|se)=)[^&\\s]+")
     )
