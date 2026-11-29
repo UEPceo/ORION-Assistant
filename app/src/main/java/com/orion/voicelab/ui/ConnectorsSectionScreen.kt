@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.orion.voicelab.connectors.AndroidKeystoreConnectorCredentialStore
 import com.orion.voicelab.connectors.ConnectorDescriptor
 import com.orion.voicelab.connectors.SocialBrokerApiClient
+import com.orion.voicelab.connectors.SocialBrokerConnectionEvents
 import com.orion.voicelab.connectors.SocialBrokerProvider
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
@@ -628,7 +629,12 @@ private fun SocialConnectorCard(
         }
     }
 
-    LaunchedEffect(api, provider) { refresh() }
+    LaunchedEffect(api, provider) {
+        refresh()
+        SocialBrokerConnectionEvents.changes.collect { changed ->
+            if (changed == provider) refresh()
+        }
+    }
     DisposableEffect(lifecycleOwner, api, provider) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) scope.launch { refresh() }
@@ -683,6 +689,7 @@ private fun SocialConnectorCard(
                                 .onSuccess {
                                     accounts = emptyList()
                                     status = "Cuenta desconectada y sesión local eliminada."
+                                    SocialBrokerConnectionEvents.notifyChanged(provider)
                                 }
                                 .onFailure { status = it.message ?: "No se pudo desconectar la cuenta." }
                             busy = false
