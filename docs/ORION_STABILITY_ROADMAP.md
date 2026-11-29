@@ -3,7 +3,7 @@
 Fecha de revisión: 2026-11-29  
 Rama base: `main`  
 Commit base auditado: `6ca36aab9e74b0d3180cacf16162d2478c473c1f`  
-Estado de esta intervención: cambios propuestos en `orion/audio-playback-stability-2026-11-29`; no fusionados.
+Estado de esta intervención: PR #28 abierta en draft; no fusionada.
 
 ## Objetivo de fase
 
@@ -34,30 +34,23 @@ CI ejecutó `testDebugUnitTest` en el commit `ba78eb43712bb715b2ecefdd63edc75a7c
 
 ### Criterios de salida de fase
 
-1. CI unit/Robolectric completo verde.
-2. Build debug APK exitoso y artefacto disponible.
-3. Build release minificado y verificación JNI/R8 verde.
-4. Prueba física con al menos diez turnos consecutivos, voz audible íntegra, interrupción y recuperación tras error de audio.
-5. Exportación de diagnóstico después de una sesión y revisión de errores/memoria; ningún cierre no explicado.
+1. CI unit/Robolectric completo verde. Cumplido en HEAD actual.
+2. Build debug APK exitoso y artefacto disponible. Cumplido.
+3. Build release minificado y verificación JNI/R8 verde. Cumplido.
+4. Prueba física con al menos diez turnos consecutivos, voz audible íntegra, interrupción y recuperación tras error de audio. Pendiente.
+5. Exportación de diagnóstico después de una sesión y revisión de errores/memoria; ningún cierre no explicado. Pendiente.
 
 La fase no se considera terminada hasta cumplir la validación física; CI por sí solo no prueba la reproducción en un dispositivo real.
 
 ## Auditoría de CI durante esta revisión
 
-El PR abierto #27 (`Add provenance-aware episodic memory retrieval`, head `f1038b98e8b3642c343a32963466d1e266a5461d`) tiene:
-
-- Build APK debug: **fallido**.
-- ORION quality checks: **fallido** (unit/Robolectric y release minificado).
-- Checks aislados de proyecto: **correctos**.
-
-Los logs muestran errores de compilación en `PhonePanels.kt`: referencias no resueltas a `PhoneStatusBannerCard`, `FavoriteContactChipCard`, `PhoneContactResultRow`, `PhoneCallRecordCard` y `EditCallNotesDialog`, además de un cierre de llave ausente en la línea 1216. Los tests no alcanzaron a ejecutarse porque falló la compilación Kotlin. Este PR incluye cambios de UI, por lo que no se debe fusionar durante la congelación de UI hasta reparar y revisar ese diff.
-
-El estado de CI de `main` no pudo confirmarse mediante checks asociados (la API de status no devolvió contexts). No se declara la compilación de `main` como pasada.
+- PR #27 (episodic memory), head 890da133f9e51799a74405171f1a2634e1a51bc7: todos los workflows verdes (Unit/Robolectric, R8/JNI, APK debug y checks aislados). Se corrigieron los test builders para incluir migración 5→6 y el atributo includeSubdomains=false de IPs en network security XML.
+- PR #28 (esta rama), head 66055f75a5c0ee1a86149a196a13d15b51dd8617: todos los workflows verdes. R8 minificado/JNI, Unit/Robolectric, APK debug y checks aislados correctos.
+- No se declara validación física. Los workflows prueban compilación y pruebas automatizadas, no el audio real del dispositivo.
 
 ## Pendiente
 
-- Verificar el CI de esta rama de estabilidad.
-- Confirmar el APK debug como artefacto descargable si el workflow finaliza verde.
+- Mantener CI verde si hay nuevos commits de documentación o código.
 - Probar físicamente el audio y exportar el informe de diagnóstico.
 - Auditar por separado `MainActivity.onStop()` / `VoiceLabViewModel.onAppBackgrounded()` con registros del dispositivo; no se ha demostrado que sean la causa del cierre.
 - Investigar cierres nativos/OOM con `ApplicationExitInfo`, PSS y trazas del último evento ASR → LLM → TTS → playback.
@@ -76,6 +69,6 @@ El estado de CI de `main` no pudo confirmarse mediante checks asociados (la API 
 - Unit/Robolectric: 447/447 correctas, 0 fallos (run 46237446112).
 - Debug APK: build y upload correctos (run 46237446126; artefacto 15300163012, 88.9 MB).
 - APK extraído y verificado: `app-debug.apk`, SHA-256 `dc9e29806594ce6a8fe14866d9847eb555e6cb4417d5fb5d3da5faef9fa789dc`.
-- Release minificado/R8/JNI: sigue en curso en run 46237446112; aún sin resultado.
+- Release minificado/R8/JNI: verde en el HEAD actual (run 46237781322).
 - Checks aislados: correctos (run 46237446143). 
 - Validación física: pendiente.
