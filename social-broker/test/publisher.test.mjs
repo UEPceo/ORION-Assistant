@@ -115,7 +115,7 @@ test("TikTok Direct Post stays pending until status endpoint confirms publicatio
   let statusCalls = 0;
   const publisher = new SocialPublishingService({
     broker, repository, encryptionKey: key, mediaSourceHosts: ["media.example.com"],
-    fetchImpl: async (url) => {
+    fetchImpl: async (url, init) => {
       if (String(url).includes("creator_info/query")) {
         return new Response(JSON.stringify({
           data: { privacy_level_options: ["SELF_ONLY"] },
@@ -123,6 +123,10 @@ test("TikTok Direct Post stays pending until status endpoint confirms publicatio
         }), { status: 200 });
       }
       if (String(url).includes("video/init")) {
+        const payload = JSON.parse(init.body);
+        assert.equal(payload.post_info.brand_content_toggle, true);
+        assert.equal(payload.post_info.brand_organic_toggle, false);
+        assert.equal(payload.post_info.is_aigc, true);
         return new Response(JSON.stringify({
           data: { publish_id: "v_pub_url~v2.123456789" },
           error: { code: "ok", message: "" }
@@ -144,7 +148,10 @@ test("TikTok Direct Post stays pending until status endpoint confirms publicatio
       type: "VIDEO",
       mediaUrl: "https://media.example.com/clip.mp4",
       title: "Pesca responsable",
-      privacyLevel: "SELF_ONLY"
+      privacyLevel: "SELF_ONLY",
+      brandContentToggle: true,
+      brandOrganicToggle: false,
+      isAigc: true
     }
   });
   const approval = await publisher.approveDraft({

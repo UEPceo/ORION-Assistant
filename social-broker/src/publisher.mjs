@@ -335,7 +335,10 @@ export class SocialPublishingService {
           privacy_level: content.privacyLevel,
           disable_comment: content.disableComment,
           disable_duet: content.disableDuet,
-          disable_stitch: content.disableStitch
+          disable_stitch: content.disableStitch,
+          brand_content_toggle: content.brandContentToggle,
+          brand_organic_toggle: content.brandOrganicToggle,
+          is_aigc: content.isAigc
         },
         source_info: {
           source: "PULL_FROM_URL",
@@ -465,7 +468,10 @@ function normalizeContent(provider, input, mediaSourceHosts) {
       type, mediaUrl, title, privacyLevel,
       disableComment: input.disableComment === true,
       disableDuet: input.disableDuet === true,
-      disableStitch: input.disableStitch === true
+      disableStitch: input.disableStitch === true,
+      brandContentToggle: input.brandContentToggle === true,
+      brandOrganicToggle: input.brandOrganicToggle === true,
+      isAigc: input.isAigc === true
     };
   }
   if (provider === "YOUTUBE") {
