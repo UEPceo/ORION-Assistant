@@ -5,7 +5,7 @@ const common = {
     profileEndpoint: "https://graph.instagram.com/v27.0/me?fields=user_id,username",
     revokeEndpoint: null,
     scopeSeparator: ",",
-    scopes: ["instagram_business_basic", "instagram_business_content_publishing"],
+    scopes: ["instagram_business_basic", "instagram_business_content_publish"],
     tokenMethod: "POST",
     tokenFormat: "form",
     profileIdField: "user_id",
