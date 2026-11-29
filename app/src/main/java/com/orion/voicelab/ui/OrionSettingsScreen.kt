@@ -912,7 +912,7 @@ private fun ComfyUiConfigurationSection(context: android.content.Context) {
                     .putString("video_negative_node",videoNegativeNode.trim()).putString("video_dimension_node",videoDimensionNode.trim()).putString("video_reference_nodes",videoReferenceNodes.trim()).putString("video_duration_node",videoDurationNode.trim()).putString("video_duration_input",videoDurationInput.trim()).putString("video_fps",videoFps.trim()).apply()
                 message="Configuración guardada. El endpoint no ejecuta nada hasta que ORION autorice la operación."
             }.onFailure { message="No se guardó: ${it.message ?: "configuración inválida"}" }
-        },modifier=Modifier.fillMaxWidth()) { Text("Validar y guardar") }
+        },enabled=storedBearerToken!=null,modifier=Modifier.fillMaxWidth()) { Text("Validar y guardar") }
         Text(message,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
 
         // Direct generation UI: explicit consent, actual workflow execution, and export.
