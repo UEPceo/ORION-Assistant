@@ -94,7 +94,7 @@ internal object PescaIABrowserInteraction {
             elements: nodes.map((e,i) => ({
               nodeId: String(i), tag: e.tagName.toLowerCase(),
               role: e.getAttribute('role') || '',
-              label: labelOf(e), text: (e.innerText || e.value && e.type !== 'password' ? (e.innerText || '') : '').trim().slice(0,180),
+              label: labelOf(e), text: (e.innerText || '').trim().slice(0,180),
               href: e.href || null, inputType: e.type || null,
               enabled: !e.disabled && e.getAttribute('aria-disabled') !== 'true',
               editable: e.isContentEditable || ['INPUT','TEXTAREA'].includes(e.tagName),
@@ -121,7 +121,7 @@ internal object PescaIABrowserInteraction {
     }
 
     private fun resolveUrl(base: String, candidate: String): String =
-        runCatching { Uri.parse(base).buildUpon().encodedPath(Uri.parse(base).path).build(); java.net.URI(base).resolve(candidate).toString() }
+        runCatching { java.net.URI(base).resolve(candidate).toString() }
             .getOrDefault(candidate)
 
     fun isAllowedPageUrl(address: String): Boolean = runCatching {
