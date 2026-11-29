@@ -34,7 +34,8 @@ class OrionVoiceDiagnosticPrivacyTest {
     fun rejectsValuesContainingWhitespaceOrUnsafeCharacters() {
         val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
             "source=VOICE_RECOGNITION transcript=hola_mundo " +
-                "decode_ms=12;secret audio_ms=250"
+                "decode_ms=12;secret audio_ms=250 session_id=private " +
+                "source=phone_number"
         )
 
         assertEquals("source=VOICE_RECOGNITION audio_ms=250", safe)
