@@ -288,3 +288,53 @@ test("disconnect scopes account lookup to the authenticated installation", async
   assert.deepEqual(result, { disconnected: true });
   assert.equal(await originalGetAccount(accountId, ownerId, installationId), null);
 });
+
+
+test("a social session is restricted to its connected provider", async () => {
+  const repository = new MemoryBrokerRepository();
+  const { encryptJson, sha256 } = await import("../src/crypto.mjs");
+  const ownerId = "owner-0001";
+  const installationId = "install-0001";
+  const youtubeId = "youtube-account-123";
+  const tiktokId = "tiktok-account-123";
+  const sessionToken = "provider-bound-session-token-long-enough";
+  const encryptedTokens = encryptJson({
+    accessToken: "provider-token",
+    refreshToken: null,
+    tokenType: "Bearer",
+    accessExpiresAt: 9_999_999,
+    refreshExpiresAt: null
+  }, key);
+  for (const account of [
+    { id: youtubeId, provider: "YOUTUBE", providerAccountId: "channel-1", displayName: "YouTube" },
+    { id: tiktokId, provider: "TIKTOK", providerAccountId: "creator-1", displayName: "TikTok" }
+  ]) {
+    await repository.saveAccount({
+      ...account, ownerId, installationId, scopes: [], encryptedTokens,
+      createdAt: 1_000_000, updatedAt: 1_000_000
+    });
+  }
+  await repository.createSession({
+    tokenHash: sha256(sessionToken), ownerId, installationId,
+    accountId: youtubeId, expiresAt: 9_999_999
+  });
+  const broker = new SocialOAuthBroker({
+    repository, providerConfigurations: config(), encryptionKey: key, appLinkBaseUrl,
+    now: () => 1_000_000
+  });
+
+  const accounts = await broker.listAccounts(sessionToken);
+  assert.deepEqual(accounts.map(account => account.provider), ["YOUTUBE"]);
+  await assert.rejects(
+    broker.getAccountSummary({ sessionToken, accountId: tiktokId }),
+    error => error.code === "ACCOUNT_NOT_FOUND"
+  );
+  await assert.rejects(
+    broker.getValidAccessToken({ sessionToken, accountId: tiktokId }),
+    error => error.code === "ACCOUNT_NOT_FOUND"
+  );
+  await assert.rejects(
+    broker.disconnect({ sessionToken, accountId: tiktokId }),
+    error => error.code === "ACCOUNT_NOT_FOUND"
+  );
+});
