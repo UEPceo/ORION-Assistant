@@ -29,7 +29,7 @@ A local Docker Compose stack is provided for development and integration testing
 
 1. Copy the template: `cp social-broker/.env.example social-broker/.env`.
 2. Generate a local database password with `openssl rand -hex 24` and a 32-byte encryption key with `openssl rand -base64 32`; place them in the local `.env`. Never commit this file.
-3. Set `ORION_APP_LINK_BASE_URL` to the verified HTTPS App Link before testing real OAuth. The placeholder in the template is not a working callback.
+3. Set `ORION_APP_LINK_BASE_URL` to the verified HTTPS origin only (no path, query or fragment) before testing real OAuth; the broker appends `/social/connected`. The placeholder in the template is not a working callback.
 4. Start the local stack from the repository root:
 
    ```sh
