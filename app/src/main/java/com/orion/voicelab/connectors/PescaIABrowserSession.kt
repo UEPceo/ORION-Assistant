@@ -43,7 +43,7 @@ internal class PescaIABrowserSession(private val webView: WebView) {
             snapshot = null
             return ConnectorResult.Failure("El navegador no está en una página autorizada de PescaIA.", false)
         }
-        if (operation == "inspect") return inspect()
+        if (operation == "inspect") return inspect(arguments)
         val kind = when (operation) {
             "click" -> PescaIABrowserInteraction.ActionKind.CLICK
             "fill" -> PescaIABrowserInteraction.ActionKind.FILL
@@ -141,7 +141,7 @@ internal class PescaIABrowserSession(private val webView: WebView) {
             (element.label.trim().lowercase() == expected || element.text.trim().lowercase() == expected)
     }
 
-    private suspend fun inspect(): ConnectorResult {
+    private suspend fun inspect(arguments: Map<String, String> = emptyMap()): ConnectorResult {
         val raw = evaluate(PescaIABrowserInteraction.snapshotScript())
         val root = runCatching { JSONObject(raw) }.getOrNull()
             ?: return ConnectorResult.Failure("La respuesta DOM de PescaIA no es válida.", true)
@@ -187,13 +187,17 @@ internal class PescaIABrowserSession(private val webView: WebView) {
             return ConnectorResult.Failure("El origen de la página no está autorizado.", false)
         }
         snapshot = page
-        val controls = elements.take(100).joinToString("\n") { element ->
+        val offset = arguments["offset"]?.toIntOrNull()?.coerceIn(0, 500) ?: 0
+        val limit = arguments["limit"]?.toIntOrNull()?.coerceIn(1, 100) ?: 100
+        val textOffset = arguments["text_offset"]?.toIntOrNull()?.coerceIn(0, 12_000) ?: 0
+        val textLimit = arguments["text_limit"]?.toIntOrNull()?.coerceIn(1, 4_000) ?: 4_000
+        val controls = elements.drop(offset).take(limit).joinToString("\n") { element ->
             val label = element.label.ifBlank { element.text }.ifBlank { element.tag }
             "id=${element.nodeId}; tipo=${element.tag}; rol=${element.role}; etiqueta=${label.take(100)}; habilitado=${element.enabled}; editable=${element.editable}" +
                 if (element.options.isEmpty()) "" else "; opciones=" + element.options.filter { it.enabled }.take(30).joinToString(", ") { "${it.label} [value=${it.value}]" }
         }
         return ConnectorResult.Success(
-            "Página: ${page.title}\nURL: ${page.url}\npage_version=${page.version}\nControles detectados: ${elements.size}\n$controls\n\nTexto visible:\n${page.visibleText.take(4_000)}"
+            "Página: ${page.title}\nURL: ${page.url}\npage_version=${page.version}\nControles detectados: ${elements.size}; mostrando ${offset + 1}-${(offset + limit).coerceAtMost(elements.size)}\n$controls\n\nTexto visible (desde ${textOffset}):\n${page.visibleText.drop(textOffset).take(textLimit)}"
         )
     }
 
