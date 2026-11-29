@@ -84,6 +84,22 @@ class LocalModelCodePatchGeneratorTest {
         assertTrue(cancellationPropagated)
     }
 
+    @Test fun propagatesCancellationFlagFromModelResult()=runBlocking {
+        val cancelledModel = object : FakeModel("{}") {
+            override suspend fun generateReply(
+                systemPrompt: String,
+                history: List<ChatMessage>,
+                onToken: (String) -> Unit
+            ) = LlmGenerationResult("partial", 1, 2, 3, true)
+        }
+        try {
+            LocalModelCodePatchGenerator(cancelledModel).generate("task", snapshot, "main")
+            fail("Expected cancellation to propagate")
+        } catch (_: CancellationException) {
+            // Expected: cancellation must not be converted to an ordinary Result.failure.
+        }
+    }
+
     @Test fun rejectsGenerationWhenModelIsNotLoaded()=runBlocking {
         val base=FakeModel("""{"title":"A","summary":"B","changes":[{"path":"A.kt","operation":"CREATE","content":"x","expectedBlobSha":null}]}""")
         val unloaded=object:LocalLanguageModel by base { override fun isLoaded()=false }
