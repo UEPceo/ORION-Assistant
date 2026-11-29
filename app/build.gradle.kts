@@ -23,18 +23,18 @@ val downloadPinnedOnnxRuntimeAndroid by tasks.registering {
     doLast {
         val target = onnxRuntimeAarFile.get().asFile
         val expectedSha256 = "01518867f78241138b6aa25925802e843a4fa9085af8d303d49e35bbb52aff4d"
-        fun sha256(file: java.io.File): String =
-            java.security.MessageDigest.getInstance("SHA-256")
+        fun sha256(file: File): String =
+            MessageDigest.getInstance("SHA-256")
                 .digest(file.readBytes())
                 .joinToString("") { "%02x".format(it) }
 
         if (target.isFile && sha256(target) == expectedSha256) return@doLast
         target.parentFile.mkdirs()
-        val temporary = java.io.File(target.parentFile, "${target.name}.part")
+        val temporary = File(target.parentFile, "${target.name}.part")
         try {
-            val connection = java.net.URL(
+            val connection = URL(
                 "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-android-1.28.2.zip"
-            ).openConnection() as java.net.HttpURLConnection
+            ).openConnection() as HttpURLConnection
             connection.connectTimeout = 30_000
             connection.readTimeout = 180_000
             connection.instanceFollowRedirects = true
@@ -45,10 +45,10 @@ val downloadPinnedOnnxRuntimeAndroid by tasks.registering {
             check(sha256(temporary) == expectedSha256) {
                 "ONNX Runtime 1.28.2 archive SHA-256 verification failed"
             }
-            java.nio.file.Files.move(
+            Files.move(
                 temporary.toPath(),
                 target.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                StandardCopyOption.REPLACE_EXISTING
             )
         } catch (error: Exception) {
             temporary.delete()
