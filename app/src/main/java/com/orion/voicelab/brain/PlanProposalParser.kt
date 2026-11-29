@@ -118,7 +118,7 @@ object PlanProposalParser {
                         ConnectorId.GITHUB to "list_files",
                         ConnectorId.GITHUB to "list_issues" -> setOf("repository")
                         ConnectorId.GOOGLE_MAPS to "search_place" -> setOf("destination")
-                        ConnectorId.PESCAIA to "search_public" -> setOf("query"),
+                        ConnectorId.PESCAIA to "search_public" -> setOf("query")
                         ConnectorId.PESCAIA to "scroll" -> emptySet()
                         else -> emptySet()
                     }
