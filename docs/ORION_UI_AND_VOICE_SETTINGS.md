@@ -11,7 +11,7 @@ La navegación superior se ha reducido a cinco destinos:
 - Más
 - Ajustes
 
-El hub Más agrupa Conversaciones, Memoria, Conectores y Laboratorio/diagnóstico para evitar una barra principal saturada.
+El hub «Más» muestra una lista compacta de Conversaciones, Memoria, Conectores, Teléfono y llamadas, y Laboratorio/diagnóstico, sin subtítulos explicativos persistentes.
 
 ## Criterios de simplificación visual (fase actual)
 - Mantener la pantalla inicial de Contactos/agenda y el flujo de llamada a ORION sin rediseñarlos en esta fase.
@@ -38,11 +38,9 @@ La preferencia de altavoz se guarda localmente y se aplica al iniciar sesiones f
 
 ## Ajustes
 
-La pantalla de Ajustes permite:
-- Elegir la voz instalada.
-- Cambiar el nombre, personalidad, tono y formalidad del asistente.
-- Activar/desactivar la memoria personal.
-- Consultar el estado de los modelos y abrir el laboratorio de diagnóstico.
+La pantalla principal de Ajustes prioriza tres acciones cotidianas: elegir voz, personalizar la personalidad/trato y activar o desactivar la memoria personal. Las explicaciones no esenciales se eliminan de la vista inicial.
+
+La sección plegada «Ajustes avanzados» reúne las configuraciones técnicas y de uso poco frecuente: motores multimedia autoalojados, capacidades del cerebro, mejora supervisada, perfiles de modelo, planes y ejecuciones, revisión de conocimiento, búsqueda semántica, recordatorios, estado de modelos y diagnóstico. El contenido avanzado permanece disponible y no se elimina; solo se oculta hasta que el usuario lo despliega.
 
 La identidad y la memoria se guardan mediante las estructuras locales existentes; la voz elegida y la preferencia de altavoz se guardan en preferencias privadas de la aplicación.
 
