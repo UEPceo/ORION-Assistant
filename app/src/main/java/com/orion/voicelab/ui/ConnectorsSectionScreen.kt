@@ -4,8 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.widget.MediaController
-import android.widget.VideoView
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,7 +44,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
@@ -1145,62 +1142,103 @@ private fun SocialPublishControls(
 
 @Composable
 private fun SocialMediaPreview(mediaUrl: String, mediaType: String) {
-    if (mediaType.equals("IMAGE", ignoreCase = true)) {
-        var bitmap by remember(mediaUrl) { mutableStateOf<Bitmap?>(null) }
-        var failed by remember(mediaUrl) { mutableStateOf(false) }
-        LaunchedEffect(mediaUrl) {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    val connection = java.net.URL(mediaUrl).openConnection().apply {
-                        connectTimeout = 8_000
-                        readTimeout = 12_000
+    if (!mediaType.equals("IMAGE", ignoreCase = true)) {
+        val host = runCatching { Uri.parse(mediaUrl).host }.getOrNull().orEmpty()
+        Text(
+            text = "Vídeo preparado para revisión" +
+                if (host.isNotBlank()) " · origen: $host" else "" +
+                ". ORION no descarga ni reproduce vídeos automáticamente en esta pantalla.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+
+    var bitmap by remember(mediaUrl) { mutableStateOf<Bitmap?>(null) }
+    var failed by remember(mediaUrl) { mutableStateOf(false) }
+    LaunchedEffect(mediaUrl) {
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                val url = java.net.URL(mediaUrl)
+                require(
+                    url.protocol == "https" && url.host.isNotBlank() &&
+                        url.userInfo == null && url.port in setOf(-1, 443) && url.ref == null
+                ) { "La imagen debe usar un origen HTTPS válido." }
+                val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    connectTimeout = 8_000
+                    readTimeout = 12_000
+                    useCaches = false
+                    setRequestProperty("Accept", "image/*")
+                }
+                try {
+                    val responseCode = connection.responseCode
+                    require(responseCode in 200..299) {
+                        "El origen de la imagen no respondió correctamente."
                     }
-                    val type = connection.contentType.orEmpty()
-                    require(type.startsWith("image/")) { "La URL no contiene una imagen." }
-                    require(connection.contentLength <= 10 * 1024 * 1024 || connection.contentLength < 0) {
-                        "La imagen supera el límite de vista previa."
+                    val finalUrl = connection.url
+                    require(
+                        finalUrl.protocol == "https" &&
+                            finalUrl.host.equals(url.host, ignoreCase = true) &&
+                            finalUrl.port in setOf(-1, 443)
+                    ) { "El origen de la imagen cambió durante la solicitud." }
+                    val type = connection.contentType.orEmpty().substringBefore(';').trim()
+                    require(type.startsWith("image/", ignoreCase = true)) {
+                        "La URL no contiene una imagen."
                     }
-                    val bytes = connection.getInputStream().use { input ->
+                    require(
+                        connection.contentLengthLong <= MAX_SOCIAL_PREVIEW_IMAGE_BYTES ||
+                            connection.contentLengthLong < 0L
+                    ) { "La imagen supera el límite de vista previa." }
+                    val bytes = connection.inputStream.use { input ->
                         val output = java.io.ByteArrayOutputStream()
                         val buffer = ByteArray(8 * 1024)
                         var total = 0
                         while (true) {
                             val count = input.read(buffer)
                             if (count < 0) break
+                            if (count == 0) continue
                             total += count
-                            require(total <= 10 * 1024 * 1024) { "La imagen supera el límite de vista previa." }
+                            require(total <= MAX_SOCIAL_PREVIEW_IMAGE_BYTES) {
+                                "La imagen supera el límite de vista previa."
+                            }
                             output.write(buffer, 0, count)
                         }
                         output.toByteArray()
                     }
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    val pixels = bounds.outWidth.toLong() * bounds.outHeight.toLong()
+                    require(bounds.outWidth > 0 && bounds.outHeight > 0 &&
+                        pixels in 1..MAX_SOCIAL_PREVIEW_IMAGE_PIXELS) {
+                        "La imagen tiene dimensiones no válidas o excesivas."
+                    }
+                    var sampleSize = 1
+                    while (bounds.outWidth / sampleSize > 2_048 ||
+                        bounds.outHeight / sampleSize > 2_048) {
+                        sampleSize *= 2
+                    }
+                    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
                         ?: throw IllegalStateException("No se pudo decodificar la imagen.")
+                } finally {
+                    connection.disconnect()
                 }
             }
-            bitmap = result.getOrNull()
-            failed = result.isFailure
         }
-        when {
-            bitmap != null -> Image(
-                bitmap = bitmap!!.asImageBitmap(),
-                contentDescription = "Vista previa de la imagen",
-                modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
-            )
-            failed -> Text("No se pudo cargar la vista previa de la imagen.")
-            else -> Text("Cargando vista previa de imagen…")
-        }
-    } else {
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().height(220.dp),
-            factory = { viewContext ->
-                VideoView(viewContext).apply {
-                    setVideoURI(Uri.parse(mediaUrl))
-                    val controls = MediaController(viewContext)
-                    controls.setAnchorView(this)
-                    setMediaController(controls)
-                    setOnPreparedListener { player -> player.isLooping = false }
-                }
-            }
+        bitmap = result.getOrNull()
+        failed = result.isFailure
+    }
+    when {
+        bitmap != null -> Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = "Vista previa de la imagen",
+            modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
         )
+        failed -> Text("No se pudo cargar la vista previa de la imagen.")
+        else -> Text("Cargando vista previa de imagen…")
     }
 }
+
+private const val MAX_SOCIAL_PREVIEW_IMAGE_BYTES = 10 * 1024 * 1024
+private const val MAX_SOCIAL_PREVIEW_IMAGE_PIXELS = 20_000_000L
