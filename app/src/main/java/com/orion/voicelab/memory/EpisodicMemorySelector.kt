@@ -108,6 +108,20 @@ internal object EpisodicMemorySelector {
         if (queryTokens.isEmpty() && queryConcepts.isEmpty()) return emptyList()
         val minimumOverlap = if (queryTokens.size <= 2) 1 else 2
         val queryNegated = hasNegation(query)
+        // IDF-style weighting favors discriminative query terms over generic words
+        // that appear in many episodes, while keeping retrieval deterministic.
+        val documentFrequency = queryTokens.associateWith { token ->
+            episodes.asSequence().map { it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" } }
+                .distinct().count { episodeId ->
+                    episodes.filter { it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" } == episodeId }
+                        .any { token in tokens(it.text) }
+                }
+        }
+        val tokenWeights = queryTokens.associateWith { token ->
+            kotlin.math.ln(1.0 + episodes.map { it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" } }.distinct().size.toDouble() /
+                (1.0 + (documentFrequency[token] ?: 0)))
+        }
+        val totalQueryWeight = tokenWeights.values.sum().coerceAtLeast(0.0001)
         val episodeGroups = episodes.groupBy {
             it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" }
         }
@@ -126,6 +140,7 @@ internal object EpisodicMemorySelector {
             val evidenceTokens = tokens(evidenceText)
             val lexicalMatches = queryTokens.intersect(evidenceTokens)
             val lexicalCoverage = lexicalMatches.size.toDouble() / queryTokens.size.coerceAtLeast(1)
+            val weightedLexicalCoverage = lexicalMatches.sumOf { tokenWeights[it] ?: 0.0 } / totalQueryWeight
             val evidenceConcepts = concepts(evidenceText)
             val conceptMatches = queryConcepts.intersect(evidenceConcepts)
             val semanticCoverage = conceptMatches.size.toDouble() / queryConcepts.size.coerceAtLeast(1)
@@ -139,8 +154,8 @@ internal object EpisodicMemorySelector {
             if (!lexicalPass && !semanticPass) return@mapNotNull null
 
             val precision = lexicalMatches.size.toDouble() / evidenceTokens.size.coerceAtLeast(1)
-            val score = lexicalCoverage * 0.78 + precision * 0.12 +
-                (if (candidateMessages.any { it.role.name == "USER" }) 0.06 else 0.0) +
+            val score = weightedLexicalCoverage * 0.70 + lexicalCoverage * 0.08 + precision * 0.10 +
+                (if (candidateMessages.any { it.role.name == "USER" }) 0.04 else 0.0) +
                 semanticCoverage * 0.15
             val perMessage = candidateMessages.map { message ->
                 val messageTokens = tokens(message.text)
