@@ -136,8 +136,9 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            // sherpa-onnx and the direct ONNX Runtime dependency both ship this SONAME.
-            // Keep a single copy; the direct ONNX Runtime dependency is declared first.
+            // sherpa-onnx and the direct ONNX Runtime dependency ship the same SONAME.
+            // Their versions are pinned together in libs.versions.toml (1.28.2) so
+            // either duplicate resolves to the same compatible native runtime.
             pickFirsts += "**/libonnxruntime.so"
         }
     }
