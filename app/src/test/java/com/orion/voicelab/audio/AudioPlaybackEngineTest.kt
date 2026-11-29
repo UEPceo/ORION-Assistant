@@ -194,4 +194,21 @@ class AudioPlaybackEngineTest {
     }
 
 
+    @Test
+    fun zeroFrameDrainCompletesImmediatelyWithoutPolling() {
+        var calls = 0
+        assertTrue(
+            awaitPlaybackDrain(
+                targetFrames = 0L,
+                timeoutMs = 0L,
+                shouldContinue = { calls++; true },
+                playbackHeadFrames = { calls++; 0L },
+                elapsedRealtimeMs = { calls++; 0L },
+                sleep = { calls++; true }
+            )
+        )
+        assertEquals(0, calls)
+    }
+
+
 }
