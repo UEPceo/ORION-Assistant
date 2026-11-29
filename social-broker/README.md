@@ -45,7 +45,7 @@ A local Docker Compose stack is provided for development and integration testing
 6. Check health at `http://127.0.0.1:8787/healthz`. The database is bound only to `127.0.0.1:55432` by default.
 7. Stop the services with `docker compose --env-file social-broker/.env -f social-broker/compose.yaml down`. This preserves the local database volume. `down -v` deletes it.
 
-The Compose file disables PostgreSQL TLS only inside this local development network. Production must use a managed/dedicated PostgreSQL service with TLS verification enabled. The template leaves all provider credentials blank, so no provider login or publication is possible until explicitly configured.
+The Compose file disables PostgreSQL TLS only inside this local development network. Production must use a managed/dedicated PostgreSQL service with TLS verification enabled. The template leaves all provider credentials blank, so no provider login or publication is possible until explicitly configured. The Android broker client enforces HTTPS and will not connect to this local HTTP port; this stack is for broker/database development and API tests. Device end-to-end testing requires a verified HTTPS broker host and the matching signed Android App Link configuration.
 
 ## Secure configuration
 
