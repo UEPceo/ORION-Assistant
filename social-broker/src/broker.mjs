@@ -147,32 +147,39 @@ export class SocialOAuthBroker {
     if (transaction.redirectUri !== config.redirectUri) throw new BrokerError("REDIRECT_MISMATCH", "La URI de retorno no coincide.");
     const { codeVerifier } = decryptJson(transaction.encryptedCodeVerifier, this.encryptionKey);
     const tokens = await this.exchangeAuthorizationCode(config, code, codeVerifier);
-    const identity = await this.fetchIdentity(config, tokens.access_token);
-    const providerAccountId = identity?.id || identity?.user_id;
-    if (!providerAccountId) throw new BrokerError("IDENTITY_MISSING", "El proveedor no devolvió una identidad válida.", 502);
+    const identities = await this.fetchIdentities(config, tokens.access_token);
+    if (!identities.length) throw new BrokerError("IDENTITY_MISSING", "El proveedor no devolvió una cuenta o destino publicable.", 502);
 
-    const accountId = randomToken(24);
-    const expiresIn = boundedSeconds(tokens.expires_in, MAX_ACCESS_TOKEN_LIFETIME_MS / 1000);
-    const refreshExpiresIn = boundedSeconds(tokens.refresh_expires_in, 180 * 24 * 60 * 60);
-    const account = {
-      id: accountId,
-      ownerId: transaction.ownerId,
-      installationId: transaction.installationId,
-      provider,
-      providerAccountId: String(providerAccountId),
-      displayName: String(identity.name || identity.username || identity.title || providerAccountId).slice(0, 160),
-      scopes: String(tokens.scope || config.scopes.join(config.scopeSeparator)).split(/[ ,]+/).filter(Boolean),
-      encryptedTokens: encryptJson({
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token || null,
-        tokenType: tokens.token_type || "Bearer",
-        accessExpiresAt: this.now() + expiresIn * 1000,
-        refreshExpiresAt: tokens.refresh_token ? this.now() + refreshExpiresIn * 1000 : null
-      }, this.encryptionKey),
-      createdAt: this.now(),
-      updatedAt: this.now()
-    };
-    const storedAccountId = await this.repository.saveAccount(account) || accountId;
+    let primaryAccountId = null;
+    for (const identity of identities) {
+      const providerAccountId = identity?.id || identity?.user_id;
+      if (!providerAccountId) continue;
+      const accountId = randomToken(24);
+      const accountAccessToken = identity.accessToken || tokens.access_token;
+      const expiresIn = boundedSeconds(tokens.expires_in, MAX_ACCESS_TOKEN_LIFETIME_MS / 1000);
+      const refreshExpiresIn = boundedSeconds(tokens.refresh_expires_in, 180 * 24 * 60 * 60);
+      const account = {
+        id: accountId,
+        ownerId: transaction.ownerId,
+        installationId: transaction.installationId,
+        provider,
+        providerAccountId: String(providerAccountId),
+        displayName: String(identity.name || identity.username || identity.title || providerAccountId).slice(0, 160),
+        scopes: String(tokens.scope || config.scopes.join(config.scopeSeparator)).split(/[ ,]+/).filter(Boolean),
+        encryptedTokens: encryptJson({
+          accessToken: accountAccessToken,
+          refreshToken: tokens.refresh_token || null,
+          tokenType: tokens.token_type || "Bearer",
+          accessExpiresAt: this.now() + expiresIn * 1000,
+          refreshExpiresAt: tokens.refresh_token ? this.now() + refreshExpiresIn * 1000 : null
+        }, this.encryptionKey),
+        createdAt: this.now(),
+        updatedAt: this.now()
+      };
+      const storedAccountId = await this.repository.saveAccount(account) || accountId;
+      if (!primaryAccountId) primaryAccountId = storedAccountId;
+    }
+    if (!primaryAccountId) throw new BrokerError("IDENTITY_MISSING", "No se encontró un destino válido para conectar.", 502);
 
     const appCode = randomToken(32);
     await this.repository.createAppCode({
@@ -185,7 +192,7 @@ export class SocialOAuthBroker {
     const returnUrl = new URL(`${this.appLinkBaseUrl}/social/connected`);
     returnUrl.searchParams.set("code", appCode);
     returnUrl.searchParams.set("provider", provider.toLowerCase());
-    return { redirectUrl: returnUrl.toString(), accountId: storedAccountId };
+    return { redirectUrl: returnUrl.toString(), accountId: primaryAccountId };
   }
 
   async exchangeAppCode({ ownerId, installationId, code }) {
@@ -330,23 +337,36 @@ export class SocialOAuthBroker {
     return result;
   }
 
-  async fetchIdentity(config, accessToken) {
-    const url = new URL(config.profileEndpoint);
+  async fetchIdentities(config, accessToken) {
     if (config.provider === "FACEBOOK") {
+      const url = new URL("https://graph.facebook.com/" + config.graphApiVersion + "/me/accounts");
+      url.searchParams.set("fields", "id,name,access_token,tasks");
       url.searchParams.set("access_token", accessToken);
+      const result = await this.requestJson(url, { method: "GET", headers: { accept: "application/json" } });
+      const pages = Array.isArray(result.data) ? result.data : [];
+      return pages
+        .filter(page => Array.isArray(page.tasks) &&
+          (page.tasks.includes("CREATE_CONTENT") || page.tasks.includes("MANAGE")))
+        .filter(page => page.id && page.access_token)
+        .map(page => ({ id: page.id, name: page.name, accessToken: page.access_token }));
     }
+
+    const url = new URL(config.profileEndpoint);
+    if (config.provider === "FACEBOOK") url.searchParams.set("access_token", accessToken);
     const result = await this.requestJson(url, {
       method: "GET",
-      headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" }
+      headers: { authorization: \`Bearer \${accessToken}\`, accept: "application/json" }
     });
     if (result.error) throw providerFailure(result);
     if (config.provider === "YOUTUBE") {
       const channel = result.items?.[0];
-      return channel ? { id: channel.id, title: channel.snippet?.title } : null;
+      return channel ? [{ id: channel.id, title: channel.snippet?.title }] : [];
     }
-    if (config.provider === "TIKTOK") return result.data?.user
-      ? { id: result.data.user.open_id, name: result.data.user.display_name } : null;
-    return result;
+    if (config.provider === "TIKTOK") {
+      return result.data?.user
+        ? [{ id: result.data.user.open_id, name: result.data.user.display_name }] : [];
+    }
+    return result?.id || result?.user_id ? [result] : [];
   }
 
   async revokeProviderToken(provider, accessToken) {
