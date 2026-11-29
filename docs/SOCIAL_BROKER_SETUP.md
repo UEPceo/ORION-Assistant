@@ -79,7 +79,7 @@ The in-memory repository is test-only and is prohibited in production.
 ## 5. Provider registration and review
 
 - Instagram: configure Instagram Login for a professional Business/Creator account, add the callback
-  URL, request the Business Basic and Content Publishing permissions, and complete Meta review.
+  URL, request the exact Instagram Login scopes `instagram_business_basic` and `instagram_business_content_publish`, and complete Meta review.
 - TikTok: register the Content Posting API, configure the callback, request `user.info.basic` and
   `video.publish`, verify the media source domain, complete app audit and comply with the Direct
   Post content-preview/explicit-consent/status requirements.
@@ -107,7 +107,7 @@ silently provisioned by this code.
 A connector is not operational until all of these pass with real approved test accounts:
 
 - OAuth connect/cancel/replay/expiry and verified App Link return.
-- Token storage, refresh, rotation, disconnect and provider-side revocation behavior.
+- Token storage, refresh and rotation. Disconnect must delete ORION's local credentials; provider-side revocation is performed only where the provider flow supports it. The current Instagram Login and Facebook Page adapters do not claim remote grant revocation, so full app-access revocation may require the provider's own account settings.
 - Correct Page/channel/account discovery and permission filtering.
 - Explicit content preview and one-use approval before every publication.
 - Media-source host verification and provider-specific content validation.

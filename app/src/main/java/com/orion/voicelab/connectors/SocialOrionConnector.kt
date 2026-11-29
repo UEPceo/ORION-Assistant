@@ -2,6 +2,14 @@ package com.orion.voicelab.connectors
 
 import org.json.JSONObject
 
+private const val MAX_SOCIAL_ACCOUNTS = 10
+private const val MAX_SOCIAL_SCOPES = 12
+private const val MAX_SOCIAL_SUMMARY_CHARS = 2_000
+private const val MAX_SOCIAL_METADATA_CHARS = 16_384
+
+private fun safeSocialMetadata(value: String, maxChars: Int): String =
+    value.filter { it >= ' ' && it != '\u007f' }.take(maxChars)
+
 /** Narrow contract keeps the dispatcher adapter testable without Android or network access. */
 interface SocialBrokerOperations {
     suspend fun isConfigured(): Boolean
@@ -58,10 +66,38 @@ class SocialOrionConnector(
         return try {
             when (action.operation) {
                 "list_accounts" -> {
-                    val accounts = api.listAccounts(provider)
-                    val summary = if (accounts.isEmpty()) "No hay cuentas conectadas en " + provider.name + "."
-                    else accounts.joinToString("\n") { it.displayName + " — cuenta " + it.id }
-                    ConnectorResult.Success(summary)
+                    val accounts = api.listAccounts(provider).take(MAX_SOCIAL_ACCOUNTS)
+                    val accountData = org.json.JSONArray()
+                    val summaries = mutableListOf<String>()
+                    accounts.forEach { account ->
+                        val id = safeSocialMetadata(account.id, 128)
+                        if (id.length < 8) return@forEach
+                        val displayName = safeSocialMetadata(account.displayName, 128)
+                            .ifBlank { provider.name }
+                        val providerAccountId = safeSocialMetadata(account.providerAccountId, 128)
+                        val scopes = org.json.JSONArray()
+                        account.scopes.asSequence()
+                            .take(MAX_SOCIAL_SCOPES)
+                            .map { safeSocialMetadata(it, 64) }
+                            .filter { it.isNotBlank() }
+                            .forEach(scopes::put)
+                        accountData.put(
+                            JSONObject()
+                                .put("id", id)
+                                .put("providerAccountId", providerAccountId)
+                                .put("displayName", displayName)
+                                .put("scopes", scopes)
+                        )
+                        summaries += "$displayName — cuenta $id"
+                    }
+                    val summary = if (summaries.isEmpty()) {
+                        "No hay cuentas conectadas en " + provider.name + "."
+                    } else summaries.joinToString("\n").take(MAX_SOCIAL_SUMMARY_CHARS)
+                    val metadata = accountData.toString()
+                    require(metadata.length <= MAX_SOCIAL_METADATA_CHARS) {
+                        "Los metadatos de cuentas superan el límite permitido."
+                    }
+                    ConnectorResult.Success(summary, metadata)
                 }
                 "create_publish_preview" -> {
                     val accountId = action.arguments["account_id"].orEmpty()
@@ -70,13 +106,9 @@ class SocialOrionConnector(
                         return ConnectorResult.NeedsUserInput("Indica la cuenta y el contenido JSON que debe prepararse.")
                     }
                     val preview = api.createPublishPreview(provider, accountId, JSONObject(rawContent))
-                    val handoff = JSONObject()
-                        .put("draftId", preview.getString("draftId"))
-                        .put("contentHash", preview.getString("contentHash"))
-                        .toString()
                     ConnectorResult.Success(
                         "Vista previa preparada para " + preview.optString("destination") + ". Revisa el contenido antes de aprobar.",
-                        handoff
+                        preview.toString()
                     )
                 }
                 "approve_publish" -> {
@@ -99,13 +131,13 @@ class SocialOrionConnector(
                         "UNKNOWN" -> "Resultado incierto en " + provider.name + ". No se reintentará automáticamente."
                         else -> "La plataforma no ha confirmado la publicación en " + provider.name + "."
                     }
-                    ConnectorResult.Success(summary, receipt.optString("idempotencyKey").ifBlank { receipt.optString("externalId") })
+                    ConnectorResult.Success(summary, receipt.toString())
                 }
                 "get_publish_status" -> {
                     val key = action.arguments["idempotency_key"].orEmpty()
                     if (key.isBlank()) return ConnectorResult.NeedsUserInput("Indica el identificador de la publicación.")
                     val receipt = api.getPublishStatus(provider, key)
-                    ConnectorResult.Success("Estado de publicación en " + provider.name + ": " + receipt.optString("status") + ".", receipt.optString("externalId"))
+                    ConnectorResult.Success("Estado de publicación en " + provider.name + ": " + receipt.optString("status") + ".", receipt.toString())
                 }
                 "disconnect_account" -> {
                     val accountId = action.arguments["account_id"].orEmpty()

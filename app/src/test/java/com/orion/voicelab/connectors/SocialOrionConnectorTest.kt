@@ -12,15 +12,72 @@ class SocialOrionConnectorTest {
         val api = FakeSocialBroker()
         val connector = SocialOrionConnector(SocialBrokerProvider.INSTAGRAM, api)
         assertEquals(ConnectorConnectionState.CONNECTED, connector.connectionState())
+        val dispatcher = ConnectorDispatcher(ConnectorRegistry(listOf(connector)))
+        val result = dispatcher.dispatch(
+            ConnectorAction(
+                connectorId = ConnectorId.INSTAGRAM,
+                operation = "list_accounts",
+                risk = ConnectorRisk.READ_ONLY
+            ),
+            userRequestedExactAction = true
+        )
+        assertTrue(result is ConnectorResult.Success)
+        val success = result as ConnectorResult.Success
+        assertTrue(success.summary.contains("PescaIA"))
+        val metadata = org.json.JSONArray(success.externalId!!)
+        assertEquals("account-12345678", metadata.getJSONObject(0).getString("id"))
+        assertEquals("PescaIA", metadata.getJSONObject(0).getString("displayName"))
+    }
+
+    @Test
+    fun accountMetadataHandoffIsBoundedAndStripsControlCharacters() = runBlocking {
+        val api = FakeSocialBroker()
+        api.accounts = (1..30).map { index ->
+            SocialBrokerAccount(
+                id = "account-${index.toString().padStart(8, '0')}",
+                provider = SocialBrokerProvider.INSTAGRAM,
+                providerAccountId = "provider-$index-" + "x".repeat(300),
+                displayName = "PescaIA\n" + "N".repeat(300),
+                scopes = (1..30).map { "scope-$it-" + "s".repeat(100) }
+            )
+        }
+        val connector = SocialOrionConnector(SocialBrokerProvider.INSTAGRAM, api)
         val result = connector.execute(
             ConnectorAction(
                 connectorId = ConnectorId.INSTAGRAM,
                 operation = "list_accounts",
                 risk = ConnectorRisk.READ_ONLY
             )
+        ) as ConnectorResult.Success
+        val metadata = org.json.JSONArray(result.externalId!!)
+        assertEquals(10, metadata.length())
+        assertTrue(result.externalId.length <= 16_384)
+        assertTrue(result.summary.length <= 2_000)
+        val first = metadata.getJSONObject(0)
+        assertEquals(128, first.getString("providerAccountId").length)
+        assertEquals(128, first.getString("displayName").length)
+        assertEquals(12, first.getJSONArray("scopes").length())
+        assertTrue(!first.getString("displayName").contains("\n"))
+    }
+
+    @Test
+    fun previewHandoffContainsTheExactDraftAndContentHash() = runBlocking {
+        val connector = SocialOrionConnector(SocialBrokerProvider.INSTAGRAM, FakeSocialBroker())
+        val result = connector.execute(
+            ConnectorAction(
+                connectorId = ConnectorId.INSTAGRAM,
+                operation = "create_publish_preview",
+                arguments = mapOf(
+                    "account_id" to "account-12345678",
+                    "content_json" to """{"type":"IMAGE","mediaUrl":"https://media.example.com/image.jpg","caption":"Test"}"""
+                ),
+                risk = ConnectorRisk.REVERSIBLE_WRITE
+            )
         )
         assertTrue(result is ConnectorResult.Success)
-        assertTrue((result as ConnectorResult.Success).summary.contains("PescaIA"))
+        val handoff = JSONObject((result as ConnectorResult.Success).externalId!!)
+        assertEquals("draft-12345678", handoff.getString("draftId"))
+        assertEquals("hash-123456", handoff.getString("contentHash"))
     }
 
     @Test
@@ -45,6 +102,8 @@ class SocialOrionConnectorTest {
             userConfirmed = true
         )
         assertTrue(confirmed is ConnectorResult.Success)
+        val receipt = JSONObject((confirmed as ConnectorResult.Success).externalId!!)
+        assertEquals("PUBLISHED", receipt.getString("status"))
         assertEquals(1, api.publishCalls)
     }
 
@@ -74,11 +133,12 @@ class SocialOrionConnectorTest {
 
     private class FakeSocialBroker : SocialBrokerOperations {
         var publishCalls = 0
+        var accounts = listOf(
+            SocialBrokerAccount("account-12345678", SocialBrokerProvider.INSTAGRAM, "provider-id", "PescaIA", emptyList())
+        )
         override suspend fun isConfigured() = true
         override suspend fun hasSession(provider: SocialBrokerProvider) = true
-        override suspend fun listAccounts(provider: SocialBrokerProvider) = listOf(
-            SocialBrokerAccount("account-12345678", provider, "provider-id", "PescaIA", emptyList())
-        )
+        override suspend fun listAccounts(provider: SocialBrokerProvider) = accounts
         override suspend fun createPublishPreview(
             provider: SocialBrokerProvider,
             accountId: String,
