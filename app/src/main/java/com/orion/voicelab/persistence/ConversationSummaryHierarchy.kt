@@ -1,0 +1,78 @@
+package com.orion.voicelab.persistence
+
+/**
+ * Deterministic, extractive summary layers. The raw conversation remains the source of truth;
+ * no model-generated summary is persisted, so this cannot invent facts.
+ */
+object ConversationSummaryHierarchy {
+    private const val DETAIL_WINDOW_MESSAGES = 8
+    private const val RECENT_LAYER_MESSAGES = 8
+    private const val SESSION_LAYER_MESSAGES = 24
+    private const val LONG_TERM_MAX_CHARS = 420
+    private const val SESSION_MAX_CHARS = 520
+    private const val RECENT_MAX_CHARS = 520
+    private const val TOTAL_MAX_CHARS = 1_500
+    private const val SNIPPET_MAX_CHARS = 150
+
+    private val durableSignal = Regex(
+        "\\b(decidimos|acordamos|prefer[ií]|prefiero|me gusta|quiero|objetivo|proyecto|plan|importante|no quiero|no usar|no incluir|evitar|nunca|siempre|uso habitualmente|utilizo|estamos construyendo|estamos desarrollando)\\b",
+        RegexOption.IGNORE_CASE
+    )
+    private val sensitiveSignal = Regex(
+        "\\b(password|contrase[nñ]a|api.?key|token|dni|n[uú]mero de cuenta|tarjeta|diagn[oó]stico|medicaci[oó]n|salud|pol[ií]tica|religi[oó]n|sexual)\\b",
+        RegexOption.IGNORE_CASE
+    )
+    private val emailPattern = Regex("[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE)
+    private val phonePattern = Regex("(?<!\\d)(?:\\+?\\d{1,3}[\\s.-]?)?(?:\\d[\\s.-]?){8,12}(?!\\d)")
+    private val secretPattern = Regex(
+        "\\b(password|contrase[nñ]a|token|api.?key)\\s*[:=]\\s*[^\\s,;]+",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun build(messages: List<ConversationMessageEntity>): String {
+        if (messages.size <= DETAIL_WINDOW_MESSAGES) return ""
+        val older = messages.dropLast(DETAIL_WINDOW_MESSAGES)
+        val recentLayer = older.takeLast(RECENT_LAYER_MESSAGES)
+        val sessionLayer = older.dropLast(RECENT_LAYER_MESSAGES).takeLast(SESSION_LAYER_MESSAGES)
+        val longTermLayer = older.asSequence()
+            .filter { it.role == "USER" }
+            .filter { durableSignal.containsMatchIn(it.text) }
+            .filterNot { sensitiveSignal.containsMatchIn(it.text) }
+            .takeLast(8)
+            .toList()
+
+        val longTerm = render(longTermLayer, LONG_TERM_MAX_CHARS)
+        val session = render(sessionLayer, SESSION_MAX_CHARS)
+        val recent = render(recentLayer, RECENT_MAX_CHARS)
+        val parts = buildList {
+            if (longTerm.isNotBlank()) add("Long-term (explicit user decisions/preferences): $longTerm")
+            if (session.isNotBlank()) add("Session (older context): $session")
+            if (recent.isNotBlank()) add("Recent context (before detailed history): $recent")
+        }
+        return parts.joinToString("\n").take(TOTAL_MAX_CHARS)
+    }
+
+    private fun render(messages: List<ConversationMessageEntity>, maxChars: Int): String {
+        if (messages.isEmpty() || maxChars <= 0) return ""
+        val lines = mutableListOf<String>()
+        var used = 0
+        for (message in messages) {
+            val prefix = if (message.role == "USER") "U" else "A"
+            val clipped = sanitize(message.text)
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .take(SNIPPET_MAX_CHARS)
+            if (clipped.isBlank()) continue
+            val line = "$prefix: $clipped"
+            if (used + line.length + 3 > maxChars) break
+            lines += line
+            used += line.length + 3
+        }
+        return lines.joinToString(" | ")
+    }
+
+    private fun sanitize(text: String): String = text
+        .replace(emailPattern, "[email omitted]")
+        .replace(phonePattern, "[phone omitted]")
+        .replace(secretPattern, "$1=[secret omitted]")
+}
