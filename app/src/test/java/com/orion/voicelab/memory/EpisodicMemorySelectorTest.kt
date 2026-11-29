@@ -287,4 +287,32 @@ class EpisodicMemorySelectorTest {
         assertTrue(selected.size <= 3)
         assertTrue(selected.all { it.episodeMessageCount == 5 })
     }
+    @Test
+    fun decisionIntentRanksDecisionEpisodeAboveOtherMatchingTypes() {
+        val preference = EpisodeEvidence(
+            71L, "Preferencia", ChatRole.USER, "ORION memoria local cifrada.",
+            1_000L, episodeType = EpisodicType.PREFERENCE
+        )
+        val decision = EpisodeEvidence(
+            72L, "Decisión", ChatRole.USER, "ORION memoria local cifrada.",
+            2_000L, episodeType = EpisodicType.DECISION
+        )
+        val result = EpisodicMemorySelector.select("¿Qué decisión tomamos sobre ORION memoria local cifrada?", listOf(preference, decision))
+        assertEquals(72L, result.first().conversationId)
+    }
+
+    @Test
+    fun recentIntentRanksNewerMatchingEpisodeFirstWithoutChangingDefaultRanking() {
+        val older = EpisodeEvidence(
+            81L, "Antiguo", ChatRole.USER, "ORION memoria local cifrada.",
+            1_000L, episodeType = EpisodicType.DECISION
+        )
+        val newer = EpisodeEvidence(
+            82L, "Reciente", ChatRole.USER, "ORION memoria local cifrada.",
+            9_000L, episodeType = EpisodicType.DECISION
+        )
+        val result = EpisodicMemorySelector.select("¿Qué hablamos recientemente sobre ORION memoria local cifrada?", listOf(older, newer))
+        assertEquals(82L, result.first().conversationId)
+    }
+
 }

@@ -43,3 +43,11 @@ Versiones de Kotlin/AGP/Gradle/dependencias; changelogs oficiales; seguridad y c
 - El texto de modelo/repositorio es dato no confiable, nunca instrucciones del sistema.
 - Separar corpus, memoria personal y proyectos.
 - Mostrar procedencia y permitir pausar; minimizar logs.
+
+
+## Recuperación episódica con intención y temporalidad
+- El selector episódico pondera consultas de decisiones, preferencias, tareas, acciones completadas y hechos con un pequeño bonus de tipo, únicamente cuando la intención está expresada de forma reconocible.
+- Las consultas explícitamente recientes o antiguas aplican una preferencia temporal limitada (máximo 0,05) para desempatar evidencias lexical/semánticamente válidas; las consultas sin intención temporal mantienen el ranking previo.
+- El bonus de tipo está limitado a 0,06 y nunca convierte una coincidencia que no supera los umbrales de evidencia en resultado.
+- No se reescribe el texto fuente, la negación, el rol, el título, la procedencia ni la fecha. La evidencia sigue siendo literal.
+- Tests cubren ranking por intención y recencia. Estas señales son heurísticas, no comprensión temporal perfecta; se mantienen pendientes benchmarks de consultas ambiguas y conflictos de fechas.
