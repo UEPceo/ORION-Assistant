@@ -36,6 +36,7 @@ class OrionVoiceEngine {
     }
 
     interface Listener {
+        fun onStartupStage(stage: String)
         fun onModelsLoaded(loadTimeMs: Long)
         fun onListeningStarted()
         fun onSpeechStateChanged(detected: Boolean)
@@ -74,13 +75,16 @@ class OrionVoiceEngine {
             var vad: Vad? = null
             var activeRecognizer: OfflineRecognizer? = null
             try {
+                listener.onStartupStage("Cargando reconocedor Moonshine (memoria nativa)…")
                 val loadStart = SystemClock.elapsedRealtime()
                 activeRecognizer = createRecognizer(modelDirectory)
                 recognizer = activeRecognizer
+                listener.onStartupStage("Inicializando detector de voz Silero…")
                 vad = createVad(assets)
                 val loadTimeMs = SystemClock.elapsedRealtime() - loadStart
                 listener.onModelsLoaded(loadTimeMs)
 
+                listener.onStartupStage("Preparando captura de micrófono…")
                 val minBuffer = AudioRecord.getMinBufferSize(
                     SAMPLE_RATE,
                     AudioFormat.CHANNEL_IN_MONO,
@@ -101,16 +105,19 @@ class OrionVoiceEngine {
                 recorder = audioRecord
                 if (destroyed) return@thread
 
+                listener.onStartupStage("Activando micrófono…")
                 Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
                 running.set(true)
                 audioRecord.startRecording()
                 listener.onListeningStarted()
 
                 captureLoop(audioRecord, vad, activeRecognizer, listener)
+            } catch (e: OutOfMemoryError) {
+                listener.onError("Memoria insuficiente al iniciar la voz. Cierra otras apps y vuelve a intentarlo.")
             } catch (e: SecurityException) {
                 listener.onError("Permiso de micrófono requerido: ${e.message ?: "denegado"}")
             } catch (e: Exception) {
-                listener.onError(e.message ?: "error desconocido")
+                listener.onError("${e.javaClass.simpleName}: ${e.message ?: "error desconocido"}")
             } finally {
                 running.set(false)
                 try { audioRecord?.stop() } catch (_: Exception) {}
