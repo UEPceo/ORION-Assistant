@@ -112,12 +112,16 @@ export class SocialOAuthBroker {
     if (!repository) throw new Error("A durable broker repository is required");
     validateEncryptionKey(encryptionKey);
     if (!appLinkBaseUrl || !isHttps(appLinkBaseUrl)) throw new Error("A verified HTTPS app link base URL is required");
+    const appLinkUrl = new URL(appLinkBaseUrl);
+    if (appLinkUrl.pathname !== "/" || appLinkUrl.search || appLinkUrl.hash) {
+      throw new Error("The app link base URL must be an HTTPS origin without path, query or fragment");
+    }
     this.repository = repository;
     this.providers = providerConfigurations || {};
     this.encryptionKey = encryptionKey;
     this.fetch = fetchImpl;
     this.now = now;
-    this.appLinkBaseUrl = appLinkBaseUrl.replace(/\/$/, "");
+    this.appLinkBaseUrl = appLinkUrl.origin;
   }
 
   async beginConnection({ ownerId, provider, installationId }) {
