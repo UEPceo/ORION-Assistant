@@ -19,6 +19,22 @@ class PlanProposalParserLocalActionsTest {
         val unsafe = """{"goal":"nota","steps":[{"id":"n","kind":"LOCAL_CREATE_NOTE","title":"Nota","risk":"MEDIUM","connectorArguments":{"content":"texto","access_token":"secret"}}]}"""
         assertTrue(PlanProposalParser.parse(unsafe, "unsafe") is PlanProposalParseResult.Invalid)
     }
+    @Test fun parsesGuardedPescaIADomReadAndWriteSteps() {
+        val raw = """{"goal":"rellenar búsqueda en PescaIA","steps":[{"id":"inspect","kind":"CONNECTOR_READ","title":"Inspeccionar PescaIA","risk":"LOW","connectorId":"PESCAIA","connectorOperation":"inspect","connectorArguments":{}},{"id":"fill","kind":"CONNECTOR_WRITE","title":"Buscar Cádiz","risk":"HIGH","requiresApproval":true,"connectorId":"PESCAIA","connectorOperation":"fill","connectorArguments":{"target":"Buscar playa","value":"Cádiz"}}]}"""
+        val result = PlanProposalParser.parse(raw, "pescaia-dom")
+        assertTrue(result.toString(), result is PlanProposalParseResult.Valid)
+        val plan = (result as PlanProposalParseResult.Valid).plan
+        assertTrue(PlanValidator.validate(plan).valid)
+        assertTrue(PlanValidator.validate(plan).approvalRequiredStepIds.contains("fill"))
+    }
+
+    @Test fun rejectsUnapprovedOrUnknownPescaIADomWrites() {
+        val unapproved = """{"goal":"editar PescaIA","steps":[{"id":"fill","kind":"CONNECTOR_WRITE","title":"Rellenar","risk":"MEDIUM","requiresApproval":true,"connectorId":"PESCAIA","connectorOperation":"fill","connectorArguments":{"target":"Buscar playa","value":"Cádiz"}}]}"""
+        val unknown = """{"goal":"editar PescaIA","steps":[{"id":"delete","kind":"CONNECTOR_WRITE","title":"Borrar cuenta","risk":"HIGH","requiresApproval":true,"connectorId":"PESCAIA","connectorOperation":"delete_account","connectorArguments":{"target":"Cuenta"}}]}"""
+        assertTrue(PlanProposalParser.parse(unapproved, "pescaia-low-risk") is PlanProposalParseResult.Invalid)
+        assertTrue(PlanProposalParser.parse(unknown, "pescaia-unknown") is PlanProposalParseResult.Invalid)
+    }
+
     @Test fun rejectsOversizedFieldsInsteadOfSilentlyTruncatingThem() {
         val longTitle = "x".repeat(181)
         val raw = """{"goal":"crear tarea","steps":[{"id":"task","kind":"LOCAL_CREATE_TASK","title":"$longTitle","risk":"MEDIUM","connectorArguments":{"title":"Tarea"}}]}"""
