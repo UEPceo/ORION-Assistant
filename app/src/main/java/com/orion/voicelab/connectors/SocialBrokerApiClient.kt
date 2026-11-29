@@ -81,11 +81,6 @@ class SocialBrokerApiClient(
         }
         val expiresIn = response.optLong("expiresIn", 900L)
         require(expiresIn in 60L..3_600L) { "La duración de la sesión devuelta no es válida." }
-        val stored = JSONObject()
-            .put("sessionToken", sessionToken)
-            .put("accountId", accountId)
-            .put("expiresAt", System.currentTimeMillis() + expiresIn * 1_000L)
-        credentialStore.save(provider.connectorId, stored.toString().toByteArray(Charsets.UTF_8))
         val accountsResponse = request(
             method = "GET",
             path = "/v1/social/accounts",
@@ -100,6 +95,11 @@ class SocialBrokerApiClient(
             }
             ?: throw IllegalStateException("El proveedor autorizado no coincide con la cuenta devuelta por el servicio.")
         val scopes = account.optJSONArray("scopes") ?: JSONArray()
+        val stored = JSONObject()
+            .put("sessionToken", sessionToken)
+            .put("accountId", accountId)
+            .put("expiresAt", System.currentTimeMillis() + expiresIn * 1_000L)
+        credentialStore.save(provider.connectorId, stored.toString().toByteArray(Charsets.UTF_8))
 
         SocialBrokerAccount(
             id = accountId,
