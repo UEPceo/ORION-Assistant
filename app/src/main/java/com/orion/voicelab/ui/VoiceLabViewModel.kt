@@ -44,6 +44,7 @@ import com.orion.voicelab.data.ConversationTurn
 import com.orion.voicelab.data.ChatMessage
 import com.orion.voicelab.data.ChatRole
 import com.orion.voicelab.data.DeviceMetrics
+import com.orion.voicelab.data.ModelMemoryPressurePolicy
 import com.orion.voicelab.data.ListeningState
 import com.orion.voicelab.data.MemoryCategory
 import com.orion.voicelab.data.MemoryItem
@@ -211,6 +212,8 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     private val ttsDownloadMutex = Mutex()
     private val voiceDownloadMutex = Mutex()
     private val llmDownloadMutex = Mutex()
+    private var memoryPressureSubscription: AutoCloseable? = null
+    private var memoryPressureReleaseJob: Job? = null
 
     @Volatile
     private var latestIdentity: AssistantIdentity = AssistantIdentity()
@@ -466,6 +469,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             isSpeakerEnabled = speakerEnabled
         ) }
         attachConversationCallbacks()
+        observeMemoryPressure()
         observePersistenceFlows()
         observePlanExecutions()
         initializePersistence()
@@ -475,6 +479,38 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         refreshModelState()
         refreshMetrics()
         ensureInitialModelsDownloaded()
+    }
+
+    private fun observeMemoryPressure() {
+        memoryPressureSubscription = com.orion.voicelab.OrionMemoryPressureDispatcher.register { trimLevel ->
+            memoryPressureReleaseJob?.cancel()
+            memoryPressureReleaseJob = viewModelScope.launch(Dispatchers.Default) {
+                // Coalesce bursts of Android callbacks and let an active turn settle before deciding.
+                delay(750L)
+                val snapshot = runCatching { DeviceMetrics.snapshot(appContext, appContext.filesDir) }
+                    .getOrNull() ?: return@launch
+                val callActive = conversationEngine.isBusy() || engine.isRunning
+                val inferenceActive = languageModel.isGenerating
+                val anyModelLoaded = speechRecognizer.isLoaded() ||
+                    languageModel.isLoaded() || speechSynthesizer.isLoaded()
+                if (ModelMemoryPressurePolicy.shouldReleaseModels(
+                        trimLevel = trimLevel,
+                        availableRamMb = snapshot.availRamMb,
+                        lowMemory = snapshot.lowMemory,
+                        callActive = callActive,
+                        inferenceActive = inferenceActive,
+                        anyModelLoaded = anyModelLoaded
+                    )
+                ) {
+                    conversationEngine.releaseLoadedModels()
+                    _uiState.update { current ->
+                        current.copy(
+                            callStatusMessage = "Modelos descargados de RAM por presión de memoria. Siguen instalados y se cargarán cuando se necesiten."
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private fun observePlanExecutions() {
@@ -3574,6 +3610,10 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
+        memoryPressureSubscription?.close()
+        memoryPressureSubscription = null
+        memoryPressureReleaseJob?.cancel()
+        memoryPressureReleaseJob = null
         autoDownloadJob?.cancel()
         contactSearchJob?.cancel()
         cancelDelayedVoiceConfirmJob(clearPending = false)

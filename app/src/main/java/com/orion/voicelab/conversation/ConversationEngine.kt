@@ -152,6 +152,9 @@ class ConversationEngine internal constructor(
 
     fun isCallActive(): Boolean = callActive.get() || callRequested.get()
 
+    /** True while a turn is being processed or synthesized audio is still playing. */
+    fun isBusy(): Boolean = isCallActive() || turnInFlight.get() || playbackEngine.isPlaying
+
     fun isMuted(): Boolean = inputEngine.isMuted
 
     fun setMuted(muted: Boolean) {
