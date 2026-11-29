@@ -118,10 +118,11 @@ fun OrionDiagnosticsPanel(state: VoiceLabUiState) {
                 value = if (tel.llmTurnsCount > 0) {
                     String.format(
                         Locale.getDefault(),
-                        "ASR %d ms · 1er token LLM %d ms (%.1f tok/s) · 1er audio %d ms · respuesta %d ms",
+                        "ASR %d ms · 1er token LLM %d ms · %.1f tok/s global / %.1f decode · 1er audio %d ms · respuesta %d ms",
                         tel.lastAsrMs,
                         tel.lastLlmFirstTokenMs,
                         tel.lastLlmTokensPerSec,
+                        tel.lastLlmDecodeTokensPerSec,
                         tel.lastEndToSpeechMs,
                         tel.lastResponseDurationMs
                     )

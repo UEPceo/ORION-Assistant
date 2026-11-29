@@ -15,6 +15,18 @@ data class LlmGenerationResult(
         } else {
             0.0
         }
+
+    /** Decode throughput excludes first-token latency; only post-first tokens are counted. */
+    val decodeTokensPerSecond: Double
+        get() {
+            val decodeMs = (totalMs - firstTokenMs).coerceAtLeast(0L)
+            val decodedAfterFirst = (tokensGenerated - 1).coerceAtLeast(0)
+            return if (decodeMs > 0L && decodedAfterFirst > 0) {
+                decodedAfterFirst * 1000.0 / decodeMs.toDouble()
+            } else {
+                0.0
+            }
+        }
 }
 
 interface LocalLanguageModel {
