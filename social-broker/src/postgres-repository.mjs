@@ -155,9 +155,9 @@ export class PostgresBrokerRepository {
   async saveApproval(v) {
     await this.pool.query(
       `INSERT INTO social_publish_approvals
-       (id, owner_id, installation_id, account_id, content_hash, idempotency_key, expires_at, approved_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [v.id, v.ownerId, v.installationId, v.accountId, v.contentHash, v.idempotencyKey,
+       (id, draft_id, owner_id, installation_id, account_id, content_hash, idempotency_key, expires_at, approved_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [v.id, v.draftId, v.ownerId, v.installationId, v.accountId, v.contentHash, v.idempotencyKey,
         new Date(v.expiresAt), new Date(v.approvedAt)]
     );
   }
@@ -168,7 +168,7 @@ export class PostgresBrokerRepository {
     );
     const x = r.rows[0];
     return x ? {
-      id: x.id, ownerId: x.owner_id, installationId: x.installation_id,
+      id: x.id, draftId: x.draft_id, ownerId: x.owner_id, installationId: x.installation_id,
       accountId: x.account_id, contentHash: x.content_hash,
       idempotencyKey: x.idempotency_key,
       expiresAt: new Date(x.expires_at).getTime(),
@@ -179,12 +179,12 @@ export class PostgresBrokerRepository {
   async consumeApproval(id) {
     const r = await this.pool.query(
       `DELETE FROM social_publish_approvals WHERE id=$1 AND expires_at > NOW()
-       RETURNING owner_id, installation_id, account_id, content_hash, idempotency_key, expires_at, approved_at`,
+       RETURNING draft_id, owner_id, installation_id, account_id, content_hash, idempotency_key, expires_at, approved_at`,
       [id]
     );
     const x = r.rows[0];
     return x ? {
-      id, ownerId: x.owner_id, installationId: x.installation_id, accountId: x.account_id,
+      id, draftId: x.draft_id, ownerId: x.owner_id, installationId: x.installation_id, accountId: x.account_id,
       contentHash: x.content_hash, idempotencyKey: x.idempotency_key,
       expiresAt: new Date(x.expires_at).getTime(), approvedAt: new Date(x.approved_at).getTime()
     } : null;
