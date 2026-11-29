@@ -157,6 +157,7 @@ fun OrionSettingsScreen(
     var personality by remember(identity.personality) { mutableStateOf(identity.personality) }
     var tone by remember(identity.tone) { mutableStateOf(identity.tone) }
     var formality by remember(identity.formality) { mutableStateOf(identity.formality) }
+    var showAdvancedSettings by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -165,525 +166,6 @@ fun OrionSettingsScreen(
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
             Text("Ajustes de ORION", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Personaliza la voz, la forma de responder y la privacidad del asistente.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        ComfyUiConfigurationSection(context)
-
-        SettingsSection(title = "Capacidades del cerebro", subtitle = "Evaluación técnica preliminar basada en funciones realmente implementadas. Objetivo: mínimo 8/10 en cada ámbito.") {
-            Text(
-                "Media: ${"%.1f".format(Locale.ROOT, capabilityEvaluation.averageScore)}/10 · Mínimo: ${"%.1f".format(Locale.ROOT, capabilityEvaluation.minimumScore)}/10",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            capabilityEvaluation.areas.forEach { area ->
-                val label = when (area.area) {
-                    CapabilityArea.KNOWLEDGE_QUALITY -> "Calidad del conocimiento"
-                    CapabilityArea.MULTI_STEP_PLANNING -> "Planificación multipaso"
-                    CapabilityArea.OFFLINE_KNOWLEDGE -> "Conocimiento offline"
-                    CapabilityArea.REASONING_AND_MODEL -> "Razonamiento y modelos"
-                    CapabilityArea.TOOL_EXECUTION -> "Herramientas y ejecución"
-                    CapabilityArea.MULTIMODAL -> "Imagen y vídeo"
-                    CapabilityArea.RELIABILITY_AND_SAFETY -> "Fiabilidad y seguridad"
-                }
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text("${"%.1f".format(Locale.ROOT, area.score)}/10", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                }
-                LinearProgressIndicator(
-                    progress = { (area.score / 10.0).toFloat() },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                area.gaps.take(2).forEach { gap ->
-                    Text("Pendiente: $gap", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Text(
-                "Una capacidad solo sube de puntuación cuando su implementación y sus pruebas lo demuestran. Los catálogos y funciones pendientes no cuentan como operativos.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-
-        SettingsSection(title = "Mejora supervisada", subtitle = "Propuestas derivadas del baseline y de errores registrados. Un evento confirma que el error se registró, no su causa raíz. ORION no modifica código ni ejecuta cambios automáticamente.") {
-            Text(
-                if (diagnosticFindings.isEmpty()) "Diagnósticos registrados: no hay eventos ERROR estructurados recientes."
-                else "Diagnósticos registrados: ${diagnosticFindings.size} eventos ERROR únicos analizados.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                if (usageFeedback.sampleCount == 0) {
-                    "Aprendizaje por uso: aún no hay valoraciones explícitas. ORION no almacena el contenido de las respuestas para este análisis."
-                } else {
-                    "Últimos 30 días: ${usageFeedback.sampleCount} valoraciones · ${usageFeedback.helpfulCount} útiles · ${usageFeedback.unhelpfulCount} no útiles" +
-                        if (usageFeedback.hasEnoughFeedback) " · tasa útil ${(usageFeedback.helpfulRate * 100).toInt()}%" else " · faltan valoraciones para extraer tendencias"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (usageFeedback.reasonCounts.isNotEmpty()) {
-                val reasonSummary = usageFeedback.reasonCounts.entries
-                    .sortedByDescending { it.value }
-                    .joinToString(" · ") { "${it.key.label}: ${it.value}" }
-                Text(
-                    "Motivos indicados: $reasonSummary",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (usageFeedback.sampleCount > 0) {
-                TextButton(onClick = {
-                    ResponseFeedbackStore.clear(context)
-                    usageFeedback = ResponseFeedbackStore.snapshot(context)
-                }) { Text("Borrar valoraciones locales") }
-            }
-            if (improvementProposals.isEmpty()) {
-                Text("No hay propuestas pendientes a partir del baseline actual.", style = MaterialTheme.typography.bodySmall)
-            } else {
-                improvementProposals.forEach { proposal ->
-                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(proposal.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text("Prioridad: " + proposal.priority + " · Evidencia: " + proposal.evidenceKind, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-                        Text(proposal.rationale, style = MaterialTheme.typography.bodySmall)
-                        Text("Brecha: " + proposal.evidence, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Tarea propuesta: " + proposal.recommendedTask, style = MaterialTheme.typography.bodySmall)
-                        Text("Validación: " + proposal.acceptanceCriteria.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = {
-                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Tarea de mejora ORION", proposal.recommendedTask))
-                        }) { Text("Copiar tarea para ingeniería supervisada") }
-                    }
-                }
-            }
-            Text("Cada propuesta requiere revisión humana. Los fallos heurísticos se etiquetan como hipótesis; una tarea solo se considera completada tras diff revisado, pruebas y CI del commit exacto.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        OrionSelfRepairSection(state = state)
-
-        val remoteSettings = remember(context) { com.orion.voicelab.llm.RemoteInferenceSettings.read(context) }
-        var remoteEnabled by remember { mutableStateOf(remoteSettings.enabled) }
-        var remoteMode by remember { mutableStateOf(remoteSettings.mode) }
-        var remoteEndpoint by remember { mutableStateOf(remoteSettings.endpoint) }
-        var remoteModel by remember { mutableStateOf(remoteSettings.model) }
-        var remoteApiKey by remember { mutableStateOf("") }
-        var remoteShareContext by remember { mutableStateOf(remoteSettings.shareContext) }
-        var remoteSaved by remember { mutableStateOf(false) }
-        SettingsSection(title = "Motor neuronal híbrido", subtitle = "Inferencia avanzada en un servidor autoalojado con software libre, sin cargar modelos grandes en la RAM del móvil") {
-            Text("ORION mantiene el modelo local como opción privada y de respaldo. Puedes conectar un servidor propio compatible con OpenAI (por ejemplo, llama.cpp server o vLLM). El software es gratuito; el hardware/hosting y la electricidad del servidor pueden tener coste.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Permitir motor remoto", modifier = Modifier.weight(1f))
-                Switch(checked = remoteEnabled, onCheckedChange = { remoteEnabled = it })
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = remoteMode == com.orion.voicelab.llm.RemoteInferenceSettings.MODE_AUTO, onClick = { remoteMode = com.orion.voicelab.llm.RemoteInferenceSettings.MODE_AUTO }, label = { Text("Automático") })
-                FilterChip(selected = remoteMode == com.orion.voicelab.llm.RemoteInferenceSettings.MODE_LOCAL, onClick = { remoteMode = com.orion.voicelab.llm.RemoteInferenceSettings.MODE_LOCAL }, label = { Text("Solo local") })
-                FilterChip(selected = remoteMode == com.orion.voicelab.llm.RemoteInferenceSettings.MODE_REMOTE_ONLY, onClick = { remoteMode = com.orion.voicelab.llm.RemoteInferenceSettings.MODE_REMOTE_ONLY }, label = { Text("Solo remoto") })
-            }
-            OutlinedTextField(value = remoteEndpoint, onValueChange = { remoteEndpoint = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Endpoint del servidor") }, placeholder = { Text("https://servidor:puerto/v1") }, singleLine = true)
-            OutlinedTextField(value = remoteModel, onValueChange = { remoteModel = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Identificador del modelo") }, placeholder = { Text("qwen2.5-14b-instruct") }, singleLine = true)
-            OutlinedTextField(value = remoteApiKey, onValueChange = { remoteApiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Clave API (opcional)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = remoteShareContext, onCheckedChange = { remoteShareContext = it })
-                Text("Autorizo enviar al endpoint remoto el prompt de sistema y hasta los últimos 12 mensajes de esta conversación (cada mensaje se limita a 8.000 caracteres). El prompt de sistema puede contener instrucciones y contexto que ORION haya preparado para esta consulta. No se transmite el historial completo ni archivos adjuntos.")
-            }
-            Button(onClick = {
-                com.orion.voicelab.llm.RemoteInferenceSettings.save(
-                    context,
-                    com.orion.voicelab.llm.RemoteInferenceSettings(
-                        enabled = remoteEnabled,
-                        mode = remoteMode,
-                        endpoint = remoteEndpoint,
-                        model = remoteModel,
-                        encryptedApiKey = remoteSettings.encryptedApiKey,
-                        shareContext = remoteShareContext
-                    ),
-                    apiKey = remoteApiKey.takeIf { it.isNotBlank() }
-                )
-                remoteSaved = true
-                remoteApiKey = ""
-            }, modifier = Modifier.fillMaxWidth()) { Text("Guardar configuración remota") }
-            if (remoteSaved) Text("Configuración guardada. El modo remoto solo se activa con endpoint, modelo y autorización válidos.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-            Text("Automático: delega consultas complejas al servidor y mantiene las sencillas en local. Solo local: nunca transmite conversaciones. Solo remoto: evita cargar el LLM local; si el servidor falla, ORION no envía la petición a otro motor.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Seguridad: la clave API se cifra con Android Keystore. Usa HTTPS en servidores externos; HTTP solo se admite para localhost o redes privadas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        val modelPreferences = remember(context) { context.getSharedPreferences("orion_model_settings", 0) }
-        val totalDeviceRamMb = remember(context) {
-            val info = ActivityManager.MemoryInfo()
-            (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(info)
-            info.totalMem / (1024L * 1024L)
-        }
-        var automaticModelProfile by remember { mutableStateOf(modelPreferences.getBoolean("auto_profile", true)) }
-        var selectedModelProfileId by remember { mutableStateOf(modelPreferences.getString("selected_profile", "lite") ?: "lite") }
-        val recommendedModelProfile = remember(totalDeviceRamMb) { LanguageModelProfileCatalog.recommendForDevice(totalDeviceRamMb) }
-        val selectedModelProfile = remember(selectedModelProfileId) { LanguageModelProfileCatalog.byId(selectedModelProfileId) ?: LanguageModelProfileCatalog.profiles.first() }
-        var installedModelProfiles by remember { mutableStateOf(setOf("lite")) }
-        var profileDownloadId by remember { mutableStateOf<String?>(null) }
-        var profileDownloadProgress by remember { mutableStateOf(0) }
-        var profileDownloadStatus by remember { mutableStateOf("Los modelos superiores se descargan solo cuando los eliges.") }
-        LaunchedEffect(context) {
-            installedModelProfiles = withContext(Dispatchers.IO) {
-                setOf("lite") + ModelManager.PROFILE_LLM_ARTIFACTS.keys.filter {
-                    ModelManager.isProfileLlmInstalled(context.filesDir, it)
-                }
-            }
-        }
-        val requestedModelProfileId = if (automaticModelProfile) recommendedModelProfile.id else selectedModelProfileId
-        val effectiveModelProfile = LanguageModelProfileCatalog.byId(requestedModelProfileId)
-            ?.takeIf { it.id == "lite" || it.id in installedModelProfiles }
-            ?: LanguageModelProfileCatalog.profiles.first()
-        SettingsSection(title = "Perfiles del modelo neuronal", subtitle = "Selección manual o recomendación automática según la RAM física del dispositivo") {
-            Text("RAM total detectada: ${totalDeviceRamMb / 1024} GB", style = MaterialTheme.typography.bodyMedium)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Selección automática", modifier = Modifier.weight(1f))
-                Switch(checked = automaticModelProfile, onCheckedChange = {
-                    automaticModelProfile = it
-                    modelPreferences.edit().putBoolean("auto_profile", it).apply()
-                    if (it) {
-                        selectedModelProfileId = recommendedModelProfile.id
-                        modelPreferences.edit().putString("selected_profile", recommendedModelProfile.id).apply()
-                    }
-                })
-            }
-            if (automaticModelProfile) {
-                Text("Perfil recomendado para este dispositivo: ${recommendedModelProfile.displayName}.", style = MaterialTheme.typography.bodyMedium)
-            } else {
-                Text("Perfil solicitado: ${selectedModelProfile.displayName}.", style = MaterialTheme.typography.bodyMedium)
-            }
-            LanguageModelProfileCatalog.profiles.forEach { profile ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = if ((if (automaticModelProfile) recommendedModelProfile.id else selectedModelProfileId) == profile.id) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(profile.displayName, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                            if (profile.id == recommendedModelProfile.id) Text("Recomendado", style = MaterialTheme.typography.labelSmall)
-                        }
-                        Text("Modelos: ${profile.recommendedModels.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall)
-                        Text("Descarga aproximada: ${profile.approximateDownloadMb} MB · RAM: ${profile.minimumDeviceRamGb}–${profile.recommendedDeviceRamGb} GB · Contexto objetivo: ${profile.contextTokens} tokens", style = MaterialTheme.typography.bodySmall)
-                        Text(profile.configurationNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (!automaticModelProfile) {
-                            TextButton(onClick = {
-                                selectedModelProfileId = profile.id
-                                modelPreferences.edit().putString("selected_profile", profile.id).apply()
-                            }) { Text(if (selectedModelProfileId == profile.id) "Seleccionado" else "Elegir perfil") }
-                        }
-                        val artifact = ModelManager.profileArtifact(profile.id)
-                        if (artifact != null) {
-                            val installed = profile.id in installedModelProfiles
-                            Button(
-                                enabled = profileDownloadId == null && !installed,
-                                onClick = {
-                                    profileDownloadId = profile.id
-                                    profileDownloadProgress = 0
-                                    profileDownloadStatus = "Preparando ${profile.displayName}…"
-                                    scope.launch {
-                                        try {
-                                            withContext(Dispatchers.IO) {
-                                                ModelManager.downloadAndInstallProfileLlm(context.filesDir, profile.id) { percent, _, _ ->
-                                                    scope.launch { profileDownloadProgress = percent }
-                                                }
-                                            }
-                                            installedModelProfiles = installedModelProfiles + profile.id
-                                            profileDownloadStatus = "${profile.displayName} descargado y verificado. Selecciónalo y reinicia ORION para activarlo."
-                                        } catch (cancelled: CancellationException) {
-                                            throw cancelled
-                                        } catch (error: Exception) {
-                                            profileDownloadStatus = "No se pudo instalar ${profile.displayName}: ${error.message ?: "error desconocido"}"
-                                        } finally {
-                                            profileDownloadId = null
-                                        }
-                                    }
-                                }
-                            ) {
-                                Text(
-                                    when {
-                                        profileDownloadId == profile.id -> "Descargando $profileDownloadProgress%"
-                                        installed -> "Modelo verificado"
-                                        else -> "Descargar e instalar"
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            Text(profileDownloadStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                when {
-                    effectiveModelProfile.id == "lite" && requestedModelProfileId != "lite" ->
-                        "Motor activo: Ligero. El perfil solicitado no está instalado; ORION no cambia de motor hasta verificar su descarga."
-                    effectiveModelProfile.id == "lite" ->
-                        "Motor activo: Qwen2.5-1.5B Q4_K_M."
-                    else ->
-                        "Perfil ${effectiveModelProfile.displayName} verificado. Se aplicará al iniciar de nuevo ORION. La carga comprobará además la RAM libre real antes de abrir llama.cpp."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        SettingsSection(title = "Planes y ejecuciones guardadas", subtitle = "Historial local, checkpoints y reanudación controlada. Las autorizaciones externas se solicitan de nuevo en cada ejecución.") {
-            if (planExecutions.isEmpty()) {
-                Text("Todavía no hay planes guardados.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                planExecutions.forEach { record ->
-                    val plan = remember(record.id, record.planJson) {
-                        runCatching { PlanExecutionJsonCodec.decodePlan(record.planJson) }.getOrNull()
-                    }
-                    val results = remember(record.id, record.resultsJson) {
-                        runCatching { PlanExecutionJsonCodec.decodeResults(record.resultsJson) }.getOrDefault(emptyMap())
-                    }
-                    var approvedIds by remember(record.id, record.resultsJson) { mutableStateOf(emptySet<String>()) }
-                    var retryIds by remember(record.id, record.resultsJson) { mutableStateOf(emptySet<String>()) }
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(record.goal, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text("Estado: ${record.status} · pasos: ${plan?.steps?.size ?: "datos no legibles"}", style = MaterialTheme.typography.bodySmall)
-                            if (plan == null) {
-                                Text("No se puede interpretar el plan guardado. No se ejecutará.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            } else {
-                                plan.steps.forEach { step ->
-                                    val result = results[step.id]
-                                    val inputPreview = PlanStepInputPreviewBuilder.build(step, results)
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("${step.title} · ${result?.status ?: StepStatus.PENDING}", style = MaterialTheme.typography.bodyMedium)
-                                        if (!result?.summary.isNullOrBlank()) {
-                                            Text(result!!.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                        if (!result?.outputReference.isNullOrBlank()) {
-                                            Text("Salida disponible: ${result!!.outputReference}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                                        }
-                                        if ((step.requiresApproval || step.risk >= PlanRisk.MEDIUM) && result?.status != StepStatus.SUCCEEDED) {
-                                            if (step.inputSummary.isNotBlank()) {
-                                                Text("Contexto resuelto: ${inputPreview.summary ?: "Pendiente de salida de pasos anteriores"}", style = MaterialTheme.typography.bodySmall)
-                                            }
-                                            inputPreview.arguments.forEach { (key, value) ->
-                                                Text("$key: ${value ?: "Pendiente de salida de pasos anteriores"}", style = MaterialTheme.typography.bodySmall)
-                                            }
-                                            if (!inputPreview.readyForApproval) {
-                                                Text("No puedes autorizar este paso hasta que todas las entradas dependientes estén resueltas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                                            }
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Checkbox(
-                                                    enabled = inputPreview.readyForApproval,
-                                                    checked = step.id in approvedIds,
-                                                    onCheckedChange = { checked ->
-                                                        approvedIds = if (checked) approvedIds + step.id else approvedIds - step.id
-                                                    }
-                                                )
-                                                Text("Autorizar este paso para esta ejecución", style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        }
-if (result?.status == StepStatus.FAILED) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Checkbox(
-                                                    checked = step.id in retryIds,
-                                                    onCheckedChange = { checked ->
-                                                        retryIds = if (checked) retryIds + step.id else retryIds - step.id
-                                                    }
-                                                )
-                                                Text("He verificado el resultado y quiero reintentar", style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        }
-                                    }
-                                }
-                                val executablePlan = plan.steps.all { it.kind in setOf(
-                                    PlanStepKind.CONNECTOR_READ,
-                                    PlanStepKind.CONNECTOR_WRITE,
-                                    PlanStepKind.SEND_MESSAGE,
-                                    PlanStepKind.PLACE_CALL,
-                                    PlanStepKind.DELETE_DATA,
-                                    PlanStepKind.PURCHASE,
-                                    PlanStepKind.LOCAL_CREATE_TASK,
-                                    PlanStepKind.LOCAL_CREATE_NOTE,
-                                    PlanStepKind.LOCAL_CREATE_REMINDER
-                                ) } && PlanValidator.validate(plan).valid
-                                Button(
-                                    enabled = executablePlan && record.status !in setOf("COMPLETED", "RUNNING"),
-
-                                    onClick = {
-                                        onExecutePlan(record.id, approvedIds, retryIds)
-                                        approvedIds = emptySet()
-                                        retryIds = emptySet()
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Ejecutar / reanudar") }
-                                if (!executablePlan) {
-                                    Text("Este plan contiene pasos sin ejecutor o validación. No se puede ejecutar desde esta pantalla.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(
-                                    enabled = record.status != "RUNNING",
-                                    onClick = { onDeletePlan(record.id) }
-                                ) { Text("Eliminar historial") }
-                            }
-                        }
-                    }
-                }
-            }
-            Text("Los pasos de escritura se detienen hasta que se revisen sus entradas resueltas y se autoricen para esa ejecución. Los pasos no compatibles no se ejecutan.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        SettingsSection(
-            title = "Revisión del conocimiento",
-            subtitle = "Los documentos nuevos permanecen fuera del corpus activo hasta que se revisen. La publicación verificada exige superar la política de evidencia."
-        ) {
-            knowledgeReviewMessage?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-            }
-            if (knowledgeReviews.isEmpty()) {
-                Text("No hay candidatos pendientes de revisión.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                knowledgeReviews.forEach { review ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(review.document.evidence.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text("${review.document.evidence.publisherId} · ${review.document.evidence.domain} · ${review.document.evidence.authority}", style = MaterialTheme.typography.labelSmall)
-                            Text(review.document.evidence.canonicalUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                            Text(review.document.excerpt.take(1_200), style = MaterialTheme.typography.bodySmall)
-                            Text("Origen: ${review.origin} · decisión: ${review.decision}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (review.decision == LearningDecision.ACCEPT_FOR_REVIEW) {
-                                    Button(onClick = { onApproveKnowledgeReview(review.id) }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("Publicar verificado")
-                                    }
-                                }
-                                OutlinedButton(onClick = { onPublishKnowledgeUnverified(review.id) }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Publicar como no verificado")
-                                }
-                                TextButton(onClick = { onRejectKnowledgeReview(review.id) }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Rechazar candidato")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Text("El texto generado por ORION nunca se admite como evidencia. Las correcciones personales no se convierten automáticamente en hechos generales.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        SettingsSection(title = "Búsqueda semántica neuronal", subtitle = "Embeddings multilingües ONNX para mejorar la recuperación de conocimiento local.") {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Instalación automática", fontWeight = FontWeight.SemiBold)
-                    Text("Por defecto descarga en Wi-Fi sin batería baja y con espacio suficiente. Después se ejecuta sin conexión.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = embeddingAutoInstall, onCheckedChange = { enabled ->
-                    embeddingAutoInstall = enabled
-                    com.orion.voicelab.knowledge.NeuralEmbeddingAutoInstallScheduler.setEnabled(context, enabled)
-                    embeddingStatus = if (enabled) "Descarga automática programada: solo Wi-Fi, batería y almacenamiento adecuados." else "Descarga automática desactivada; puedes instalar manualmente."
-                })
-            }
-            Text(
-                if (embeddingInstalled) "Encoder instalado y verificado. La búsqueda podrá combinar embeddings neuronales con el índice léxico y semántico ligero." else "Encoder pendiente. La recuperación léxica y semántica ligera continúa funcionando mientras se instala.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text("Modelo DistilUSE multilingüe · ONNX INT8 · ${NeuralEmbeddingModelManager.MODEL_SIZE_LABEL} · licencia ${NeuralEmbeddingModelManager.MODEL_LICENSE}. Se instala automáticamente por defecto en Wi-Fi; la inferencia y los embeddings se ejecutan localmente.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!embeddingInstalled) {
-                Button(
-                    enabled = !embeddingDownloading,
-                    onClick = {
-                        scope.launch {
-                            embeddingDownloading = true
-                            embeddingError = null
-                            embeddingStatus = "Preparando descarga…"
-                            try {
-                                embeddingManager.download { downloaded, total ->
-                                    withContext(Dispatchers.Main) {
-                                        embeddingProgress = if (total > 0L) (downloaded.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
-                                        embeddingStatus = if (total > 0L) "Descargando: ${downloaded / (1024 * 1024)} / ${total / (1024 * 1024)} MB" else "Descargando encoder…"
-                                    }
-                                }
-                                embeddingInstalled = true
-                                embeddingProgress = 1f
-                                embeddingStatus = "Descarga completada. Integridad SHA-256 verificada."
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Exception) {
-                                embeddingError = error.message ?: "No se pudo instalar el encoder."
-                                embeddingStatus = "La instalación no se ha completado."
-                            } finally {
-                                embeddingDownloading = false
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(if (embeddingDownloading) "Descargando…" else "Descargar encoder neuronal") }
-            } else {
-                Text("El modelo está guardado en el almacenamiento privado de ORION. No se incluye dentro del APK.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                Button(
-                    enabled = !embeddingTesting && !embeddingDownloading,
-                    onClick = {
-                        scope.launch {
-                            embeddingTesting = true
-                            embeddingError = null
-                            embeddingStatus = "Probando carga e inferencia local…"
-                            val encoder = OnnxMultilingualEmbeddingEncoder(context)
-                            val startedAt = SystemClock.elapsedRealtime()
-                            try {
-                                val samples = listOf(
-                                    "ORION recupera documentos relevantes según el significado de las frases.",
-                                    "ORION retrieves relevant documents based on the meaning of sentences.",
-                                    "O ORION recupera documentos relevantes com base no significado das frases.",
-                                    "El mercado bursátil cerró con una caída generalizada de las acciones."
-                                )
-                                val vectors = mutableListOf<FloatArray>()
-                                for (sample in samples) {
-                                    val vector = encoder.encode(sample)
-                                        ?: error("El encoder no ha devuelto un vector para todos los idiomas.")
-                                    val norm = kotlin.math.sqrt(vector.sumOf { it.toDouble() * it.toDouble() })
-                                    require(vector.isNotEmpty() && vector.all { it.isFinite() } && kotlin.math.abs(norm - 1.0) < 0.02) {
-                                        "Un embedding no supera la validación numérica."
-                                    }
-                                    vectors += vector
-                                }
-                                require(vectors.map { it.size }.distinct().size == 1) {
-                                    "La dimensión de salida cambia entre idiomas."
-                                }
-                                fun cosine(left: FloatArray, right: FloatArray): Double {
-                                    val dot = left.indices.sumOf { left[it].toDouble() * right[it].toDouble() }
-                                    val leftNorm = kotlin.math.sqrt(left.sumOf { it.toDouble() * it.toDouble() })
-                                    val rightNorm = kotlin.math.sqrt(right.sumOf { it.toDouble() * it.toDouble() })
-                                    return if (leftNorm == 0.0 || rightNorm == 0.0) 0.0 else dot / (leftNorm * rightNorm)
-                                }
-                                val spanishEnglish = cosine(vectors[0], vectors[1])
-                                val spanishPortuguese = cosine(vectors[0], vectors[2])
-                                val unrelatedControl = cosine(vectors[0], vectors[3])
-                                val elapsed = SystemClock.elapsedRealtime() - startedAt
-                                embeddingStatus = "Prueba superada: 3 idiomas; ${vectors.first().size} dimensiones; vectores normalizados; similitud ES-EN ${"%.2f".format(Locale.ROOT, spanishEnglish)}, ES-PT ${"%.2f".format(Locale.ROOT, spanishPortuguese)}; control no relacionado ${"%.2f".format(Locale.ROOT, unrelatedControl)}; ${elapsed} ms."
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Exception) {
-                                embeddingError = error.message ?: "Falló la prueba de inferencia ONNX."
-                                embeddingStatus = "El encoder está instalado, pero no ha superado la prueba."
-                            } finally {
-                                runCatching { encoder.close() }
-                                embeddingTesting = false
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(if (embeddingTesting) "Probando…" else "Probar inferencia en este dispositivo") }
-            }
-            if (embeddingDownloading) LinearProgressIndicator(progress = { embeddingProgress }, modifier = Modifier.fillMaxWidth())
-            Text(embeddingStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            embeddingError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            Text("El archivo se descarga desde una revisión fijada del repositorio del modelo y solo se activa si coincide su SHA-256. Si el encoder no puede cargarse, ORION conserva el buscador anterior.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         SettingsSection(title = "Voz de ORION", subtitle = "Selecciona la voz que utilizará durante las conversaciones.") {
@@ -701,7 +183,6 @@ if (result?.status == StepStatus.FAILED) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(voice.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(voice.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         when {
                             selected -> Text("En uso", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
@@ -793,50 +274,580 @@ if (result?.status == StepStatus.FAILED) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Memoria personal", style = MaterialTheme.typography.titleSmall)
-                    Text("Permite proponer recuerdos y utilizar los que hayas guardado.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = identity.memoryEnabled, onCheckedChange = onSetMemoryEnabled)
             }
-            Text("Los datos locales permanecen en el dispositivo. Los conectores externos requieren autorización y sus propias confirmaciones.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        SettingsSection(title = "Recordatorios y alarmas", subtitle = "Controla la precisión de los avisos de tus tareas.") {
-            Text(
-                text = when {
-                    Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> "Este dispositivo permite programar alarmas exactas sin un acceso especial adicional."
-                    exactAlarmAllowed -> "Acceso a alarmas exactas concedido. ORION puede programar recordatorios con mayor precisión."
-                    else -> "Acceso especial no concedido. Los recordatorios seguirán funcionando, pero Android puede retrasar su entrega."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactAlarmAllowed) {
-                Button(
-                    onClick = {
-                        AndroidTaskReminderScheduler.exactAlarmSettingsIntent(context)?.let {
-                            exactAlarmSettingsLauncher.launch(it)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            TextButton(
+                onClick = { showAdvancedSettings = !showAdvancedSettings },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(if (showAdvancedSettings) "Ocultar ajustes avanzados  ↑" else "Ajustes avanzados  ↓")
+            }
+        }
+        if (showAdvancedSettings) {
+            ComfyUiConfigurationSection(context)
+            
+                    SettingsSection(title = "Capacidades del cerebro", subtitle = "Evaluación técnica preliminar basada en funciones realmente implementadas. Objetivo: mínimo 8/10 en cada ámbito.") {
+                        Text(
+                            "Media: ${"%.1f".format(Locale.ROOT, capabilityEvaluation.averageScore)}/10 · Mínimo: ${"%.1f".format(Locale.ROOT, capabilityEvaluation.minimumScore)}/10",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        capabilityEvaluation.areas.forEach { area ->
+                            val label = when (area.area) {
+                                CapabilityArea.KNOWLEDGE_QUALITY -> "Calidad del conocimiento"
+                                CapabilityArea.MULTI_STEP_PLANNING -> "Planificación multipaso"
+                                CapabilityArea.OFFLINE_KNOWLEDGE -> "Conocimiento offline"
+                                CapabilityArea.REASONING_AND_MODEL -> "Razonamiento y modelos"
+                                CapabilityArea.TOOL_EXECUTION -> "Herramientas y ejecución"
+                                CapabilityArea.MULTIMODAL -> "Imagen y vídeo"
+                                CapabilityArea.RELIABILITY_AND_SAFETY -> "Fiabilidad y seguridad"
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Text("${"%.1f".format(Locale.ROOT, area.score)}/10", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            }
+                            LinearProgressIndicator(
+                                progress = { (area.score / 10.0).toFloat() },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            area.gaps.take(2).forEach { gap ->
+                                Text("Pendiente: $gap", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Configurar alarmas exactas")
-                }
-                Text(
-                    "Se abrirán los ajustes de Android para ORION. Activa el permiso solo si quieres que los recordatorios puedan sonar a la hora prevista. Puedes seguir usando ORION sin concederlo.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        SettingsSection(title = "Mantenimiento", subtitle = "Herramientas para revisar el estado de ORION.") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Modelos conversacionales", style = MaterialTheme.typography.titleSmall)
-                    Text(if (state.areAllConversationalModelsReady) "Todos los modelos principales están instalados." else "Hay modelos pendientes de instalación.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            TextButton(onClick = onOpenDiagnostics) { Text("Abrir laboratorio y diagnóstico") }
+                        Text(
+                            "Una capacidad solo sube de puntuación cuando su implementación y sus pruebas lo demuestran. Los catálogos y funciones pendientes no cuentan como operativos.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+            
+            
+                    SettingsSection(title = "Mejora supervisada", subtitle = "Propuestas derivadas del baseline y de errores registrados. Un evento confirma que el error se registró, no su causa raíz. ORION no modifica código ni ejecuta cambios automáticamente.") {
+                        Text(
+                            if (diagnosticFindings.isEmpty()) "Diagnósticos registrados: no hay eventos ERROR estructurados recientes."
+                            else "Diagnósticos registrados: ${diagnosticFindings.size} eventos ERROR únicos analizados.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            if (usageFeedback.sampleCount == 0) {
+                                "Aprendizaje por uso: aún no hay valoraciones explícitas. ORION no almacena el contenido de las respuestas para este análisis."
+                            } else {
+                                "Últimos 30 días: ${usageFeedback.sampleCount} valoraciones · ${usageFeedback.helpfulCount} útiles · ${usageFeedback.unhelpfulCount} no útiles" +
+                                    if (usageFeedback.hasEnoughFeedback) " · tasa útil ${(usageFeedback.helpfulRate * 100).toInt()}%" else " · faltan valoraciones para extraer tendencias"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (usageFeedback.reasonCounts.isNotEmpty()) {
+                            val reasonSummary = usageFeedback.reasonCounts.entries
+                                .sortedByDescending { it.value }
+                                .joinToString(" · ") { "${it.key.label}: ${it.value}" }
+                            Text(
+                                "Motivos indicados: $reasonSummary",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (usageFeedback.sampleCount > 0) {
+                            TextButton(onClick = {
+                                ResponseFeedbackStore.clear(context)
+                                usageFeedback = ResponseFeedbackStore.snapshot(context)
+                            }) { Text("Borrar valoraciones locales") }
+                        }
+                        if (improvementProposals.isEmpty()) {
+                            Text("No hay propuestas pendientes a partir del baseline actual.", style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            improvementProposals.forEach { proposal ->
+                                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(proposal.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text("Prioridad: " + proposal.priority + " · Evidencia: " + proposal.evidenceKind, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                                    Text(proposal.rationale, style = MaterialTheme.typography.bodySmall)
+                                    Text("Brecha: " + proposal.evidence, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Tarea propuesta: " + proposal.recommendedTask, style = MaterialTheme.typography.bodySmall)
+                                    Text("Validación: " + proposal.acceptanceCriteria.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    TextButton(onClick = {
+                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Tarea de mejora ORION", proposal.recommendedTask))
+                                    }) { Text("Copiar tarea para ingeniería supervisada") }
+                                }
+                            }
+                        }
+                        Text("Cada propuesta requiere revisión humana. Los fallos heurísticos se etiquetan como hipótesis; una tarea solo se considera completada tras diff revisado, pruebas y CI del commit exacto.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+            
+                    OrionSelfRepairSection(state = state)
+            
+                    val remoteSettings = remember(context) { com.orion.voicelab.llm.RemoteInferenceSettings.read(context) }
+                    var remoteEnabled by remember { mutableStateOf(remoteSettings.enabled) }
+                    var remoteMode by remember { mutableStateOf(remoteSettings.mode) }
+                    var remoteEndpoint by remember { mutableStateOf(remoteSettings.endpoint) }
+                    var remoteModel by remember { mutableStateOf(remoteSettings.model) }
+                    var remoteApiKey by remember { mutableStateOf("") }
+                    var remoteShareContext by remember { mutableStateOf(remoteSettings.shareContext) }
+                    var remoteSaved by remember { mutableStateOf(false) }
+                    SettingsSection(title = "Motor neuronal híbrido", subtitle = "Inferencia avanzada en un servidor autoalojado con software libre, sin cargar modelos grandes en la RAM del móvil") {
+                        Text("ORION mantiene el modelo local como opción privada y de respaldo. Puedes conectar un servidor propio compatible con OpenAI (por ejemplo, llama.cpp server o vLLM). El software es gratuito; el hardware/hosting y la electricidad del servidor pueden tener coste.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Permitir motor remoto", modifier = Modifier.weight(1f))
+                            Switch(checked = remoteEnabled, onCheckedChange = { remoteEnabled = it })
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = remoteMode == com.orion.voicelab.llm.RemoteInferenceSettings.MODE_AUTO, onClick = { remoteMode = com.orion.voicelab.llm.RemoteInferenceSettings.MODE_AUTO }, label = { Text("Automático") })
+                            FilterChip(selected = remoteMode == com.orion.voicelab.llm.RemoteInferenceSettings.MODE_LOCAL, onClick = { remoteMode = com.orion.voicelab.llm.RemoteInferenceSettings.MODE_LOCAL }, label = { Text("Solo local") })
+                            FilterChip(selected = remoteMode == com.orion.voicelab.llm.RemoteInferenceSettings.MODE_REMOTE_ONLY, onClick = { remoteMode = com.orion.voicelab.llm.RemoteInferenceSettings.MODE_REMOTE_ONLY }, label = { Text("Solo remoto") })
+                        }
+                        OutlinedTextField(value = remoteEndpoint, onValueChange = { remoteEndpoint = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Endpoint del servidor") }, placeholder = { Text("https://servidor:puerto/v1") }, singleLine = true)
+                        OutlinedTextField(value = remoteModel, onValueChange = { remoteModel = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Identificador del modelo") }, placeholder = { Text("qwen2.5-14b-instruct") }, singleLine = true)
+                        OutlinedTextField(value = remoteApiKey, onValueChange = { remoteApiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Clave API (opcional)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = remoteShareContext, onCheckedChange = { remoteShareContext = it })
+                            Text("Autorizo enviar al endpoint remoto el prompt de sistema y hasta los últimos 12 mensajes de esta conversación (cada mensaje se limita a 8.000 caracteres). El prompt de sistema puede contener instrucciones y contexto que ORION haya preparado para esta consulta. No se transmite el historial completo ni archivos adjuntos.")
+                        }
+                        Button(onClick = {
+                            com.orion.voicelab.llm.RemoteInferenceSettings.save(
+                                context,
+                                com.orion.voicelab.llm.RemoteInferenceSettings(
+                                    enabled = remoteEnabled,
+                                    mode = remoteMode,
+                                    endpoint = remoteEndpoint,
+                                    model = remoteModel,
+                                    encryptedApiKey = remoteSettings.encryptedApiKey,
+                                    shareContext = remoteShareContext
+                                ),
+                                apiKey = remoteApiKey.takeIf { it.isNotBlank() }
+                            )
+                            remoteSaved = true
+                            remoteApiKey = ""
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Guardar configuración remota") }
+                        if (remoteSaved) Text("Configuración guardada. El modo remoto solo se activa con endpoint, modelo y autorización válidos.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                        Text("Automático: delega consultas complejas al servidor y mantiene las sencillas en local. Solo local: nunca transmite conversaciones. Solo remoto: evita cargar el LLM local; si el servidor falla, ORION no envía la petición a otro motor.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Seguridad: la clave API se cifra con Android Keystore. Usa HTTPS en servidores externos; HTTP solo se admite para localhost o redes privadas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+            
+                    val modelPreferences = remember(context) { context.getSharedPreferences("orion_model_settings", 0) }
+                    val totalDeviceRamMb = remember(context) {
+                        val info = ActivityManager.MemoryInfo()
+                        (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(info)
+                        info.totalMem / (1024L * 1024L)
+                    }
+                    var automaticModelProfile by remember { mutableStateOf(modelPreferences.getBoolean("auto_profile", true)) }
+                    var selectedModelProfileId by remember { mutableStateOf(modelPreferences.getString("selected_profile", "lite") ?: "lite") }
+                    val recommendedModelProfile = remember(totalDeviceRamMb) { LanguageModelProfileCatalog.recommendForDevice(totalDeviceRamMb) }
+                    val selectedModelProfile = remember(selectedModelProfileId) { LanguageModelProfileCatalog.byId(selectedModelProfileId) ?: LanguageModelProfileCatalog.profiles.first() }
+                    var installedModelProfiles by remember { mutableStateOf(setOf("lite")) }
+                    var profileDownloadId by remember { mutableStateOf<String?>(null) }
+                    var profileDownloadProgress by remember { mutableStateOf(0) }
+                    var profileDownloadStatus by remember { mutableStateOf("Los modelos superiores se descargan solo cuando los eliges.") }
+                    LaunchedEffect(context) {
+                        installedModelProfiles = withContext(Dispatchers.IO) {
+                            setOf("lite") + ModelManager.PROFILE_LLM_ARTIFACTS.keys.filter {
+                                ModelManager.isProfileLlmInstalled(context.filesDir, it)
+                            }
+                        }
+                    }
+                    val requestedModelProfileId = if (automaticModelProfile) recommendedModelProfile.id else selectedModelProfileId
+                    val effectiveModelProfile = LanguageModelProfileCatalog.byId(requestedModelProfileId)
+                        ?.takeIf { it.id == "lite" || it.id in installedModelProfiles }
+                        ?: LanguageModelProfileCatalog.profiles.first()
+                    SettingsSection(title = "Perfiles del modelo neuronal", subtitle = "Selección manual o recomendación automática según la RAM física del dispositivo") {
+                        Text("RAM total detectada: ${totalDeviceRamMb / 1024} GB", style = MaterialTheme.typography.bodyMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Selección automática", modifier = Modifier.weight(1f))
+                            Switch(checked = automaticModelProfile, onCheckedChange = {
+                                automaticModelProfile = it
+                                modelPreferences.edit().putBoolean("auto_profile", it).apply()
+                                if (it) {
+                                    selectedModelProfileId = recommendedModelProfile.id
+                                    modelPreferences.edit().putString("selected_profile", recommendedModelProfile.id).apply()
+                                }
+                            })
+                        }
+                        if (automaticModelProfile) {
+                            Text("Perfil recomendado para este dispositivo: ${recommendedModelProfile.displayName}.", style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            Text("Perfil solicitado: ${selectedModelProfile.displayName}.", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        LanguageModelProfileCatalog.profiles.forEach { profile ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = if ((if (automaticModelProfile) recommendedModelProfile.id else selectedModelProfileId) == profile.id) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(profile.displayName, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                        if (profile.id == recommendedModelProfile.id) Text("Recomendado", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text("Modelos: ${profile.recommendedModels.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Descarga aproximada: ${profile.approximateDownloadMb} MB · RAM: ${profile.minimumDeviceRamGb}–${profile.recommendedDeviceRamGb} GB · Contexto objetivo: ${profile.contextTokens} tokens", style = MaterialTheme.typography.bodySmall)
+                                    Text(profile.configurationNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (!automaticModelProfile) {
+                                        TextButton(onClick = {
+                                            selectedModelProfileId = profile.id
+                                            modelPreferences.edit().putString("selected_profile", profile.id).apply()
+                                        }) { Text(if (selectedModelProfileId == profile.id) "Seleccionado" else "Elegir perfil") }
+                                    }
+                                    val artifact = ModelManager.profileArtifact(profile.id)
+                                    if (artifact != null) {
+                                        val installed = profile.id in installedModelProfiles
+                                        Button(
+                                            enabled = profileDownloadId == null && !installed,
+                                            onClick = {
+                                                profileDownloadId = profile.id
+                                                profileDownloadProgress = 0
+                                                profileDownloadStatus = "Preparando ${profile.displayName}…"
+                                                scope.launch {
+                                                    try {
+                                                        withContext(Dispatchers.IO) {
+                                                            ModelManager.downloadAndInstallProfileLlm(context.filesDir, profile.id) { percent, _, _ ->
+                                                                scope.launch { profileDownloadProgress = percent }
+                                                            }
+                                                        }
+                                                        installedModelProfiles = installedModelProfiles + profile.id
+                                                        profileDownloadStatus = "${profile.displayName} descargado y verificado. Selecciónalo y reinicia ORION para activarlo."
+                                                    } catch (cancelled: CancellationException) {
+                                                        throw cancelled
+                                                    } catch (error: Exception) {
+                                                        profileDownloadStatus = "No se pudo instalar ${profile.displayName}: ${error.message ?: "error desconocido"}"
+                                                    } finally {
+                                                        profileDownloadId = null
+                                                    }
+                                                }
+                                            }
+                                        ) {
+                                            Text(
+                                                when {
+                                                    profileDownloadId == profile.id -> "Descargando $profileDownloadProgress%"
+                                                    installed -> "Modelo verificado"
+                                                    else -> "Descargar e instalar"
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text(profileDownloadStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            when {
+                                effectiveModelProfile.id == "lite" && requestedModelProfileId != "lite" ->
+                                    "Motor activo: Ligero. El perfil solicitado no está instalado; ORION no cambia de motor hasta verificar su descarga."
+                                effectiveModelProfile.id == "lite" ->
+                                    "Motor activo: Qwen2.5-1.5B Q4_K_M."
+                                else ->
+                                    "Perfil ${effectiveModelProfile.displayName} verificado. Se aplicará al iniciar de nuevo ORION. La carga comprobará además la RAM libre real antes de abrir llama.cpp."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+            
+                    SettingsSection(title = "Planes y ejecuciones guardadas", subtitle = "Historial local, checkpoints y reanudación controlada. Las autorizaciones externas se solicitan de nuevo en cada ejecución.") {
+                        if (planExecutions.isEmpty()) {
+                            Text("Todavía no hay planes guardados.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            planExecutions.forEach { record ->
+                                val plan = remember(record.id, record.planJson) {
+                                    runCatching { PlanExecutionJsonCodec.decodePlan(record.planJson) }.getOrNull()
+                                }
+                                val results = remember(record.id, record.resultsJson) {
+                                    runCatching { PlanExecutionJsonCodec.decodeResults(record.resultsJson) }.getOrDefault(emptyMap())
+                                }
+                                var approvedIds by remember(record.id, record.resultsJson) { mutableStateOf(emptySet<String>()) }
+                                var retryIds by remember(record.id, record.resultsJson) { mutableStateOf(emptySet<String>()) }
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(record.goal, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Text("Estado: ${record.status} · pasos: ${plan?.steps?.size ?: "datos no legibles"}", style = MaterialTheme.typography.bodySmall)
+                                        if (plan == null) {
+                                            Text("No se puede interpretar el plan guardado. No se ejecutará.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                        } else {
+                                            plan.steps.forEach { step ->
+                                                val result = results[step.id]
+                                                val inputPreview = PlanStepInputPreviewBuilder.build(step, results)
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text("${step.title} · ${result?.status ?: StepStatus.PENDING}", style = MaterialTheme.typography.bodyMedium)
+                                                    if (!result?.summary.isNullOrBlank()) {
+                                                        Text(result!!.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                    if (!result?.outputReference.isNullOrBlank()) {
+                                                        Text("Salida disponible: ${result!!.outputReference}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                                    }
+                                                    if ((step.requiresApproval || step.risk >= PlanRisk.MEDIUM) && result?.status != StepStatus.SUCCEEDED) {
+                                                        if (step.inputSummary.isNotBlank()) {
+                                                            Text("Contexto resuelto: ${inputPreview.summary ?: "Pendiente de salida de pasos anteriores"}", style = MaterialTheme.typography.bodySmall)
+                                                        }
+                                                        inputPreview.arguments.forEach { (key, value) ->
+                                                            Text("$key: ${value ?: "Pendiente de salida de pasos anteriores"}", style = MaterialTheme.typography.bodySmall)
+                                                        }
+                                                        if (!inputPreview.readyForApproval) {
+                                                            Text("No puedes autorizar este paso hasta que todas las entradas dependientes estén resueltas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                                        }
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            Checkbox(
+                                                                enabled = inputPreview.readyForApproval,
+                                                                checked = step.id in approvedIds,
+                                                                onCheckedChange = { checked ->
+                                                                    approvedIds = if (checked) approvedIds + step.id else approvedIds - step.id
+                                                                }
+                                                            )
+                                                            Text("Autorizar este paso para esta ejecución", style = MaterialTheme.typography.bodySmall)
+                                                        }
+                                                    }
+            if (result?.status == StepStatus.FAILED) {
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            Checkbox(
+                                                                checked = step.id in retryIds,
+                                                                onCheckedChange = { checked ->
+                                                                    retryIds = if (checked) retryIds + step.id else retryIds - step.id
+                                                                }
+                                                            )
+                                                            Text("He verificado el resultado y quiero reintentar", style = MaterialTheme.typography.bodySmall)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            val executablePlan = plan.steps.all { it.kind in setOf(
+                                                PlanStepKind.CONNECTOR_READ,
+                                                PlanStepKind.CONNECTOR_WRITE,
+                                                PlanStepKind.SEND_MESSAGE,
+                                                PlanStepKind.PLACE_CALL,
+                                                PlanStepKind.DELETE_DATA,
+                                                PlanStepKind.PURCHASE,
+                                                PlanStepKind.LOCAL_CREATE_TASK,
+                                                PlanStepKind.LOCAL_CREATE_NOTE,
+                                                PlanStepKind.LOCAL_CREATE_REMINDER
+                                            ) } && PlanValidator.validate(plan).valid
+                                            Button(
+                                                enabled = executablePlan && record.status !in setOf("COMPLETED", "RUNNING"),
+            
+                                                onClick = {
+                                                    onExecutePlan(record.id, approvedIds, retryIds)
+                                                    approvedIds = emptySet()
+                                                    retryIds = emptySet()
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text("Ejecutar / reanudar") }
+                                            if (!executablePlan) {
+                                                Text("Este plan contiene pasos sin ejecutor o validación. No se puede ejecutar desde esta pantalla.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                            TextButton(
+                                                enabled = record.status != "RUNNING",
+                                                onClick = { onDeletePlan(record.id) }
+                                            ) { Text("Eliminar historial") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text("Los pasos de escritura se detienen hasta que se revisen sus entradas resueltas y se autoricen para esa ejecución. Los pasos no compatibles no se ejecutan.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+            
+                    SettingsSection(
+                        title = "Revisión del conocimiento",
+                        subtitle = "Los documentos nuevos permanecen fuera del corpus activo hasta que se revisen. La publicación verificada exige superar la política de evidencia."
+                    ) {
+                        knowledgeReviewMessage?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                        if (knowledgeReviews.isEmpty()) {
+                            Text("No hay candidatos pendientes de revisión.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            knowledgeReviews.forEach { review ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(review.document.evidence.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Text("${review.document.evidence.publisherId} · ${review.document.evidence.domain} · ${review.document.evidence.authority}", style = MaterialTheme.typography.labelSmall)
+                                        Text(review.document.evidence.canonicalUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(review.document.excerpt.take(1_200), style = MaterialTheme.typography.bodySmall)
+                                        Text("Origen: ${review.origin} · decisión: ${review.decision}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            if (review.decision == LearningDecision.ACCEPT_FOR_REVIEW) {
+                                                Button(onClick = { onApproveKnowledgeReview(review.id) }, modifier = Modifier.fillMaxWidth()) {
+                                                    Text("Publicar verificado")
+                                                }
+                                            }
+                                            OutlinedButton(onClick = { onPublishKnowledgeUnverified(review.id) }, modifier = Modifier.fillMaxWidth()) {
+                                                Text("Publicar como no verificado")
+                                            }
+                                            TextButton(onClick = { onRejectKnowledgeReview(review.id) }, modifier = Modifier.fillMaxWidth()) {
+                                                Text("Rechazar candidato")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text("El texto generado por ORION nunca se admite como evidencia. Las correcciones personales no se convierten automáticamente en hechos generales.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+            
+                    SettingsSection(title = "Búsqueda semántica neuronal", subtitle = "Embeddings multilingües ONNX para mejorar la recuperación de conocimiento local.") {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Instalación automática", fontWeight = FontWeight.SemiBold)
+                                Text("Por defecto descarga en Wi-Fi sin batería baja y con espacio suficiente. Después se ejecuta sin conexión.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = embeddingAutoInstall, onCheckedChange = { enabled ->
+                                embeddingAutoInstall = enabled
+                                com.orion.voicelab.knowledge.NeuralEmbeddingAutoInstallScheduler.setEnabled(context, enabled)
+                                embeddingStatus = if (enabled) "Descarga automática programada: solo Wi-Fi, batería y almacenamiento adecuados." else "Descarga automática desactivada; puedes instalar manualmente."
+                            })
+                        }
+                        Text(
+                            if (embeddingInstalled) "Encoder instalado y verificado. La búsqueda podrá combinar embeddings neuronales con el índice léxico y semántico ligero." else "Encoder pendiente. La recuperación léxica y semántica ligera continúa funcionando mientras se instala.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text("Modelo DistilUSE multilingüe · ONNX INT8 · ${NeuralEmbeddingModelManager.MODEL_SIZE_LABEL} · licencia ${NeuralEmbeddingModelManager.MODEL_LICENSE}. Se instala automáticamente por defecto en Wi-Fi; la inferencia y los embeddings se ejecutan localmente.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!embeddingInstalled) {
+                            Button(
+                                enabled = !embeddingDownloading,
+                                onClick = {
+                                    scope.launch {
+                                        embeddingDownloading = true
+                                        embeddingError = null
+                                        embeddingStatus = "Preparando descarga…"
+                                        try {
+                                            embeddingManager.download { downloaded, total ->
+                                                withContext(Dispatchers.Main) {
+                                                    embeddingProgress = if (total > 0L) (downloaded.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
+                                                    embeddingStatus = if (total > 0L) "Descargando: ${downloaded / (1024 * 1024)} / ${total / (1024 * 1024)} MB" else "Descargando encoder…"
+                                                }
+                                            }
+                                            embeddingInstalled = true
+                                            embeddingProgress = 1f
+                                            embeddingStatus = "Descarga completada. Integridad SHA-256 verificada."
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (error: Exception) {
+                                            embeddingError = error.message ?: "No se pudo instalar el encoder."
+                                            embeddingStatus = "La instalación no se ha completado."
+                                        } finally {
+                                            embeddingDownloading = false
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(if (embeddingDownloading) "Descargando…" else "Descargar encoder neuronal") }
+                        } else {
+                            Text("El modelo está guardado en el almacenamiento privado de ORION. No se incluye dentro del APK.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Button(
+                                enabled = !embeddingTesting && !embeddingDownloading,
+                                onClick = {
+                                    scope.launch {
+                                        embeddingTesting = true
+                                        embeddingError = null
+                                        embeddingStatus = "Probando carga e inferencia local…"
+                                        val encoder = OnnxMultilingualEmbeddingEncoder(context)
+                                        val startedAt = SystemClock.elapsedRealtime()
+                                        try {
+                                            val samples = listOf(
+                                                "ORION recupera documentos relevantes según el significado de las frases.",
+                                                "ORION retrieves relevant documents based on the meaning of sentences.",
+                                                "O ORION recupera documentos relevantes com base no significado das frases.",
+                                                "El mercado bursátil cerró con una caída generalizada de las acciones."
+                                            )
+                                            val vectors = mutableListOf<FloatArray>()
+                                            for (sample in samples) {
+                                                val vector = encoder.encode(sample)
+                                                    ?: error("El encoder no ha devuelto un vector para todos los idiomas.")
+                                                val norm = kotlin.math.sqrt(vector.sumOf { it.toDouble() * it.toDouble() })
+                                                require(vector.isNotEmpty() && vector.all { it.isFinite() } && kotlin.math.abs(norm - 1.0) < 0.02) {
+                                                    "Un embedding no supera la validación numérica."
+                                                }
+                                                vectors += vector
+                                            }
+                                            require(vectors.map { it.size }.distinct().size == 1) {
+                                                "La dimensión de salida cambia entre idiomas."
+                                            }
+                                            fun cosine(left: FloatArray, right: FloatArray): Double {
+                                                val dot = left.indices.sumOf { left[it].toDouble() * right[it].toDouble() }
+                                                val leftNorm = kotlin.math.sqrt(left.sumOf { it.toDouble() * it.toDouble() })
+                                                val rightNorm = kotlin.math.sqrt(right.sumOf { it.toDouble() * it.toDouble() })
+                                                return if (leftNorm == 0.0 || rightNorm == 0.0) 0.0 else dot / (leftNorm * rightNorm)
+                                            }
+                                            val spanishEnglish = cosine(vectors[0], vectors[1])
+                                            val spanishPortuguese = cosine(vectors[0], vectors[2])
+                                            val unrelatedControl = cosine(vectors[0], vectors[3])
+                                            val elapsed = SystemClock.elapsedRealtime() - startedAt
+                                            embeddingStatus = "Prueba superada: 3 idiomas; ${vectors.first().size} dimensiones; vectores normalizados; similitud ES-EN ${"%.2f".format(Locale.ROOT, spanishEnglish)}, ES-PT ${"%.2f".format(Locale.ROOT, spanishPortuguese)}; control no relacionado ${"%.2f".format(Locale.ROOT, unrelatedControl)}; ${elapsed} ms."
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (error: Exception) {
+                                            embeddingError = error.message ?: "Falló la prueba de inferencia ONNX."
+                                            embeddingStatus = "El encoder está instalado, pero no ha superado la prueba."
+                                        } finally {
+                                            runCatching { encoder.close() }
+                                            embeddingTesting = false
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(if (embeddingTesting) "Probando…" else "Probar inferencia en este dispositivo") }
+                        }
+                        if (embeddingDownloading) LinearProgressIndicator(progress = { embeddingProgress }, modifier = Modifier.fillMaxWidth())
+                        Text(embeddingStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        embeddingError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                        Text("El archivo se descarga desde una revisión fijada del repositorio del modelo y solo se activa si coincide su SHA-256. Si el encoder no puede cargarse, ORION conserva el buscador anterior.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+            
+                    SettingsSection(title = "Recordatorios y alarmas", subtitle = "Controla la precisión de los avisos de tus tareas.") {
+                        Text(
+                            text = when {
+                                Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> "Este dispositivo permite programar alarmas exactas sin un acceso especial adicional."
+                                exactAlarmAllowed -> "Acceso a alarmas exactas concedido. ORION puede programar recordatorios con mayor precisión."
+                                else -> "Acceso especial no concedido. Los recordatorios seguirán funcionando, pero Android puede retrasar su entrega."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactAlarmAllowed) {
+                            Button(
+                                onClick = {
+                                    AndroidTaskReminderScheduler.exactAlarmSettingsIntent(context)?.let {
+                                        exactAlarmSettingsLauncher.launch(it)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Configurar alarmas exactas")
+                            }
+                            Text(
+                                "Se abrirán los ajustes de Android para ORION. Activa el permiso solo si quieres que los recordatorios puedan sonar a la hora prevista. Puedes seguir usando ORION sin concederlo.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+            
+                    SettingsSection(title = "Mantenimiento", subtitle = "Herramientas para revisar el estado de ORION.") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Modelos conversacionales", style = MaterialTheme.typography.titleSmall)
+                                Text(if (state.areAllConversationalModelsReady) "Todos los modelos principales están instalados." else "Hay modelos pendientes de instalación.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        TextButton(onClick = onOpenDiagnostics) { Text("Abrir laboratorio y diagnóstico") }
+                    }
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -859,7 +870,6 @@ private fun SettingsSection(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             content()
         }
     }
