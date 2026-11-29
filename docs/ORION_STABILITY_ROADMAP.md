@@ -70,6 +70,7 @@ El estado de CI de `main` no pudo confirmarse mediante checks asociados (la API 
 - Segundo commit: `c152976942a10d4216ec8d1b5ea983fcc9776b89` (errores TTS conservando texto).
 - Tercer commit: `41e7acf04a248f8475bb1dacf1f14cd7927a8cf4` (pruebas PCM iniciales).
 - Cuarto commit: `f8b56fb3cac38e2aa59a17b78f1e54a743f76253` (assertions exactas y cancelación previa).
+- Quinto commit: `f78ba027530749ebdb5b6d4bc7009abc8f400054` (diagnósticos etiquetados como Voz TTS).
 - Tests/build: pendientes de CI.
 - APK: no generado/verificado todavía.
 - Validación física: pendiente.
