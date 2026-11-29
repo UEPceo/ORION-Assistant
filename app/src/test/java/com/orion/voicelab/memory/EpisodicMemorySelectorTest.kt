@@ -111,6 +111,36 @@ class EpisodicMemorySelectorTest {
     }
 
     @Test
+    fun shortAcknowledgementBridgesTwoMessagesOnTheSameTopic() {
+        val messages = listOf(
+            EpisodeEvidence(46L, "Memoria", ChatRole.USER, "Debemos revisar la memoria episódica de ORION.", 1_000L),
+            EpisodeEvidence(46L, "Memoria", ChatRole.ASSISTANT, "Vale, perfecto.", 2_000L),
+            EpisodeEvidence(46L, "Memoria", ChatRole.USER, "La memoria episódica necesita mejores criterios de recuperación.", 3_000L)
+        )
+
+        val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
+
+        assertEquals(1, grouped.map { it.episodeId }.distinct().size)
+        assertEquals(3, grouped.size)
+        assertTrue(grouped.all { it.episodeMessageCount == 3 })
+    }
+
+    @Test
+    fun acknowledgementDoesNotBridgeUnrelatedTopics() {
+        val messages = listOf(
+            EpisodeEvidence(47L, "Conversación", ChatRole.USER, "Debemos revisar la memoria episódica.", 1_000L),
+            EpisodeEvidence(47L, "Conversación", ChatRole.ASSISTANT, "De acuerdo.", 2_000L),
+            EpisodeEvidence(47L, "Conversación", ChatRole.USER, "La receta necesita más verduras.", 3_000L)
+        )
+
+        val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
+
+        assertEquals(2, grouped.map { it.episodeId }.distinct().size)
+        assertEquals(2, grouped.single { it.text.contains("memoria episódica") }.episodeMessageCount)
+        assertEquals(1, grouped.single { it.text.contains("receta") }.episodeMessageCount)
+    }
+
+    @Test
     fun startsANewEpisodeAfterThirtyMinutes() {
         val messages = listOf(
             EpisodeEvidence(8L, "Conversación", ChatRole.USER, "Prefiero el modo sin conexión.", 1_000L),
