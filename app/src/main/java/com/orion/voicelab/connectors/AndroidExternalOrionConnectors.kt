@@ -56,7 +56,17 @@ class PescaIAOrionConnector : OrionConnector {
     override suspend fun connectionState() = ConnectorConnectionState.CONNECTED
 
     override suspend fun execute(action: ConnectorAction): ConnectorResult {
-        if (action.connectorId != ConnectorId.PESCAIA || action.operation != "search_public") {
+        if (action.connectorId != ConnectorId.PESCAIA) {
+            return ConnectorResult.Failure("Operación pública de PescaIA no disponible.", false)
+        }
+        if (action.operation in setOf("inspect", "click", "fill", "select", "submit", "scroll")) {
+            val view = PescaIABrowserSessionRegistry.current()
+                ?: return ConnectorResult.NeedsUserInput("Abre primero el navegador integrado de PescaIA y deja la página que quieres controlar en pantalla.")
+            // This provider is reached only after ConnectorDispatcher has passed its
+            // authorization gate and, for writes, the current plan step was approved.
+            return PescaIABrowserSession(view).execute(action.operation, action.arguments, confirmed = true)
+        }
+        if (action.operation != "search_public") {
             return ConnectorResult.Failure("Operación pública de PescaIA no disponible.", false)
         }
         val query = action.arguments["query"]?.trim().orEmpty()
