@@ -61,6 +61,7 @@ import com.orion.voicelab.persistence.AssistantIdentityEntity
 import com.orion.voicelab.persistence.ContactDao
 import com.orion.voicelab.persistence.ContactRepository
 import com.orion.voicelab.persistence.ConversationDao
+import com.orion.voicelab.persistence.ConversationEpisodeRow
 import com.orion.voicelab.persistence.ConversationEntity
 import com.orion.voicelab.persistence.ConversationMessageEntity
 import com.orion.voicelab.persistence.ConversationRepository
@@ -2092,6 +2093,17 @@ class VoiceLabUnitTest {
             messages.removeAll { it.conversationId == id }
             emit()
         }
+
+        override suspend fun getHistoricalEpisodeMessages(excludedConversationId: Long, limit: Int): List<ConversationEpisodeRow> =
+            messages.asSequence()
+                .filter { it.conversationId != excludedConversationId && it.text.trim().length >= 12 }
+                .sortedWith(compareByDescending<ConversationMessageEntity> { it.createdAtMs }.thenByDescending { it.id })
+                .take(limit)
+                .mapNotNull { message ->
+                    conversations[message.conversationId]?.let { conversation ->
+                        ConversationEpisodeRow(message.conversationId, conversation.title, message.role, message.text, message.createdAtMs)
+                    }
+                }.toList()
 
         override suspend fun insertMessage(entity: ConversationMessageEntity): Long {
             val id = nextMsgId++

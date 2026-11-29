@@ -4,10 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ComfyUiWorkflowTemplateTest {
- @Test fun endpointAllowsHttpsAndLocalHttpOnly() {
+ @Test fun endpointAllowsHttpsAndOnlyNetworkConfigLocalHttpHosts() {
   assertEquals("https://example.com:8188",ComfyUiEndpointConfig("https://example.com:8188/").normalizedBaseUrl())
-  assertEquals("http://192.168.1.10:8188",ComfyUiEndpointConfig("http://192.168.1.10:8188").normalizedBaseUrl())
   assertEquals("http://localhost:8188",ComfyUiEndpointConfig("http://localhost:8188").normalizedBaseUrl())
+  assertEquals("http://10.0.2.2:8188",ComfyUiEndpointConfig("http://10.0.2.2:8188").normalizedBaseUrl())
+  assertThrows(IllegalArgumentException::class.java) { ComfyUiEndpointConfig("http://192.168.1.10:8188").normalizedBaseUrl() }
  }
  @Test fun rejectsPlainExternalHttpAndEmbeddedCredentials() {
   assertThrows(IllegalArgumentException::class.java) { ComfyUiEndpointConfig("http://example.com").normalizedBaseUrl() }

@@ -126,7 +126,7 @@ class TelephonyAndRoomRobolectricTest {
         }
 
         val migratedDb = Room.databaseBuilder(app, OrionDatabase::class.java, dbName)
-            .addMigrations(OrionDatabase.MIGRATION_1_2, OrionDatabase.MIGRATION_2_3, OrionDatabase.MIGRATION_3_4, OrionDatabase.MIGRATION_4_5)
+            .addMigrations(OrionDatabase.MIGRATION_1_2, OrionDatabase.MIGRATION_2_3, OrionDatabase.MIGRATION_3_4, OrionDatabase.MIGRATION_4_5, OrionDatabase.MIGRATION_5_6)
             .allowMainThreadQueries()
             .build()
         try {
@@ -174,7 +174,7 @@ class TelephonyAndRoomRobolectricTest {
         }
 
         val migratedDb = Room.databaseBuilder(app, OrionDatabase::class.java, dbName)
-            .addMigrations(OrionDatabase.MIGRATION_1_2, OrionDatabase.MIGRATION_2_3, OrionDatabase.MIGRATION_3_4, OrionDatabase.MIGRATION_4_5)
+            .addMigrations(OrionDatabase.MIGRATION_1_2, OrionDatabase.MIGRATION_2_3, OrionDatabase.MIGRATION_3_4, OrionDatabase.MIGRATION_4_5, OrionDatabase.MIGRATION_5_6)
             .allowMainThreadQueries()
             .build()
         try {

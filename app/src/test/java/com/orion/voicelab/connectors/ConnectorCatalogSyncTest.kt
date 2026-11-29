@@ -1,0 +1,43 @@
+package com.orion.voicelab.connectors
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConnectorCatalogSyncTest {
+    @Test
+    fun registeredProviderDescriptorsOverrideCatalogCapabilitiesAndNames() = runBlocking {
+        val provider = object : OrionConnector {
+            override val descriptor = ConnectorDescriptor(
+                id = ConnectorId.GITHUB,
+                displayName = "GitHub API",
+                description = "Read-only adapter in this test",
+                capabilities = setOf(ConnectorCapability.READ),
+                isImplemented = true
+            )
+            override suspend fun connectionState() = ConnectorConnectionState.CONNECTED
+            override suspend fun execute(action: ConnectorAction) = ConnectorResult.Success("ok")
+        }
+        val synchronized = ConnectorCatalog.synchronizedWith(ConnectorRegistry(listOf(provider)))
+        val github = synchronized.single { it.id == ConnectorId.GITHUB }
+        assertEquals("GitHub API", github.displayName)
+        assertEquals(setOf(ConnectorCapability.READ), github.capabilities)
+        assertTrue(github.isImplemented)
+    }
+
+    @Test
+    fun unregisteredExternalProviderCannotRemainMarkedAsImplemented() {
+        val synchronized = ConnectorCatalog.synchronizedWith(ConnectorRegistry())
+        assertFalse(synchronized.single { it.id == ConnectorId.GMAIL }.isImplemented)
+        assertFalse(synchronized.single { it.id == ConnectorId.GITHUB }.isImplemented)
+    }
+
+    @Test
+    fun nativeAndroidFlowsRemainImplementedWithoutExternalRegistryAdapters() {
+        val synchronized = ConnectorCatalog.synchronizedWith(ConnectorRegistry())
+        assertTrue(synchronized.single { it.id == ConnectorId.ANDROID_NOTES }.isImplemented)
+        assertTrue(synchronized.single { it.id == ConnectorId.ANDROID_CALENDAR }.isImplemented)
+    }
+}

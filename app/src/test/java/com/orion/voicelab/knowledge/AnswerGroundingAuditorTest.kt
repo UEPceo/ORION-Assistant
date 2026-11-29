@@ -143,4 +143,27 @@ class AnswerGroundingAuditorTest {
         assertEquals(1,report.claims.size)
         assertEquals(AnswerGroundingStatus.VERIFIED,report.status)
     }
+    @Test fun s1CriticalContradictionCannotBeOverriddenByMaximumJudgeConfidence() = runBlocking {
+        val auditor = AnswerGroundingAuditor(SemanticEntailmentJudge { _, _ ->
+            SemanticJudgeAssessment(ClaimSupportStatus.SUPPORTED, 1.0, setOf("source-1"), setOf("source-2"))
+        })
+        val report = auditor.audit(listOf(claim("source-1")), listOf(evidence("source-1"), evidence("source-2")))
+        assertEquals(ClaimSupportStatus.CONTRADICTED, report.claims.single().status)
+        assertEquals(AnswerGroundingStatus.ABSTAIN, report.status)
+        assertTrue(report.requiresAbstention)
+    }
+
+    @Test fun s2UncitedLowConfidenceClaimCannotBeReleasedAsVerified() = runBlocking {
+        val auditor = AnswerGroundingAuditor(SemanticEntailmentJudge { _, ev ->
+            SemanticJudgeAssessment(ClaimSupportStatus.SUPPORTED, 0.60, setOf(ev.first().id))
+        })
+        val report = auditor.audit(
+            listOf(AtomicAnswerClaim("s2", "Claim with weak evidence", emptySet())),
+            listOf(evidence("source-1"))
+        )
+        assertEquals(ClaimSupportStatus.INSUFFICIENT, report.claims.single().status)
+        assertEquals(AnswerGroundingStatus.ABSTAIN, report.status)
+        assertTrue(report.uncitedFactualClaimIds.contains("s2"))
+    }
+
 }

@@ -6,9 +6,11 @@ import com.orion.voicelab.data.ContactProfile
 import com.orion.voicelab.data.ConversationSummary
 import com.orion.voicelab.data.ConversationTurn
 import com.orion.voicelab.data.FormalityLevel
+import com.orion.voicelab.data.EpisodeEvidence
 import com.orion.voicelab.data.MemoryCategory
 import com.orion.voicelab.data.MemoryItem
 import com.orion.voicelab.data.TurnLatencyMetrics
+import com.orion.voicelab.memory.EpisodicMemorySelector
 import com.orion.voicelab.memory.MemoryTextSimilarity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -73,6 +75,28 @@ class ConversationRepository(
         dao.getMessagesForConversation(conversationId).map { entity ->
             entity.toDomainTurn()
         }
+
+    suspend fun retrieveHistoricalEpisodes(
+        query: String,
+        excludedConversationId: Long,
+        limit: Int = 400
+    ): List<EpisodeEvidence> {
+        val rows = dao.getHistoricalEpisodeMessages(
+            excludedConversationId = excludedConversationId,
+            limit = limit.coerceIn(1, 800)
+        )
+        val messages = rows.map { row ->
+            EpisodeEvidence(
+                conversationId = row.conversationId,
+                conversationTitle = row.conversationTitle,
+                role = if (row.role == ChatRole.USER.name) ChatRole.USER else ChatRole.ASSISTANT,
+                text = row.text,
+                timestampMs = row.createdAtMs
+            )
+        }
+        val episodes = EpisodicMemorySelector.groupIntoEpisodes(messages)
+        return EpisodicMemorySelector.select(query, episodes)
+    }
 
     suspend fun appendUserMessage(
         conversationId: Long,

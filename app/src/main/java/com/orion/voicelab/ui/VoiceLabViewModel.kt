@@ -18,6 +18,7 @@ import com.orion.voicelab.engineering.GitHubCodeEngineeringService
 import com.orion.voicelab.engineering.GitHubCodeWorkspace
 import com.orion.voicelab.engineering.LocalModelCodePatchGenerator
 import com.orion.voicelab.knowledge.KnowledgeReviewItem
+import com.orion.voicelab.connectors.ConnectorCatalog
 import com.orion.voicelab.connectors.ConnectorResult
 import com.orion.voicelab.connectors.ConnectorVoiceIntentRouter
 import com.orion.voicelab.connectors.OrionConnectorRuntime
@@ -139,6 +140,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     private val appContext = application.applicationContext
     private val settingsPreferences = appContext.getSharedPreferences("orion_user_settings", 0)
     private val connectorRuntime = OrionConnectorRuntime(appContext)
+    val connectorDescriptors = ConnectorCatalog.synchronizedWith(connectorRuntime.registry)
     private val codeEngineeringAuthority = CodeEngineeringSessionAuthority()
     private val _codeEngineeringState = MutableStateFlow(CodeEngineeringUiState())
     val codeEngineeringState: StateFlow<CodeEngineeringUiState> = _codeEngineeringState.asStateFlow()
@@ -306,6 +308,21 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         speechSynthesizer = speechSynthesizer,
         audioRoutingController = audioRoutingController,
         turnContextResolver = { userText, recentHistory ->
+            val episodicEvidence = if (latestIdentity.memoryEnabled) {
+                withContext(Dispatchers.IO) {
+                    try {
+                        conversationRepository.retrieveHistoricalEpisodes(
+                            query = userText,
+                            excludedConversationId = activeConversationIdSnapshot,
+                            limit = 400
+                        )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
+            } else emptyList()
             val baseContext = ContextPromptBuilder.buildTurnContext(
                 identity = latestIdentity,
                 allMemories = latestMemories,
@@ -314,7 +331,8 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 currentQuery = userText,
                 activeCoworker = latestSelectedCoworker,
                 recentPhoneCalls = latestPhoneCallRecords,
-                activeTasks = latestTasks
+                activeTasks = latestTasks,
+                episodicEvidence = episodicEvidence
             )
             latestTurnBrainContext = null
             val turnBrainContext = withContext(Dispatchers.IO) {

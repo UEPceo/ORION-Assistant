@@ -12,7 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** User-configured ComfyUI endpoint. External HTTP is rejected; LAN/local HTTP is allowed. */
+/** User-configured ComfyUI endpoint. HTTPS is required except loopback and .local hosts allowed by network_security_config. */
 data class ComfyUiEndpointConfig(val baseUrl:String, val bearerToken:String?=null) {
     fun normalizedBaseUrl():String {
         val uri=java.net.URI(baseUrl.trim())
@@ -26,12 +26,12 @@ data class ComfyUiEndpointConfig(val baseUrl:String, val bearerToken:String?=nul
         return uri.toASCIIString().trimEnd('/')
     }
     private fun isLocalOrPrivateHost(host:String):Boolean {
-        val h=host.lowercase().trimEnd('.').removeSurrounding("[","]")
-        if(h=="localhost" || h.endsWith(".localhost") || h.endsWith(".local")) return true
-        val parts=h.split(".")
-        if(parts.size!=4 || parts.any { (it.toIntOrNull() ?: -1) !in 0..255 }) return h=="::1" || h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80:")
-        val a=parts[0].toInt(); val b=parts[1].toInt()
-        return a==10 || a==127 || a==192&&b==168 || a==172&&b in 16..31 || a==169&&b==254
+        val h = host.lowercase().trimEnd('.').removeSurrounding("[", "]")
+        return h == "localhost" ||
+            h.endsWith(".localhost") ||
+            h.endsWith(".local") ||
+            h == "127.0.0.1" ||
+            h == "10.0.2.2"
     }
 }
 

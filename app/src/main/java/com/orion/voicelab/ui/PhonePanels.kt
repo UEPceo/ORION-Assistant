@@ -304,7 +304,6 @@ fun PendingCallConfirmationCard(
 fun PhoneSectionScreen(
     state: VoiceLabUiState,
     onSearchQueryChanged: (String) -> Unit,
-    onRequestContactsPermission: () -> Unit,
     onRequestCallPhonePermission: () -> Unit,
     onRequestPhoneStatePermission: () -> Unit,
     onPickNativeContact: () -> Unit,
@@ -352,8 +351,7 @@ fun PhoneSectionScreen(
         item(key = "phone_header") {
             PhoneStatusBannerCard(
                 state = state,
-                onRequestContactsPermission = onRequestContactsPermission,
-                onRequestCallPhonePermission = onRequestCallPhonePermission,
+                    onRequestCallPhonePermission = onRequestCallPhonePermission,
                 onRequestPhoneStatePermission = onRequestPhoneStatePermission
             )
         }
@@ -436,19 +434,6 @@ fun PhoneSectionScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(text = stringResource(R.string.phone_pick_native))
-                        }
-
-                        if (!state.hasContactsPermission) {
-                            OutlinedButton(
-                                onClick = onRequestContactsPermission,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("request_contacts_permission_button"),
-                                shape = MaterialTheme.shapes.small
-                            ) {
-                                Text(text = stringResource(R.string.phone_allow_contacts))
-                            }
                         }
 
                         OutlinedButton(
@@ -693,7 +678,6 @@ fun PhoneSectionScreen(
 @Composable
 private fun PhoneStatusBannerCard(
     state: VoiceLabUiState,
-    onRequestContactsPermission: () -> Unit,
     onRequestCallPhonePermission: () -> Unit,
     onRequestPhoneStatePermission: () -> Unit
 ) {
@@ -793,27 +777,12 @@ private fun PhoneStatusBannerCard(
                 )
             }
 
-            if (!state.hasContactsPermission || !state.hasCallPhonePermission || !state.hasPhoneStatePermission) {
+            if (!state.hasCallPhonePermission || !state.hasPhoneStatePermission) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (!state.hasContactsPermission) {
-                        FilterChip(
-                            selected = false,
-                            onClick = onRequestContactsPermission,
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Security,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = { Text(stringResource(R.string.phone_allow_contacts)) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
                     if (!state.hasCallPhonePermission) {
                         FilterChip(
                             selected = false,

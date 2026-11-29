@@ -4,6 +4,7 @@ import com.orion.voicelab.data.AssistantIdentity
 import com.orion.voicelab.data.ChatMessage
 import com.orion.voicelab.data.ChatRole
 import com.orion.voicelab.data.ContactProfile
+import com.orion.voicelab.data.EpisodeEvidence
 import com.orion.voicelab.data.MemoryCategory
 import com.orion.voicelab.data.MemoryItem
 import com.orion.voicelab.data.MemorySuggestion
@@ -387,6 +388,7 @@ object ContextPromptBuilder {
         activeCoworker: ContactProfile? = null,
         recentPhoneCalls: List<PhoneCallRecord> = emptyList(),
         activeTasks: List<TaskItem> = emptyList(),
+        episodicEvidence: List<EpisodeEvidence> = emptyList(),
         maxHistoryMessages: Int = DEFAULT_MAX_HISTORY_MESSAGES,
         maxHistoryChars: Int = DEFAULT_MAX_HISTORY_CHARS
     ): TurnContext {
@@ -409,7 +411,8 @@ object ContextPromptBuilder {
             conversationSummary = conversationSummary,
             activeCoworker = activeCoworker,
             phoneCallHighlights = relevantCalls,
-            activeTaskHighlights = relevantTasks
+            activeTaskHighlights = relevantTasks,
+            episodicEvidence = episodicEvidence
         )
 
         val trimmedHistory = trimHistoryToBudget(
@@ -431,7 +434,8 @@ object ContextPromptBuilder {
         conversationSummary: String = "",
         activeCoworker: ContactProfile? = null,
         phoneCallHighlights: List<PhoneCallRecord> = emptyList(),
-        activeTaskHighlights: List<TaskItem> = emptyList()
+        activeTaskHighlights: List<TaskItem> = emptyList(),
+        episodicEvidence: List<EpisodeEvidence> = emptyList()
     ): String = buildString {
         if (activeCoworker != null && !activeCoworker.isPrimary) {
             append("Tu nombre es ${activeCoworker.name}. ")
@@ -450,6 +454,18 @@ object ContextPromptBuilder {
             append("\n\nMemoria persistente del usuario (úsalos con naturalidad sin repetirlos literalmente):")
             for (mem in selectedMemories) {
                 append("\n- [${mem.category.label}] ${mem.content}")
+            }
+        }
+
+        if (episodicEvidence.isNotEmpty()) {
+            append("\n\nEvidencias episódicas recuperadas de conversaciones anteriores (texto original, no resumen inferido):")
+            append("\nReglas: el tipo de episodio es una clasificación heurística, no una verificación. Distingue quién habló; una frase del asistente solo demuestra que el asistente la dijo, no que el hecho ocurriera. No completes datos ausentes. Si una evidencia contradice otra, indica la discrepancia y sus fechas. Cita el título/ID de conversación cuando sea útil.")
+            for (episode in episodicEvidence.take(12)) {
+                val speaker = if (episode.role == ChatRole.USER) "USUARIO" else "ORION"
+                val date = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(java.util.Date(episode.timestampMs))
+                val coverage = (episode.queryCoverage * 100).toInt()
+                val excerpt = episode.text.replace('\n', ' ').trim().take(360)
+                append("\n- [Episodio " + episode.episodeType.name + " · " + episode.episodeMessageCount + " mensajes · Conversación #" + episode.conversationId + " · " + episode.conversationTitle + " · " + date + " · " + speaker + " · cobertura consulta " + coverage + "%] \"" + excerpt + "\"")
             }
         }
 
