@@ -845,15 +845,16 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 _uiState.update { it.copy(conversationTurns = turns) }
             }
 
-            override fun onUserTurnCommitted(turn: ConversationTurn) {
+            override suspend fun onUserTurnCommitted(turn: ConversationTurn) {
                 val handledByDeterministicRouter = synchronized(pendingCallLock) {
                     CallIntentRouter.route(turn.text, pendingRequestSnapshot) != CallIntentAction.None
                 } || synchronized(pendingTaskLock) {
                     TaskIntentRouter.route(turn.text, pendingTaskPromptSnapshot) != TaskIntentAction.None
                 }
 
-                viewModelScope.launch(Dispatchers.IO) {
-                    var targetConvId = 0L
+                // Acknowledge the user turn only after Room has committed it. The
+                // conversation pipeline awaits this callback before invoking the LLM.
+                val targetConvId = withContext(Dispatchers.IO) {
                     persistenceMutex.withLock {
                         val convId = if (activeConversationIdSnapshot > 0L) {
                             activeConversationIdSnapshot
@@ -862,7 +863,6 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                                 activeConversationIdSnapshot = it
                             }
                         }
-                        targetConvId = convId
                         conversationRepository.appendUserMessage(
                             conversationId = convId,
                             text = turn.text,
@@ -877,32 +877,33 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                                 activeConversationTitle = summary?.title ?: it.activeConversationTitle
                             )
                         }
+                        convId
                     }
+                }
 
-                    if (latestIdentity.memoryEnabled && !handledByDeterministicRouter) {
-                        val currentSuggestions = _uiState.value.pendingMemorySuggestions
-                        val detected = MemoryCandidateExtractor.extractCandidates(
-                            userUtterance = turn.text,
-                            existingMemories = latestMemories,
-                            pendingSuggestions = currentSuggestions,
-                            sourceConversationId = targetConvId
-                        )
-                        if (detected.isNotEmpty()) {
-                            _uiState.update { current ->
-                                current.copy(
-                                    pendingMemorySuggestions = (current.pendingMemorySuggestions + detected)
-                                        .distinctBy { it.id }
-                                        .take(6)
-                                )
-                            }
+                if (latestIdentity.memoryEnabled && !handledByDeterministicRouter) {
+                    val currentSuggestions = _uiState.value.pendingMemorySuggestions
+                    val detected = MemoryCandidateExtractor.extractCandidates(
+                        userUtterance = turn.text,
+                        existingMemories = latestMemories,
+                        pendingSuggestions = currentSuggestions,
+                        sourceConversationId = targetConvId
+                    )
+                    if (detected.isNotEmpty()) {
+                        _uiState.update { current ->
+                            current.copy(
+                                pendingMemorySuggestions = (current.pendingMemorySuggestions + detected)
+                                    .distinctBy { it.id }
+                                    .take(6)
+                            )
                         }
                     }
                 }
             }
 
-            override fun onAssistantTurnCommitted(turn: ConversationTurn) {
+            override suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {
                 voiceConfirmTtsSignal?.complete(Unit)
-                viewModelScope.launch(Dispatchers.IO) {
+                withContext(Dispatchers.IO) {
                     persistenceMutex.withLock {
                         val convId = if (activeConversationIdSnapshot > 0L) {
                             activeConversationIdSnapshot
