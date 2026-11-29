@@ -31,7 +31,7 @@ Archivo: `app/src/test/java/com/orion/voicelab/audio/AudioPlaybackEngineTest.kt`
 - Resultado cero, negativo, mayor que el solicitado y excepción.
 - Cancelación entre bloques.
 
-CI ejecutó `testDebugUnitTest` en el commit `ba78eb43712bb715b2ecefdd63edc75a7c769a0c`: **447 pruebas, 0 fallos, 0 omitidas, 12.687 s**. El reporte se subió como artefacto `ORION-test-reports` (run 46237446112). La ampliación de tests de drain y la protección de generation están pendientes de CI en el HEAD nuevo.
+CI ejecutó `testDebugUnitTest` en el commit `ba78eb43712bb715b2ecefdd63edc75a7c769a0c`: **447 pruebas, 0 fallos, 0 omitidas, 12.687 s**. El reporte se subió como artefacto `ORION-test-reports` (run 46237446112). La ampliación de tests de drain y la protección de generation están pendientes de CI en el HEAD nuevo (18 pruebas específicas de AudioPlaybackEngine).
 
 ### Criterios de salida de fase
 
