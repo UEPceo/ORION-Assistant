@@ -191,7 +191,7 @@ export class SocialPublishingService {
     if (!publishId) return receipt;
     const result = await this.requestJson("https://open.tiktokapis.com/v2/post/publish/status/fetch/", {
       method: "POST",
-      headers: { authorization: \`Bearer \${accessToken}\`, "content-type": "application/json; charset=UTF-8" },
+      headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json; charset=UTF-8" },
       body: JSON.stringify({ publish_id: publishId })
     });
     const status = result.data?.status;
