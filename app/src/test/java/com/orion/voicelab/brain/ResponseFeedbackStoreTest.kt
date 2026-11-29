@@ -58,6 +58,20 @@ class ResponseFeedbackStoreTest {
     }
 
     @Test
+    fun negativeFeedbackReasonIsPersistedAndAggregated() {
+        val now = 1_800_000_000_000L
+        ResponseFeedbackStore.record(
+            app, "turn-reason", helpful = false, responseDurationMs = 900L,
+            reason = ResponseFeedbackReason.MISSING_CONTEXT, nowMs = now
+        )
+        assertEquals(ResponseFeedbackReason.MISSING_CONTEXT, ResponseFeedbackStore.reasonFor(app, "turn-reason"))
+        assertEquals(1, ResponseFeedbackStore.snapshot(app, now).reasonCounts[ResponseFeedbackReason.MISSING_CONTEXT])
+        ResponseFeedbackStore.record(app, "turn-reason", helpful = true, responseDurationMs = 900L, nowMs = now + 1)
+        assertNull(ResponseFeedbackStore.reasonFor(app, "turn-reason"))
+        assertTrue(ResponseFeedbackStore.snapshot(app, now + 1).reasonCounts.isEmpty())
+    }
+
+    @Test
     fun userCanDeleteAllStoredFeedback() {
         val now = 1_800_000_000_000L
         ResponseFeedbackStore.record(app, "turn-1", helpful = true, responseDurationMs = 400L, nowMs = now)
