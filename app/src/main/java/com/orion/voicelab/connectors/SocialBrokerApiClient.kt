@@ -177,7 +177,12 @@ class SocialBrokerApiClient(
             method = "POST",
             path = "/v1/social/publish",
             sessionToken = session.first,
-            body = JSONObject().put("approvalId", approvalId)
+            body = JSONObject().put("approvalId", approvalId),
+            readTimeoutMs = if (provider == SocialBrokerProvider.YOUTUBE) {
+                YOUTUBE_UPLOAD_READ_TIMEOUT_MS
+            } else {
+                SOCIAL_PUBLISH_READ_TIMEOUT_MS
+            }
         )
     }
 
@@ -263,14 +268,15 @@ class SocialBrokerApiClient(
         path: String,
         installationSecret: String? = null,
         sessionToken: String? = null,
-        body: JSONObject? = null
+        body: JSONObject? = null,
+        readTimeoutMs: Int = READ_TIMEOUT_MS
     ): JSONObject {
         val endpoint = URL(brokerBaseUrl().toString().trimEnd('/') + path)
         val connection = (endpoint.openConnection() as HttpURLConnection).apply {
             requestMethod = method
             instanceFollowRedirects = false
             connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
+            readTimeout = readTimeoutMs
             setRequestProperty("Accept", "application/json")
             installationSecret?.let { setRequestProperty("X-Orion-Installation", it) }
             sessionToken?.let { setRequestProperty("Authorization", "Bearer $it") }
@@ -328,6 +334,9 @@ class SocialBrokerApiClient(
     private companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
         const val READ_TIMEOUT_MS = 20_000
+        const val SOCIAL_PUBLISH_READ_TIMEOUT_MS = 45_000
+        // YouTube resumable upload is capped at 10 minutes server-side; leave transport margin.
+        const val YOUTUBE_UPLOAD_READ_TIMEOUT_MS = 11 * 60 * 1_000
         const val MAX_RESPONSE_BYTES = 64 * 1024
         const val SESSION_REFRESH_SKEW_MS = 60_000L
     }
