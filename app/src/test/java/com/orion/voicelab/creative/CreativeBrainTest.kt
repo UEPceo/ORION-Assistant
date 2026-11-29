@@ -40,6 +40,20 @@ class CreativeBrainTest {
     }
 
     @Test
+    fun explicitMarketingAnalyticsRoutesToMeasurementSkill() {
+        assertEquals(
+            CreativeSkill.CONTENT_ANALYTICS,
+            CreativeSkillRouter.route("Analiza las métricas de marketing y el rendimiento de publicaciones")
+        )
+        val prompt = CreativeBrainPromptComposer.compose(
+            userText = "Analiza las métricas",
+            skill = CreativeSkill.CONTENT_ANALYTICS
+        )
+        assertTrue(prompt.contains("ANALÍTICA DE CONTENIDO"))
+        assertTrue(prompt.contains("denominadores explícitos"))
+    }
+
+    @Test
     fun socialCoworkerGetsSpecialistGuidance() {
         val prompt = CreativeBrainPromptComposer.compose(
             userText = "Prepara contenido",
