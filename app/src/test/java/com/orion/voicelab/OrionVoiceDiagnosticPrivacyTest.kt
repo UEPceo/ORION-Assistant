@@ -46,4 +46,24 @@ class OrionVoiceDiagnosticPrivacyTest {
 
         assertEquals("source=VOICE_RECOGNITION audio_ms=250", safe)
     }
+    @Test
+    fun allowsCorrelatedConversationStagesWithoutPersistingTranscriptOrErrorText() {
+        assertEquals(
+            "conversation_turn_stage",
+            OrionCrashDiagnostics.sanitizeVoiceEventName("conversation_turn_stage")
+        )
+        assertEquals(
+            "other",
+            OrionCrashDiagnostics.sanitizeVoiceEventName("user transcript")
+        )
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn=12 stage=assistant_commit_completed characters=48 " +
+                "pcm_chunks=3 transcript=hola_mundo detail=private_text"
+        )
+        assertEquals(
+            "turn=12 stage=assistant_commit_completed characters=48 pcm_chunks=3",
+            safe
+        )
+    }
+
 }
