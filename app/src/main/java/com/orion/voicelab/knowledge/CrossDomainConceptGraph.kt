@@ -47,8 +47,9 @@ object CrossDomainConceptGraph {
         val normalized = normalizeText(token)
         val compact = normalized.replace(Regex("[^\\p{L}\\p{N}]"), "")
         return aliases.filter { (concept, words) ->
-            normalized == concept || normalized in words ||
-                words.any { alias -> alias.length >= 8 && compact == alias }
+            val normalizedAliases = words.map(::normalizeText)
+            normalized == concept || normalized in normalizedAliases ||
+                normalizedAliases.any { alias -> alias.length >= 8 && compact == alias }
         }.keys
     }
     fun associatedConcepts(seedConcepts:Set<String>):Map<String,Double> {
@@ -68,7 +69,7 @@ object CrossDomainConceptGraph {
         // against the compact normalized text as well as individual tokens.
         val compact = normalized.replace(Regex("[^\\p{L}\\p{N}]"), "")
         val phraseConcepts = aliases.filter { (_, words) ->
-            words.any { alias -> alias.length >= 8 && compact.contains(alias) }
+            words.map(::normalizeText).any { alias -> alias.length >= 8 && compact.contains(alias) }
         }.keys
         return tokenConcepts + phraseConcepts
     }
