@@ -12,7 +12,11 @@ enum class ConnectorId {
     ANDROID_NOTES,
     ANDROID_CALENDAR,
     GOOGLE_MAPS,
-    PESCAIA
+    PESCAIA,
+    INSTAGRAM,
+    TIKTOK,
+    YOUTUBE,
+    FACEBOOK
 }
 
 enum class ConnectorConnectionState {
