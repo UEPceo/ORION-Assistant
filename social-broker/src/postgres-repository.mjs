@@ -164,7 +164,7 @@ export class PostgresBrokerRepository {
 
   async getApproval(id) {
     const r = await this.pool.query(
-      \`SELECT * FROM social_publish_approvals WHERE id=$1 LIMIT 1\`, [id]
+      `SELECT * FROM social_publish_approvals WHERE id=$1 LIMIT 1`, [id]
     );
     const x = r.rows[0];
     return x ? {
