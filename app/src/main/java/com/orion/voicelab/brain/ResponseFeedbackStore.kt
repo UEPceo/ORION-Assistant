@@ -76,8 +76,16 @@ object ResponseFeedbackStore {
     }
 
     @Synchronized
-    fun reasonFor(context: Context, turnId: String): ResponseFeedbackReason? =
-        readEntries(context).lastOrNull { it.turnId == turnId }?.reason
+    fun reasonFor(
+        context: Context,
+        turnId: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): ResponseFeedbackReason? {
+        val stored = readEntries(context)
+        val retained = stored.filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }
+        if (retained.size < stored.size) persist(context, retained)
+        return retained.lastOrNull { it.turnId == turnId }?.reason
+    }
 
     @Synchronized
     fun clear(context: Context) {
