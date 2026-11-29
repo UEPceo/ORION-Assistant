@@ -4,7 +4,6 @@ import com.orion.voicelab.data.ChatRole
 import com.orion.voicelab.data.EpisodeEvidence
 import com.orion.voicelab.data.EpisodicType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -76,7 +75,9 @@ class EpisodicRelationshipSelectorTest {
 
         val links = EpisodicRelationshipSelector.findRelationships(listOf(older, newer))
 
-        assertTrue(links.isEmpty())
-        assertFalse(older.text == newer.text)
+        assertEquals(1, links.size)
+        assertEquals("b", links.single().earlierEpisodeId)
+        assertEquals("a", links.single().laterEpisodeId)
+        assertTrue(links.single().timestampOrderVerified)
     }
 }
