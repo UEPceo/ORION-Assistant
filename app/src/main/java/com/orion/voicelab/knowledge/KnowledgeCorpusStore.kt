@@ -104,13 +104,10 @@ class KnowledgeCorpusStore(context: Context) : KnowledgeSource, KnowledgeReposit
                     chunks.getOrNull(neuralBestIndex) ?: lexicalBestChunk
                 } else lexicalBestChunk
                 val matched = queryTerms.count { term -> term in title || term in excerpt || term in body }
-                val documentConcepts = CrossDomainConceptGraph.conceptsForText(
+                val conceptBoost = CrossDomainConceptGraph.relatedConceptBoost(
+                    relatedConcepts,
                     document.evidence.title + " " + document.excerpt + " " + bestChunk
                 )
-                val conceptHits = documentConcepts.intersect(relatedConcepts.keys)
-                val conceptBoost = conceptHits.sumOf { concept ->
-                    (relatedConcepts[concept] ?: 0.0) * 0.08
-                }.coerceAtMost(0.06)
                 val n = documents.size.toDouble()
                 val score = queryTerms.sumOf { term ->
                     val df = documentFrequency[term]!!.toDouble()
