@@ -3,6 +3,7 @@ package com.orion.voicelab.engineering
 import com.orion.voicelab.data.ChatMessage
 import com.orion.voicelab.llm.LlmGenerationResult
 import com.orion.voicelab.llm.LocalLanguageModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -62,6 +63,25 @@ class LocalModelCodePatchGeneratorTest {
         assertFalse(LocalModelCodePatchGenerator(FakeModel(extra)).generate("task",snapshot,"main").isSuccess)
         val invalidContent="""{"title":"Bad","summary":"Bad","changes":[{"path":"A.kt","operation":"CREATE","content":{"cmd":"rm"},"expectedBlobSha":null}]}"""
         assertFalse(LocalModelCodePatchGenerator(FakeModel(invalidContent)).generate("task",snapshot,"main").isSuccess)
+    }
+
+    @Test fun propagatesCoroutineCancellationFromModelGeneration() = runBlocking {
+        val cancelledModel = object : FakeModel("{}") {
+            override suspend fun generateReply(
+                systemPrompt: String,
+                history: List<ChatMessage>,
+                onToken: (String) -> Unit
+            ): LlmGenerationResult {
+                throw CancellationException("test cancellation")
+            }
+        }
+        var cancellationPropagated = false
+        try {
+            LocalModelCodePatchGenerator(cancelledModel).generate("task", snapshot, "main")
+        } catch (_: CancellationException) {
+            cancellationPropagated = true
+        }
+        assertTrue(cancellationPropagated)
     }
 
     @Test fun rejectsGenerationWhenModelIsNotLoaded()=runBlocking {
