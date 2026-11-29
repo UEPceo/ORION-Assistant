@@ -3,6 +3,7 @@ import { BrokerError } from "./broker.mjs";
 
 const DRAFT_TTL_MS = 10 * 60 * 1000;
 const APPROVAL_TTL_MS = 60 * 1000;
+const MAX_VIDEO_BYTES = 1_000_000_000;
 
 export class ProviderApiError extends Error {
   constructor(status, code = "provider_error") {
@@ -354,17 +355,35 @@ export class SocialPublishingService {
     });
     if (!init.ok) throw new ProviderApiError(init.status, "youtube_upload_init_failed");
     const uploadUrl = init.headers.get("location");
-    if (!uploadUrl || !uploadUrl.startsWith("https://")) throw new ProviderApiError(502, "invalid_upload_location");
+    let uploadUri;
+    try { uploadUri = new URL(uploadUrl); } catch { throw new ProviderApiError(502, "invalid_upload_location"); }
+    if (uploadUri.protocol !== "https:" || uploadUri.hostname !== "www.googleapis.com" ||
+        !uploadUri.pathname.startsWith("/upload/youtube/v3/videos") ||
+        uploadUri.username || uploadUri.password) {
+      throw new ProviderApiError(502, "invalid_upload_location");
+    }
 
     const source = await this.fetch(content.mediaUrl, {
       method: "GET", redirect: "error", signal: AbortSignal.timeout(60_000)
     });
     if (!source.ok || !source.body) throw new ProviderApiError(source.status || 502, "media_source_unavailable");
-    const upload = await this.fetch(uploadUrl, {
+    const sourceMime = (source.headers.get("content-type") || "").split(";")[0].trim();
+    if (sourceMime && !sourceMime.startsWith("video/")) throw new ProviderApiError(415, "media_source_not_video");
+    const contentLength = Number(source.headers.get("content-length") || 0);
+    if (contentLength > MAX_VIDEO_BYTES) throw new ProviderApiError(413, "video_too_large");
+    let streamedBytes = 0;
+    const boundedBody = source.body.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        streamedBytes += chunk.byteLength;
+        if (streamedBytes > MAX_VIDEO_BYTES) throw new Error("Video exceeds broker upload limit.");
+        controller.enqueue(chunk);
+      }
+    }));
+    const upload = await this.fetch(uploadUri.toString(), {
       method: "PUT",
       redirect: "error",
       headers: { "content-type": content.mimeType },
-      body: source.body,
+      body: boundedBody,
       duplex: "half",
       signal: AbortSignal.timeout(10 * 60_000)
     });
