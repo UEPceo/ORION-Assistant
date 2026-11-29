@@ -412,3 +412,53 @@ Al terminar:
 **La prioridad es construir el ORION más capaz, útil, autónomo y fiable posible, ampliando sistemáticamente sus límites a coste cero siempre que sea viable.** Cada límite debe investigarse y atacarse con ingeniería, medición y alternativas. No se deben aceptar restricciones por inercia, pero tampoco eliminarlas a costa de seguridad, privacidad, estabilidad o gastos no autorizados.
 
 ORION debe ser modular, local-first, verificable, transparente y evolutivo. Toda capacidad nueva debe demostrar que funciona; toda acción externa debe estar autorizada; todo dato importante debe conservar su procedencia; y toda mejora debe dejar el proyecto en una posición más estable y mantenible para el siguiente ingeniero.
+
+
+## 20. Estado de continuidad — estabilidad de voz y diagnóstico (29-11-2026)
+
+Esta sección complementa el registro histórico anterior y refleja las integraciones más recientes. Antes de continuar, comprobar siempre los SHA y checks actuales de GitHub.
+
+### 20.1 Corrección crítica de Sherpa-ONNX / ONNX Runtime
+
+- El informe del Samsung SM-A176B identificó `UnsatisfiedLinkError: cannot locate symbol OrtGetApiBase` al cargar `libsherpa-onnx-jni.so` durante la inicialización de `OfflineRecognizer`.
+- Causa confirmada: Sherpa-ONNX v1.13.8 requiere ONNX Runtime 1.28.2; el artefacto Android de Maven Central usado anteriormente era 1.28.0. Ambas distribuciones incluían `libonnxruntime.so`, pero no eran ABI compatibles.
+- **PR #100 integrada** mediante merge commit `f1cc3fb31c9230a4b72ea42741c2a864a9ca0fe4`. Se mantiene Sherpa v1.13.8, se obtiene la distribución Android oficial ONNX Runtime 1.28.2, se verifica SHA-256 `01518867f78241138b6aa25925802e843a4fa9085af8d303d49e35bbb52aff4d` y se excluye el runtime Maven transitivo incompatible.
+- Validación del APK: en arm64-v8a y x86_64 están presentes `libonnxruntime.so`, `libonnxruntime4j_jni.so` y `libsherpa-onnx-jni.so`; los símbolos/versions ELF inspeccionados corresponden a 1.28.2 y `OrtGetApiBase@@VERS_1.28.2` está exportado.
+- CI del PR #100 pasó APK debug, Unit/Robolectric, R8/JNI y checks aislados. SHA-256 del APK inspeccionado: `edb366d0c940b4f579254a89272e9b67cf056d155c87cc3ca8f9f8527a06f04e`.
+- Esta corrección elimina el conflicto de empaquetado observado, pero no sustituye la prueba física de arranque, escucha y transcripción repetida.
+
+### 20.2 Protección adicional del ciclo de vida nativo y nueva telemetría
+
+- **PR #104 integrada** mediante merge commit `912c8df09e4967135dca7ef83e1b68ecb3e14a64`.
+- `OrionVoiceEngine` mide por separado la inicialización de Moonshine y Silero VAD mediante reloj monotónico; conserva también el tiempo agregado anterior.
+- El log privado registra `VOICE event=model_load` con `moonshine_ms` y `silero_vad_ms`, inicio y fin de captura, latencia/duración/longitud de frases reconocidas y errores ASR.
+- Privacidad: nunca registrar texto reconocido, muestras de audio, contactos, números de teléfono ni contenido conversacional. La telemetría nueva solo guarda métricas y eventos técnicos.
+- Se registra disponibilidad de Acoustic Echo Canceler y Noise Suppressor, además del ID de sesión de AudioRecord. Los efectos siguen sin adjuntarse al motor principal: usa `VOICE_RECOGNITION` y la activación requiere A/B en hardware real antes de cambiar la ruta de audio.
+- Se captura `LinkageError` en inicialización, decodificación y liberación de recursos nativos para convertir fallos JNI recuperables en errores operativos visibles. No se pueden capturar fallos fatales del proceso nativo, como SIGSEGV; para estos se conserva `ApplicationExitInfo` y el diagnóstico del sistema.
+- CI del HEAD PR #104 `1c41d94115e9d7d7c173c7be80673e1378886690`: Unit/Robolectric, R8/JNI, APK debug y checks aislados completados con éxito. Runs: quality `46310663280`, APK `46310663263`, checks aislados `46310663241`.
+
+### 20.3 Descarga de modelos y presión de memoria
+
+- La descarga automática de modelos iniciales ya está implementada. En `VoiceLabViewModel.init`, `ensureInitialModelsDownloaded()` comprueba ASR, TTS y LLM y lanza instalación secuencial cuando falta alguno. La interfaz incluye progreso, pausa y reanudación manual; `ResumableHttpDownloader` conserva descargas parciales compatibles.
+- El campo `activa=false` del informe representa el estado del job en el instante de captura, no una preferencia que deshabilite la función. Interpretarlo junto con los estados ASR/TTS/LLM y el campo `error`. La prueba pendiente es una instalación limpia en un dispositivo sin modelos, con red disponible, interrupción y reanudación.
+- `OrionApplication.onTrimMemory/onLowMemory` registra presión y distribuye callbacks. `VoiceLabViewModel` agrupa callbacks y `ModelMemoryPressurePolicy` no libera modelos durante llamada o inferencia activa. El umbral actual es 700 MB; no modificarlo sin mediciones en hardware.
+- La presión de memoria observada en el informe no explica el cierre al inicializar el micrófono: la causa demostrada era el símbolo JNI incompatible.
+
+### 20.4 UI y aceleración
+
+- **PR #103 integrada** mediante merge commit `13e6c7ac66dcedfc1ff2a18cfc7bf62774c1d865`. «Más» es una lista compacta de destinos; «Ajustes» conserva voz, personalidad y memoria en primer nivel y agrupa configuración técnica en «Ajustes avanzados». No eliminar opciones ni callbacks al simplificar la interfaz.
+- El wrapper `llamacpp-kotlin 0.4.0` integrado en ORION sigue siendo CPU-only (`n_gpu_layers=0)); detectar GPU/Vulkan en el dispositivo no demuestra que exista un backend utilizable dentro del APK.
+- Mantener CPU como fallback. GPU/Vulkan/OpenCL y LiteRT-LM requieren prototipo separado, artefactos/versiones/checksums/licencias fijados, detección real del backend, inferencia de prueba, benchmark térmico y de memoria y rollback. No añadir una dependencia de pago ni un servicio facturable. NPU no verificada en el Exynos 1330 del dispositivo de referencia.
+
+### 20.5 Puerta de validación física obligatoria
+
+El estado de CI no certifica el micrófono ni el comportamiento de audio del Samsung. La validación sigue pendiente y debe realizarse en el SM-A176B:
+
+1. Instalar el APK de `main` posterior al merge #104.
+2. Confirmar que Moonshine y Silero cargan; activar micrófono y comprobar que la aplicación no se cierra.
+3. Dictar varias frases, verificar transcripción y latencia; detener y reiniciar la escucha al menos diez veces.
+4. Probar altavoz y auriculares, interrupción, segundo turno y retorno de segundo plano.
+5. Exportar el informe diagnóstico y comprobar `VOICE event=model_load`, `capture_started`, `transcript_ready`, `capture_stopped`, capacidades AEC/NS y cualquier error.
+6. Si vuelve a cerrarse, reabrir la app y exportar el informe para correlacionar el último evento con `ApplicationExitInfo`; no declarar resuelto por el mero hecho de que CI esté verde.
+
+Hasta superar esta puerta, clasificar la estabilidad de voz como **corrección de causa raíz integrada; validación física pendiente**, no como estabilidad certificada ni versión final de producción.
