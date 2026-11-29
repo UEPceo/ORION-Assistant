@@ -278,7 +278,6 @@ export class SocialOAuthBroker {
     const tokens = decryptJson(account.encryptedTokens, this.encryptionKey);
     await this.revokeProviderToken(account.provider, tokens.accessToken);
     await this.repository.deleteAccount(accountId, session.ownerId, session.installationId);
-    await this.repository.revokeSession(sha256(sessionToken));
     return { disconnected: true };
   }
 
