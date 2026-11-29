@@ -99,6 +99,35 @@ class InferenceBenchmarkAnalyzerTest {
         assertEquals(BackendComparisonStatus.CPU_RETAINS, result.status)
     }
 
+    @Test fun malformedTimingAndResourceSamplesAreExcluded() {
+        val base = report("CPU")
+        val malformed = base.samples.mapIndexed { index, sample ->
+            when (index) {
+                0 -> sample.copy(firstTokenMs = sample.totalMs + 1)
+                1 -> sample.copy(pssAfterKb = -1)
+                else -> sample.copy(tokensPerSecond = Double.NaN)
+            }
+        }
+        assertNull(InferenceBenchmarkAnalyzer.summarize(base.copy(samples = malformed)))
+    }
+
+    @Test fun negativeOrNonFiniteComparisonThresholdsAreRejected() {
+        assertTrue(runCatching {
+            InferenceBenchmarkAnalyzer.compare(report("CPU"), report("GPU"), requiredTotalLatencyImprovementPercent = -1.0)
+        }.isFailure)
+        assertTrue(runCatching {
+            InferenceBenchmarkAnalyzer.compare(report("CPU"), report("GPU"), maximumFirstTokenRegressionPercent = Double.NaN)
+        }.isFailure)
+        assertTrue(runCatching {
+            InferenceBenchmarkAnalyzer.compare(report("CPU"), report("GPU"), maximumAdditionalPssKb = -1)
+        }.isFailure)
+    }
+
+    @Test fun firstTokenCannotExceedTotalGenerationTime() {
+        val invalid = report("CPU").copy(samples = report("CPU").samples.map { it.copy(firstTokenMs = it.totalMs + 10) })
+        assertNull(InferenceBenchmarkAnalyzer.summarize(invalid))
+    }
+
     @Test fun cancelledMeasurementsAreExcluded() {
         val invalid = report("CPU").copy(samples = report("CPU").samples.map { it.copy(cancelled = true) })
         assertNull(InferenceBenchmarkAnalyzer.summarize(invalid))
