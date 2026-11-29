@@ -110,12 +110,11 @@ internal object EpisodicMemorySelector {
         val queryNegated = hasNegation(query)
         // IDF-style weighting favors discriminative query terms over generic words
         // that appear in many episodes, while keeping retrieval deterministic.
+        val episodeDocuments = episodes.groupBy {
+            it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" }
+        }.values
         val documentFrequency = queryTokens.associateWith { token ->
-            episodes.asSequence().map { it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" } }
-                .distinct().count { episodeId ->
-                    episodes.filter { it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" } == episodeId }
-                        .any { token in tokens(it.text) }
-                }
+            episodeDocuments.count { document -> document.any { token in tokens(it.text) } }
         }
         val tokenWeights = queryTokens.associateWith { token ->
             kotlin.math.ln(1.0 + episodes.map { it.episodeId.ifBlank { "${it.conversationId}:${it.timestampMs}:${it.text.hashCode()}" } }.distinct().size.toDouble() /
