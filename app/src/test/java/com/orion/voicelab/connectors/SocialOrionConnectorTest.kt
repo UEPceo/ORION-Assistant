@@ -20,7 +20,11 @@ class SocialOrionConnectorTest {
             )
         )
         assertTrue(result is ConnectorResult.Success)
-        assertTrue((result as ConnectorResult.Success).summary.contains("PescaIA"))
+        val success = result as ConnectorResult.Success
+        assertTrue(success.summary.contains("PescaIA"))
+        val metadata = org.json.JSONArray(success.externalId!!)
+        assertEquals("account-12345678", metadata.getJSONObject(0).getString("id"))
+        assertEquals("PescaIA", metadata.getJSONObject(0).getString("displayName"))
     }
 
     @Test
