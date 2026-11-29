@@ -2,7 +2,7 @@ const common = {
   INSTAGRAM: {
     authorizationEndpoint: "https://www.instagram.com/oauth/authorize",
     tokenEndpoint: "https://api.instagram.com/oauth/access_token",
-    profileEndpoint: "https://graph.instagram.com/v21.0/me?fields=user_id,username",
+    profileEndpoint: "https://graph.instagram.com/v27.0/me?fields=user_id,username",
     revokeEndpoint: null,
     scopeSeparator: ",",
     scopes: ["instagram_business_basic", "instagram_business_content_publish"],
