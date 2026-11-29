@@ -12,12 +12,14 @@ class SocialOrionConnectorTest {
         val api = FakeSocialBroker()
         val connector = SocialOrionConnector(SocialBrokerProvider.INSTAGRAM, api)
         assertEquals(ConnectorConnectionState.CONNECTED, connector.connectionState())
-        val result = connector.execute(
+        val dispatcher = ConnectorDispatcher(ConnectorRegistry(listOf(connector)))
+        val result = dispatcher.dispatch(
             ConnectorAction(
                 connectorId = ConnectorId.INSTAGRAM,
                 operation = "list_accounts",
                 risk = ConnectorRisk.READ_ONLY
-            )
+            ),
+            userRequestedExactAction = true
         )
         assertTrue(result is ConnectorResult.Success)
         val success = result as ConnectorResult.Success
