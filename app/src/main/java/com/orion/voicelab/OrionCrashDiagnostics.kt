@@ -126,11 +126,41 @@ object OrionCrashDiagnostics {
         record(context.applicationContext, "STARTUP", "component=$component stage=$stage")
     }
 
-    /** Records privacy-safe voice telemetry; transcript text and audio samples are never stored. */
+    /** Records allowlisted voice metrics only; transcript text and audio samples are never stored. */
     fun recordVoiceEvent(context: Context, event: String, details: String = "") {
-        val safeEvent = event.take(80).replace(Regex("[^a-zA-Z0-9_.-]"), "_")
-        val safeDetails = details.take(500).replace(Regex("[\\r\\n]"), " ")
+        val safeEvent = sanitizeVoiceEventName(event)
+        val safeDetails = sanitizeVoiceEventDetails(details)
         record(context.applicationContext, "VOICE", "event=$safeEvent $safeDetails".trim())
+    }
+
+    internal fun sanitizeVoiceEventName(event: String): String =
+        event.takeIf {
+            it in setOf(
+                "model_load", "audio_effect_capabilities", "capture_started",
+                "transcript_ready", "capture_stopped", "asr_error"
+            )
+        } ?: "other"
+
+    internal fun sanitizeVoiceEventDetails(details: String): String {
+        val allowedKeys = setOf(
+            "moonshine_ms", "silero_vad_ms", "source", "session_id",
+            "aec_available", "ns_available", "aec_attached", "ns_attached",
+            "audio_ms", "decode_ms", "characters"
+        )
+        return details.split(Regex("\\s+")).mapNotNull { token ->
+            val separator = token.indexOf('=')
+            if (separator <= 0 || separator == token.lastIndex) return@mapNotNull null
+            val key = token.substring(0, separator)
+            val value = token.substring(separator + 1)
+            val validValue = when (key) {
+                "source" -> value == "VOICE_RECOGNITION"
+                "session_id" -> value.matches(Regex("\\d{1,12}"))
+                "aec_available", "ns_available", "aec_attached", "ns_attached" ->
+                    value == "true" || value == "false"
+                else -> value.matches(Regex("\\d{1,12}"))
+            }
+            if (key !in allowedKeys || !validValue) null else "$key=$value"
+        }.joinToString(" ").take(500)
     }
 
     /** Records a recoverable runtime error with a stable event identifier and full technical cause. */
