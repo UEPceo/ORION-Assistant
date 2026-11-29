@@ -24,18 +24,103 @@ class EpisodicMemorySelectorTest {
             text = "La interfaz tendrá botones de navegación y un panel de ajustes.",
             timestampMs = 1_700_000_100_000L
         )
-
         val selected = EpisodicMemorySelector.select(
             "¿Qué decidimos sobre memoria local cifrada?",
             listOf(distractor, expected),
             maxResults = 2
         )
-
         assertEquals(12L, selected.first().conversationId)
         assertEquals(ChatRole.USER, selected.first().role)
         assertTrue(selected.first().text.contains("no enviar conversaciones"))
         assertTrue(selected.first().queryCoverage >= 0.5)
-        @Test
+    }
+
+    @Test
+    fun doesNotInventEvidenceWhenNoMeaningfulTermsOverlap() {
+        val episodes = listOf(
+            EpisodeEvidence(
+                conversationId = 1L,
+                conversationTitle = "Receta",
+                role = ChatRole.USER,
+                text = "Preparé una receta de verduras para la cena.",
+                timestampMs = 100L
+            )
+        )
+        assertTrue(EpisodicMemorySelector.select("¿Qué acordamos sobre la base de datos?", episodes).isEmpty())
+    }
+
+    @Test
+    fun keepsAssistantStatementsMarkedAsAssistantEvidence() {
+        val episode = EpisodeEvidence(
+            conversationId = 4L,
+            conversationTitle = "Revisión técnica",
+            role = ChatRole.ASSISTANT,
+            text = "La migración de base de datos se ejecutó correctamente.",
+            timestampMs = 500L
+        )
+        val selected = EpisodicMemorySelector.select("migración base de datos", listOf(episode))
+        assertEquals(ChatRole.ASSISTANT, selected.single().role)
+        assertEquals(4L, selected.single().conversationId)
+    }
+
+    @Test
+    fun negationRemainsPartOfTheMatchedEpisodeEvidence() {
+        val episode = EpisodeEvidence(
+            conversationId = 21L,
+            conversationTitle = "Privacidad",
+            role = ChatRole.USER,
+            text = "Decidimos no enviar conversaciones privadas a servicios externos.",
+            timestampMs = 900L
+        )
+        val selected = EpisodicMemorySelector.select(
+            "¿Qué decidimos no enviar a servicios externos?",
+            listOf(episode)
+        )
+        assertEquals(21L, selected.single().conversationId)
+        assertTrue("no" in selected.single().matchedTerms)
+    }
+
+    @Test
+    fun returnsEmptyForGenericQueriesWithoutDiscriminativeTerms() {
+        val episode = EpisodeEvidence(
+            conversationId = 5L,
+            conversationTitle = "General",
+            role = ChatRole.USER,
+            text = "Hablamos de una tarea pendiente.",
+            timestampMs = 500L
+        )
+        assertTrue(EpisodicMemorySelector.select("¿Qué pasó?", listOf(episode)).isEmpty())
+    }
+
+    @Test
+    fun groupsNearbyMessagesAndClassifiesTheEpisodeWithoutChangingTheirSource() {
+        val messages = listOf(
+            EpisodeEvidence(44L, "Proyecto", ChatRole.USER, "Hemos decidido mantener el almacenamiento local.", 1_000L),
+            EpisodeEvidence(44L, "Proyecto", ChatRole.ASSISTANT, "De acuerdo, mantendremos el almacenamiento local cifrado.", 2_000L),
+            EpisodeEvidence(44L, "Proyecto", ChatRole.USER, "También debemos revisar la migración del almacenamiento local.", 3_000L),
+            EpisodeEvidence(45L, "Otro tema", ChatRole.USER, "Prefiero respuestas breves y directas.", 4_000L)
+        )
+        val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
+        assertEquals(2, grouped.map { it.episodeId }.distinct().size)
+        val projectEpisode = grouped.filter { it.conversationId == 44L }
+        assertEquals(3, projectEpisode.size)
+        assertTrue(projectEpisode.all { it.episodeType == EpisodicType.DECISION })
+        assertTrue(projectEpisode.all { it.episodeMessageCount == 3 })
+        assertEquals(setOf(ChatRole.USER, ChatRole.ASSISTANT), projectEpisode.map { it.role }.toSet())
+        assertEquals(EpisodicType.PREFERENCE, grouped.single { it.conversationId == 45L }.episodeType)
+    }
+
+    @Test
+    fun startsANewEpisodeAfterThirtyMinutes() {
+        val messages = listOf(
+            EpisodeEvidence(8L, "Conversación", ChatRole.USER, "Prefiero el modo sin conexión.", 1_000L),
+            EpisodeEvidence(8L, "Conversación", ChatRole.USER, "Prefiero el modo con conexión.", 1_900_001L)
+        )
+        val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
+        assertEquals(2, grouped.map { it.episodeId }.distinct().size)
+    }
+
+    @Test
     fun retrievesWeatherEpisodeThroughCuratedSemanticAliasWithoutClaimingLexicalCoverage() {
         val episode = EpisodeEvidence(
             conversationId = 31L,
@@ -97,102 +182,4 @@ class EpisodicMemorySelectorTest {
         assertTrue(selected.size <= 3)
         assertTrue(selected.all { it.episodeMessageCount == 5 })
     }
-
-}
-
-    @Test
-    fun doesNotInventEvidenceWhenNoMeaningfulTermsOverlap() {
-        val episodes = listOf(
-            EpisodeEvidence(
-                conversationId = 1L,
-                conversationTitle = "Receta",
-                role = ChatRole.USER,
-                text = "Preparé una receta de verduras para la cena.",
-                timestampMs = 100L
-            )
-        )
-
-        assertTrue(EpisodicMemorySelector.select("¿Qué acordamos sobre la base de datos?", episodes).isEmpty())
-    }
-
-    @Test
-    fun keepsAssistantStatementsMarkedAsAssistantEvidence() {
-        val episode = EpisodeEvidence(
-            conversationId = 4L,
-            conversationTitle = "Revisión técnica",
-            role = ChatRole.ASSISTANT,
-            text = "La migración de base de datos se ejecutó correctamente.",
-            timestampMs = 500L
-        )
-
-        val selected = EpisodicMemorySelector.select("migración base de datos", listOf(episode))
-
-        assertEquals(ChatRole.ASSISTANT, selected.single().role)
-        assertEquals(4L, selected.single().conversationId)
-    }
-
-    @Test
-    fun negationRemainsPartOfTheMatchedEpisodeEvidence() {
-        val episode = EpisodeEvidence(
-            conversationId = 21L,
-            conversationTitle = "Privacidad",
-            role = ChatRole.USER,
-            text = "Decidimos no enviar conversaciones privadas a servicios externos.",
-            timestampMs = 900L
-        )
-
-        val selected = EpisodicMemorySelector.select(
-            "¿Qué decidimos no enviar a servicios externos?",
-            listOf(episode)
-        )
-
-        assertEquals(21L, selected.single().conversationId)
-        assertTrue("no" in selected.single().matchedTerms)
-    }
-
-    @Test
-    fun returnsEmptyForGenericQueriesWithoutDiscriminativeTerms() {
-        val episode = EpisodeEvidence(
-            conversationId = 5L,
-            conversationTitle = "General",
-            role = ChatRole.USER,
-            text = "Hablamos de una tarea pendiente.",
-            timestampMs = 500L
-        )
-
-        assertTrue(EpisodicMemorySelector.select("¿Qué pasó?", listOf(episode)).isEmpty())
-    }
-
-    @Test
-    fun groupsNearbyMessagesAndClassifiesTheEpisodeWithoutChangingTheirSource() {
-        val messages = listOf(
-            EpisodeEvidence(44L, "Proyecto", ChatRole.USER, "Hemos decidido mantener el almacenamiento local.", 1_000L),
-            EpisodeEvidence(44L, "Proyecto", ChatRole.ASSISTANT, "De acuerdo, mantendremos el almacenamiento local cifrado.", 2_000L),
-            EpisodeEvidence(44L, "Proyecto", ChatRole.USER, "También debemos revisar la migración del almacenamiento local.", 3_000L),
-            EpisodeEvidence(45L, "Otro tema", ChatRole.USER, "Prefiero respuestas breves y directas.", 4_000L)
-        )
-
-        val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
-
-        assertEquals(2, grouped.map { it.episodeId }.distinct().size)
-        val projectEpisode = grouped.filter { it.conversationId == 44L }
-        assertEquals(3, projectEpisode.size)
-        assertTrue(projectEpisode.all { it.episodeType == EpisodicType.DECISION })
-        assertTrue(projectEpisode.all { it.episodeMessageCount == 3 })
-        assertEquals(setOf(ChatRole.USER, ChatRole.ASSISTANT), projectEpisode.map { it.role }.toSet())
-        assertEquals(EpisodicType.PREFERENCE, grouped.single { it.conversationId == 45L }.episodeType)
-    }
-
-    @Test
-    fun startsANewEpisodeAfterThirtyMinutes() {
-        val messages = listOf(
-            EpisodeEvidence(8L, "Conversación", ChatRole.USER, "Prefiero el modo sin conexión.", 1_000L),
-            EpisodeEvidence(8L, "Conversación", ChatRole.USER, "Prefiero el modo con conexión.", 1_900_001L)
-        )
-
-        val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
-
-        assertEquals(2, grouped.map { it.episodeId }.distinct().size)
-    }
-
 }
