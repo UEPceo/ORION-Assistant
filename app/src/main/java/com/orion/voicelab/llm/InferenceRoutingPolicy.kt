@@ -1,5 +1,8 @@
 package com.orion.voicelab.llm
 
+import java.text.Normalizer
+import java.util.Locale
+
 enum class InferenceRoute { LOCAL, REMOTE }
 enum class InferenceTaskClass { QUICK, STANDARD, CODE_OR_REASONING, DEEP_RESEARCH, LONG_MULTI_STEP, EXPERT_ANALYSIS }
 
@@ -60,7 +63,7 @@ object InferenceRoutingPolicy {
     }
 
     private fun normalize(value: String): String = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-        .replace(Regex("\\\\p{InCombiningDiacriticalMarks}+"), "")
+        .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
 
     private fun containsAny(text: String, vararg phrases: String): Boolean = phrases.any { normalize(it) in text }
 }
