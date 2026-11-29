@@ -1,4 +1,10 @@
 import java.net.URI
+import File
+import HttpURLConnection
+import URL
+import Files
+import StandardCopyOption
+import MessageDigest
 
 plugins {
     alias(libs.plugins.android.application)
