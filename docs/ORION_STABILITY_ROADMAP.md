@@ -68,7 +68,8 @@ El estado de CI de `main` no pudo confirmarse mediante checks asociados (la API 
 - Base remota auditada: `6ca36aab9e74b0d3180cacf16162d2478c473c1f`.
 - Primer commit de implementación: `f8f96b5e02c1a08dd3e107844ab9695133d0c531` (AudioTrack).
 - Segundo commit: `c152976942a10d4216ec8d1b5ea983fcc9776b89` (errores TTS conservando texto).
-- Tercer commit: `41e7acf04a248f8475bb1dacf1f14cd7927a8cf4` (pruebas PCM).
+- Tercer commit: `41e7acf04a248f8475bb1dacf1f14cd7927a8cf4` (pruebas PCM iniciales).
+- Cuarto commit: `f8b56fb3cac38e2aa59a17b78f1e54a743f76253` (assertions exactas y cancelación previa).
 - Tests/build: pendientes de CI.
 - APK: no generado/verificado todavía.
 - Validación física: pendiente.
