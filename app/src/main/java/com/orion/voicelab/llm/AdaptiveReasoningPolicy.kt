@@ -36,8 +36,8 @@ object AdaptiveReasoningPolicy {
         InferenceTaskClass.EXPERT_ANALYSIS -> """
             |RESPUESTA ADAPTATIVA — análisis experto:
             |Evalúa supuestos, alternativas, riesgos y casos límite. Comprueba los puntos críticos
-            |y prioriza recomendaciones accionables. Explicita límites y confianza; no simules
-            |verificaciones, pruebas o evidencias que no se hayan realizado.
+            |y prioriza recomendaciones accionables. Explicita límites y confianza; no simules verificaciones,
+            |pruebas o evidencias que no se hayan realizado.
         """.trimMargin()
     }
 }
