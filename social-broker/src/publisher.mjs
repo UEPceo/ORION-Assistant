@@ -388,7 +388,10 @@ export class SocialPublishingService {
     const text = await response.text();
     let value;
     try { value = JSON.parse(text); } catch { throw new ProviderApiError(response.status || 502, "invalid_provider_response"); }
-    if (!response.ok || value.error) throw new ProviderApiError(response.status || 502, "provider_rejected");
+    const providerError = value.error && typeof value.error === "object"
+      ? value.error.code && value.error.code !== "ok"
+      : Boolean(value.error);
+    if (!response.ok || providerError) throw new ProviderApiError(response.status || 502, "provider_rejected");
     return value;
   }
 }
