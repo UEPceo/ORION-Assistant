@@ -28,6 +28,13 @@ class CrossDomainConceptGraphTest {
     }
 
     @Test
+    fun recognizesMultiwordConceptAliases() {
+        assertTrue(CrossDomainConceptGraph.conceptsForText("redes neuronales").contains("artificial_intelligence"))
+        assertTrue(CrossDomainConceptGraph.conceptsForText("inteligencia artificial").contains("artificial_intelligence"))
+        assertTrue(CrossDomainConceptGraph.conceptsForText("aprendizaje automático").contains("artificial_intelligence"))
+    }
+
+    @Test
     fun marketingConnectsToBusinessCommunicationDataWebAndCreativity() {
         assertTrue(CrossDomainConceptGraph.directConcepts("seo").contains("marketing"))
         val links = CrossDomainConceptGraph.associatedConcepts(setOf("marketing")).keys
