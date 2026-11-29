@@ -140,5 +140,6 @@ data class EpisodeEvidence(
     val queryCoverage: Double = 0.0,
     val episodeId: String = "",
     val episodeType: EpisodicType = EpisodicType.GENERAL,
-    val episodeMessageCount: Int = 1
+    val episodeMessageCount: Int = 1,
+    val semanticCoverage: Double = 0.0
 )
