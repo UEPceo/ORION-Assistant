@@ -1,6 +1,7 @@
 package com.orion.voicelab
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.util.Log
 import androidx.work.Configuration
 
@@ -24,10 +25,12 @@ class OrionApplication : Application(), Configuration.Provider {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         OrionCrashDiagnostics.recordMemoryPressure(this, level)
+        OrionMemoryPressureDispatcher.dispatch(level)
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
         OrionCrashDiagnostics.recordLowMemory(this)
+        OrionMemoryPressureDispatcher.dispatch(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
     }
 }
