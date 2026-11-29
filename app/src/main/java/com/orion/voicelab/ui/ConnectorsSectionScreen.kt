@@ -670,7 +670,7 @@ private fun SocialConnectorCard(
             if (accounts.isNotEmpty()) {
                 accounts.forEach { account ->
                     Text(
-                        text = "Cuenta: \${account.displayName}",
+                        text = "Cuenta: ${account.displayName}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -707,7 +707,7 @@ private fun SocialConnectorCard(
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Desconectar \${connector.displayName}")
+                    Text("Desconectar ${connector.displayName}")
                 }
             } else {
                 Button(
@@ -730,7 +730,7 @@ private fun SocialConnectorCard(
                     enabled = !busy && configured,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Conectar \${connector.displayName}")
+                    Text("Conectar ${connector.displayName}")
                 }
             }
         }
