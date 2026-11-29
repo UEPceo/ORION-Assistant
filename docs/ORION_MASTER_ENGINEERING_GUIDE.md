@@ -137,6 +137,27 @@ Prueba física pendiente: conversación de diez o más turnos, audio completo, i
 
 Referencia: [Aceleración de inferencia](ORION_ACCELERATED_INFERENCE_BACKEND.md) y [roadmap de estabilidad](ORION_STABILITY_ROADMAP.md).
 
+
+
+## 4.1 Razonamiento avanzado con coste de memoria controlado
+
+El objetivo no es cargar un modelo enorme permanentemente, sino maximizar la calidad por MiB de RAM, segundo de latencia y Wh consumido. No se debe prometer que un modelo pequeño iguale a uno grande: se mide por tareas y se conserva la degradación conocida.
+
+Orden de optimización:
+1. Mantener el modelo LITE como ruta inmediata, offline y de baja latencia.
+2. Evaluar variantes cuantizadas del mismo modelo (Q4 como equilibrio inicial; Q3/Q2 solo como perfiles experimentales), verificando calidad, tamaño real, RAM pico, tokens/s y estabilidad.
+3. Evaluar destilación de modelos instruct/razonamiento pequeños, siempre con licencia, pesos, tokenizer, plantilla de chat y benchmark fijados. La destilación no garantiza equivalencia con el profesor.
+4. Usar enrutamiento escalonado: el modelo pequeño resuelve tareas sencillas; un perfil más capaz se activa solo si la dificultad, incertidumbre o riesgo lo justifican y si existe RAM suficiente. No cargar dos LLM completos simultáneamente.
+5. Descargar/cargar bajo demanda y liberar el perfil anterior antes de cargar otro cuando la memoria lo exija. La descarga de pesos requiere una elección explícita del usuario y debe mostrar tamaño, almacenamiento, RAM estimada y licencia.
+6. Reducir el coste del contexto con resumen jerárquico, selección episódica, RAG selectivo y presupuestos por tarea; no mantener todo el historial dentro del prompt.
+7. Investigar KV cache cuantizada, mmap, offload por capas y aceleración GPU/NPU solo con soporte comprobado del runtime. Son optimizaciones independientes de la cuantización de los pesos.
+8. Evaluar speculative decoding únicamente cuando el backend soporte un modelo draft compatible y la memoria adicional no empeore el rendimiento neto.
+
+Cada perfil debe tener benchmark reproducible con tareas de conversación, razonamiento multi-paso, código, matemáticas, seguimiento de instrucciones y español. Registrar calidad, tasa de errores, latencia de primer token, tokens/s, RAM/PSS pico, almacenamiento, energía y temperatura. La selección por defecto debe priorizar estabilidad y velocidad; el usuario conserva la opción de solicitar un perfil más profundo.
+
+No activar modelos adicionales ni descargar pesos automáticamente por una petición compleja. Si el perfil adecuado no está instalado, ORION debe explicar la limitación y pedir autorización para descargarlo o utilizar una alternativa ya disponible.
+
+
 ## 5. Memoria y conexiones neuronales
 
 ### Objetivo de memoria
