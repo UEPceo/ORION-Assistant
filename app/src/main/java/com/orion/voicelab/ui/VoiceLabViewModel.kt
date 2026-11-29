@@ -3283,6 +3283,11 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             assets = appContext.assets,
             modelDirectory = MoonshineModelManager.modelDirectory(appContext.filesDir),
             listener = object : OrionVoiceEngine.Listener {
+                override fun onStartupStage(stage: String) {
+                    OrionCrashDiagnostics.recordStartupStage(appContext, "voice_lab_asr", stage)
+                    _uiState.update { it.copy(statusMessage = stage) }
+                }
+
                 override fun onModelsLoaded(loadTimeMs: Long) {
                     val begin = DeviceMetrics.snapshot(appContext, appContext.filesDir)
                     _uiState.update {
