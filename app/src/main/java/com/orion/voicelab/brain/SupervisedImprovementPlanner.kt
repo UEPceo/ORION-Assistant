@@ -1,7 +1,7 @@
 package com.orion.voicelab.brain
 
 enum class ImprovementPriority { CRITICAL, HIGH, MEDIUM, LOW }
-enum class ImprovementEvidenceKind { CAPABILITY_GAP, OBSERVED_DIAGNOSTIC, HEURISTIC_DIAGNOSTIC }
+enum class ImprovementEvidenceKind { CAPABILITY_GAP, OBSERVED_DIAGNOSTIC, HEURISTIC_DIAGNOSTIC, DIAGNOSTIC_HYPOTHESIS }
 
 data class DiagnosticFinding(
     val id: String,
@@ -24,6 +24,24 @@ data class SupervisedImprovementProposal(
     val acceptanceCriteria: List<String>,
     val requiresHumanApproval: Boolean = true
 )
+
+/**
+ * Adds explicit, falsifiable work items for recurring logged errors without guessing their root cause.
+ */
+private fun diagnosticHypothesisProposals(findings: List<DiagnosticFinding>): List<SupervisedImprovementProposal> =
+    DiagnosticHypothesisAnalyzer.analyze(findings).map { hypothesis ->
+        SupervisedImprovementProposal(
+            id = hypothesis.id,
+            title = "Contrastar hipótesis de fallo recurrente en ${hypothesis.module} (${hypothesis.occurrenceCount} eventos)",
+            area = null,
+            priority = hypothesis.priority,
+            evidenceKind = ImprovementEvidenceKind.DIAGNOSTIC_HYPOTHESIS,
+            evidence = "Eventos: ${hypothesis.eventIds.joinToString()} · Patrón: ${hypothesis.normalizedPattern}",
+            rationale = hypothesis.rationale,
+            recommendedTask = hypothesis.recommendedExperiment,
+            acceptanceCriteria = hypothesis.acceptanceCriteria
+        )
+    }
 
 /** Converts capability gaps and diagnostic findings into reviewable work. Never edits code or executes tools. */
 object SupervisedImprovementPlanner {
@@ -117,6 +135,7 @@ object SupervisedImprovementPlanner {
                 )
             }
         }
+        proposals += diagnosticHypothesisProposals(diagnosticFindings)
         diagnosticFindings.filter { it.evidence.isNotBlank() && it.summary.isNotBlank() }.forEach { finding ->
             val confirmed = finding.confirmedByLog
             proposals += SupervisedImprovementProposal(
