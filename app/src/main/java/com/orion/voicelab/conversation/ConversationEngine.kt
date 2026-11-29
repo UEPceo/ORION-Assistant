@@ -516,7 +516,7 @@ class ConversationEngine internal constructor(
                                         playbackFailureReported.compareAndSet(false, true)
                                     ) {
                                         callbacks?.onErrorRecorded(
-                                            "Falló la salida de audio (AudioTrack). La respuesta se conserva en texto."
+                                            "Voz TTS: Falló la salida de audio (AudioTrack). La respuesta se conserva en texto."
                                         )
                                     }
                                     wrote
@@ -527,7 +527,7 @@ class ConversationEngine internal constructor(
                                         playbackFailureReported.compareAndSet(false, true)
                                     ) {
                                         callbacks?.onErrorRecorded(
-                                            "No se pudo iniciar/reproducir audio: ${error.message ?: error.javaClass.simpleName}. La respuesta se conserva en texto."
+                                            "Voz TTS: No se pudo iniciar/reproducir audio: ${error.message ?: error.javaClass.simpleName}. La respuesta se conserva en texto."
                                         )
                                     }
                                     false
