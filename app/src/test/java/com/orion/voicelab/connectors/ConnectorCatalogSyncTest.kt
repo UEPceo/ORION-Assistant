@@ -35,6 +35,16 @@ class ConnectorCatalogSyncTest {
     }
 
     @Test
+    fun socialPlatformsAreExplicitlyPlannedAndNeverReportedAsOperational() {
+        val synchronized = ConnectorCatalog.synchronizedWith(ConnectorRegistry())
+        listOf(ConnectorId.INSTAGRAM, ConnectorId.TIKTOK, ConnectorId.YOUTUBE, ConnectorId.FACEBOOK).forEach { id ->
+            val descriptor = synchronized.single { it.id == id }
+            assertFalse(descriptor.isImplemented)
+            assertTrue(descriptor.capabilities.isEmpty())
+        }
+    }
+
+    @Test
     fun nativeAndroidFlowsRemainImplementedWithoutExternalRegistryAdapters() {
         val synchronized = ConnectorCatalog.synchronizedWith(ConnectorRegistry())
         assertTrue(synchronized.single { it.id == ConnectorId.ANDROID_NOTES }.isImplemented)
