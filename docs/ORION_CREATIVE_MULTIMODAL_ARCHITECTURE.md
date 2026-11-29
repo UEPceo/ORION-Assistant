@@ -79,3 +79,48 @@ La plantilla API permite mapear el nodo de prompt, prompt negativo, nodo de dime
 ComfyUI genera por workflow, por lo que ORION no fija una cuota de creaciones. El cliente impone límites técnicos por seguridad: workflow API de hasta 2 MiB; referencias de hasta 25 MiB cada una; máximo 4 seleccionadas en UI; salida hasta 150 MiB; tiempo máximo 5 minutos imagen y 15 minutos vídeo; duración de vídeo UI 1–60 s. La cola, VRAM, modelo, resolución real, storage y throughput del servidor pueden imponer límites adicionales. El software ComfyUI no cobra por creación; costes externos (hosting, electricidad, API/cloud si se usa), licencias/condiciones de los modelos y recursos del servidor son independientes.
 
 Pendiente de validación real: workflows exportados específicos de FLUX.1-schnell, SD 1.5, Wan T2V e I2V en un servidor GPU; compatibilidad de nodes custom y sus nombres; análisis/understanding de imagen y vídeo con VLM (no conectado aún); tests end-to-end con resultado real, comprobación de MediaStore y verificación de build/CI. No se afirma que la generación funcione hasta conectar y probar un endpoint y workflows válidos.
+
+
+## Integración conversacional de imagen y vídeo (decisión de producto, 29/11/2026)
+
+La generación multimedia pertenece al flujo normal de conversación, no a una pantalla o aplicación separada dentro de Ajustes. El usuario podrá pedir «crea una imagen» o «genera un vídeo» en el mismo hilo donde conversa con ORION.
+
+### Experiencia requerida
+- El compositor del chat expone acciones opcionales de Imagen y Vídeo; también se admite lenguaje natural sin tener que abrir un modo independiente.
+- ORION prepara y muestra en castellano el prompt interpretado, el motor/destino que se utilizará y los parámetros relevantes antes de ejecutar cuando exista transferencia de datos o un coste externo.
+- La generación se representa como un mensaje/actividad del asistente dentro del hilo: pendiente, preparando, enviando, en cola, generando, completado, cancelado o error.
+- El resultado se muestra inline en el hilo y queda vinculado al mensaje que originó la petición.
+- Persistir metadatos de la tarea, prompt, tipo de medio, proveedor/workflow, parámetros, timestamps, estado, identificador remoto y referencia local al archivo. No duplicar bytes del medio dentro de la base de datos de mensajes.
+- El historial debe poder reabrir el resultado y distinguir un archivo local disponible de una tarea remota cuyo resultado ya no esté accesible. Las operaciones de borrado/exportación deben respetar la política de privacidad y los permisos.
+- Cancelación explícita, reintentos seguros, progreso recuperable y limpieza de temporales. No repetir automáticamente una generación facturable o no idempotente tras un resultado incierto.
+- Toda la experiencia, estados, errores, ayuda y prompts preparados por ORION estarán en castellano. El idioma visible dentro del contenido generado seguirá la instrucción del usuario; el valor predeterminado para texto dentro de imágenes/vídeos será castellano.
+
+### Modelos, descargas y privacidad
+- No descargar ni instalar pesos de imagen, vídeo o VLM como consecuencia de una petición de generación.
+- No reservar RAM, VRAM ni mantener procesos multimedia activos durante una conversación ordinaria.
+- La capacidad solo se activa cuando el usuario la solicita y existe un proveedor disponible/configurado.
+- ComfyUI autoalojado sigue siendo el adaptador preferente documentado. La app Android es cliente; los modelos pesados se ejecutan en el servidor que el usuario haya configurado, no se presuponen ejecutables en el teléfono.
+- Sin endpoint/workflow configurado, ORION explica qué falta y permite continuar conversando. No simula una generación ni inicia descargas.
+- Antes de enviar prompts, imágenes de referencia u otros datos fuera del dispositivo, mostrar el destino y pedir consentimiento contextual. No enviar historial completo: solo el prompt y las referencias seleccionadas necesarias para esa tarea.
+- La configuración y credenciales del proveedor se mantienen fuera del historial visible y se guardan en almacenamiento privado seguro.
+
+### Separación de responsabilidades
+1. Chat UI: selector de acción, estado de tarea y representación inline.
+2. CreativeIntentRouter: identifica generación de imagen/vídeo y extrae requisitos; no descarga modelos.
+3. CreativeTaskRepository: persiste tareas y relación con conversación/mensaje.
+4. CreativeProviderRouter: selecciona un adaptador ya configurado.
+5. ConsentGate: autoriza la transferencia exacta de prompt/referencias al destino.
+6. Provider adapter: ejecuta workflow, informa progreso, cancela y devuelve artefactos.
+7. MediaStore/MediaRepository: conserva el archivo final y su referencia; la conversación conserva metadatos.
+
+### Criterios de aceptación
+- Crear imagen y vídeo desde el mismo chat y recuperar ambos tras cerrar/reabrir la conversación.
+- El usuario puede seguir hablando con ORION sin instalar ni cargar modelos multimedia.
+- Sin proveedor configurado, no se inicia red ni descarga; la conversación normal sigue funcionando.
+- El usuario puede cancelar; los errores no crean mensajes falsos de éxito.
+- El resultado se asocia al mensaje correcto incluso si hay varios hilos.
+- El historial no contiene tokens ni credenciales y no duplica el binario del medio.
+- UI, mensajes del sistema y configuración están en castellano; el idioma del contenido generado respeta la petición.
+
+Estado: decisión de producto/arquitectura; el documento describe el objetivo, no certifica que el flujo esté ya implementado. El flujo ComfyUI descrito en secciones anteriores sigue requiriendo validación de servidor/workflows reales y conexión completa con el chat.
+
