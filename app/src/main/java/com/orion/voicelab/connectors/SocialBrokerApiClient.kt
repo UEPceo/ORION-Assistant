@@ -235,7 +235,7 @@ class SocialBrokerApiClient(
             readTimeout = READ_TIMEOUT_MS
             setRequestProperty("Accept", "application/json")
             installationSecret?.let { setRequestProperty("X-Orion-Installation", it) }
-            sessionToken?.let { setRequestProperty("Authorization", "Bearer \$it") }
+            sessionToken?.let { setRequestProperty("Authorization", "Bearer $it") }
             if (body != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
