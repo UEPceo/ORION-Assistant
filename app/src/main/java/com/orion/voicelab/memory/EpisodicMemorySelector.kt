@@ -18,6 +18,10 @@ internal object EpisodicMemorySelector {
         "por", "que", "se", "su", "un", "una", "y", "yo"
     )
     private val negationMarkers = setOf("no", "sin", "nunca", "jamas", "never", "not", "without")
+    private val bridgeWords = setOf(
+        "acuerdo", "bien", "claro", "correcto", "exacto", "genial",
+        "gracias", "entiendo", "perfecto", "seguimos", "vale", "ok", "si"
+    )
 
     private fun normalize(value: String): String =
         Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
@@ -35,6 +39,16 @@ internal object EpisodicMemorySelector {
         tokens(value).flatMap(CrossDomainConceptGraph::directConcepts).toSet()
 
     private fun hasNegation(value: String): Boolean = tokens(value).any { it in negationMarkers }
+
+    /**
+     * Short acknowledgements can connect two topical messages without becoming
+     * the lexical anchor for the next message. Keep this deliberately allow-listed.
+     */
+    private fun isLowInformationBridge(text: String): Boolean {
+        val words = normalize(text).split(' ')
+            .filter { it.isNotBlank() && it !in stopWords }
+        return words.isNotEmpty() && words.size <= 5 && words.all { it in bridgeWords }
+    }
 
     private fun classify(text: String): EpisodicType {
         val value = normalize(text)
@@ -56,12 +70,20 @@ internal object EpisodicMemorySelector {
             conversationMessages.sortedWith(compareBy<EpisodeEvidence> { it.timestampMs }.thenBy { it.text })
                 .forEach { message ->
                     val current = groups.lastOrNull()
-                    val related = current?.last()?.let { previous ->
+                    val previousTopical = current?.lastOrNull { !isLowInformationBridge(it.text) }
+                    val withinEpisodeGap = current != null &&
+                        message.timestampMs - current.last().timestampMs <= 30 * 60 * 1000L
+                    val isBridge = isLowInformationBridge(message.text)
+                    val relatedToPreviousTopic = previousTopical?.let { previous ->
                         tokens(previous.text).intersect(tokens(message.text)).isNotEmpty() ||
                             concepts(previous.text).intersect(concepts(message.text)).isNotEmpty()
                     } ?: false
+                    // A brief acknowledgement may sit between two messages about the same
+                    // topic. Attach it, but compare the next topical message with the last
+                    // topical message rather than with the acknowledgement itself.
+                    val related = (isBridge && previousTopical != null) || relatedToPreviousTopic
                     if (current == null ||
-                        message.timestampMs - current.last().timestampMs > 30 * 60 * 1000L ||
+                        !withinEpisodeGap ||
                         current.size >= 8 ||
                         !related
                     ) {
