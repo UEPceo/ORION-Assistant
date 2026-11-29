@@ -23,6 +23,8 @@ class ConversationSummaryHierarchyTest {
         assertTrue(summary.contains("Long-term (explicit user decisions/preferences)"))
         assertTrue(summary.contains("Session (older context)"))
         assertTrue(summary.contains("Recent context (before detailed history)"))
+        val longTerm = summary.substringBefore("\\nSession")
+        assertTrue(longTerm.contains("No usar tokens en texto plano"))
         assertTrue(summary.contains("No usar tokens en texto plano"))
         assertFalse(summary.substringBefore("\nSession").contains("Sugiero guardar todos los tokens sin cifrar"))
         assertTrue(summary.length <= 1_500)
