@@ -148,7 +148,7 @@ class OrionDatabaseEncryptionInstrumentedTest {
     private fun hasPlainSqliteHeader(file: File): Boolean =
         file.inputStream().use { input ->
             val header = ByteArray(16)
-            input.read(header) == 16 && String(header, Charsets.US_ASCII) == "SQLite format 3\\u0000"
+            input.read(header) == 16 && String(header, Charsets.US_ASCII) == "SQLite format 3\u0000"
         }
 
     private companion object {
