@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -27,7 +29,7 @@ android {
         val socialBrokerBaseUrl = providers.gradleProperty("ORION_SOCIAL_BROKER_BASE_URL").orNull
             ?: System.getenv("ORION_SOCIAL_BROKER_BASE_URL").orEmpty()
         val socialBrokerUri = socialBrokerBaseUrl.takeIf { it.isNotBlank() }?.let {
-            java.net.URI(it).also { uri ->
+            URI(it).also { uri ->
                 require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null) {
                     "ORION_SOCIAL_BROKER_BASE_URL must be an HTTPS URL without user info"
                 }
