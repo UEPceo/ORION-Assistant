@@ -22,6 +22,7 @@ import com.orion.voicelab.connectors.ConnectorCatalog
 import com.orion.voicelab.connectors.ConnectorResult
 import com.orion.voicelab.connectors.ConnectorVoiceIntentRouter
 import com.orion.voicelab.connectors.OrionConnectorRuntime
+import com.orion.voicelab.connectors.VercelChangeAuthorization
 import com.orion.voicelab.creative.CreativeSkillRouter
 import com.orion.voicelab.creative.CreativeBrainPromptComposer
 import com.orion.voicelab.creative.CreativeSkill
@@ -2252,7 +2253,8 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             if (!repository.isNullOrBlank()) lastConnectorRepository = repository
             val result = connectorRuntime.dispatcher.dispatch(
                 action = routed.action,
-                userRequestedExactAction = routed.userRequestedExactAction
+                userRequestedExactAction = routed.userRequestedExactAction,
+                vercelMutationAuthorized = VercelChangeAuthorization.isExplicitlyAuthorized(userText)
             )
             when (result) {
                 is ConnectorResult.Success -> return result.summary
