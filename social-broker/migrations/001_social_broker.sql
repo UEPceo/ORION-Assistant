@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS social_publish_drafts (
   account_id TEXT NOT NULL REFERENCES social_accounts(id) ON DELETE CASCADE,
   provider TEXT NOT NULL CHECK (provider IN ('INSTAGRAM','TIKTOK','YOUTUBE','FACEBOOK')),
   content_hash TEXT NOT NULL,
-  content JSONB NOT NULL,
+  encrypted_content JSONB NOT NULL,
   idempotency_key TEXT NOT NULL UNIQUE,
   expires_at TIMESTAMPTZ NOT NULL,
   created_at TIMESTAMPTZ NOT NULL
