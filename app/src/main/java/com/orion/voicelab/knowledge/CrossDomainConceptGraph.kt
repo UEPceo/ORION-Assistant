@@ -52,10 +52,24 @@ object CrossDomainConceptGraph {
         }
         return result
     }
-    fun conceptsForText(text:String):Set<String> {
-        val normalized=java.text.Normalizer.normalize(text.lowercase(),java.text.Normalizer.Form.NFD)
+    fun conceptsForText(text: String): Set<String> {
+        val normalized = java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD)
             .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
-        return normalized.split(Regex("[^\\p{L}\\p{N}]+")).filter(String::isNotBlank).flatMap(::directConcepts).toSet()
+        val tokens = normalized.split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter(String::isNotBlank)
+        val tokenConcepts = tokens.flatMap(::directConcepts).toSet()
+        // Some aliases are meaningful phrases (e.g. "redes neuronales"). Match them
+        // against the compact normalized text as well as individual tokens.
+        val compact = normalized.replace(Regex("[^\\p{L}\\p{N}]"), "")
+        val phraseConcepts = aliases.filter { (_, words) ->
+            words.any { alias -> alias.length >= 8 && compact.contains(alias) }
+        }.keys
+        return tokenConcepts + phraseConcepts
     }
-    const val ASSOCIATION_WEIGHT=0.24
+
+    /** One-hop hints for ranking only; they never change a query's safety/domain filter. */
+    fun relatedConceptsForText(text: String): Map<String, Double> =
+        associatedConcepts(conceptsForText(text))
+
+    const val ASSOCIATION_WEIGHT = 0.24
 }
