@@ -86,9 +86,7 @@ internal class PescaIABrowserSession(private val webView: WebView) {
 
     private suspend fun inspect(): ConnectorResult {
         val raw = evaluate(PescaIABrowserInteraction.snapshotScript())
-        val json = runCatching { JSONTokener(raw).nextValue() as? String }.getOrNull()
-            ?: return ConnectorResult.Failure("No se pudo leer el DOM de PescaIA.", true)
-        val root = runCatching { JSONObject(json) }.getOrNull()
+        val root = runCatching { JSONObject(raw) }.getOrNull()
             ?: return ConnectorResult.Failure("La respuesta DOM de PescaIA no es válida.", true)
         val elementsJson = root.optJSONArray("elements")
             ?: return ConnectorResult.Failure("La página no devolvió controles inspeccionables.", true)
