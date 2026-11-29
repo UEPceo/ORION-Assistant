@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/broker.mjs && node --check src/providers.mjs && node --check src/crypto.mjs && node --check src/http-handler.mjs && node --check src/postgres-repository.mjs && node --check src/publisher.mjs && node --check src/runtime.mjs && node --check server.mjs",
+    "check": "node --check src/broker.mjs && node --check src/providers.mjs && node --check src/crypto.mjs && node --check src/http-utils.mjs && node --check src/http-handler.mjs && node --check src/postgres-repository.mjs && node --check src/publisher.mjs && node --check src/runtime.mjs && node --check server.mjs",
     "start": "node server.mjs"
   },
   "dependencies": {
