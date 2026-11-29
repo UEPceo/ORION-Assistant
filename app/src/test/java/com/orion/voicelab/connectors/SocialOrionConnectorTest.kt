@@ -57,7 +57,7 @@ class SocialOrionConnectorTest {
         assertEquals(128, first.getString("providerAccountId").length)
         assertEquals(128, first.getString("displayName").length)
         assertEquals(12, first.getJSONArray("scopes").length())
-        assertTrue(!first.getString("displayName").contains("\\n"))
+        assertTrue(!first.getString("displayName").contains("\n"))
     }
 
     @Test
