@@ -236,16 +236,38 @@ class ConnectorActionGateTest {
     }
 
     @Test
-    fun exactVercelAuthorizationOnlyUnlocksTheConfirmationStep() {
+    fun exactVercelAuthorizationCreatesPermitBoundToOneOperationAndArgumentSet() {
+        val action = ConnectorAction(
+            ConnectorId.VERCEL,
+            "deploy",
+            arguments = mapOf("project_id" to "prj_123", "target" to "production"),
+            risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT
+        )
+        assertEquals(
+            ConnectorAuthorizationDecision.DENY,
+            ConnectorActionGate.evaluate(action, true, true)
+        )
+        val permit = VercelChangeAuthorization.issuePermit(
+            VercelChangeAuthorization.REQUIRED_PHRASE,
+            action
+        )
+        org.junit.Assert.assertNotNull(permit)
         assertEquals(
             ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION,
             ConnectorActionGate.evaluate(
-                ConnectorAction(ConnectorId.VERCEL, "deploy", risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT),
+                action,
                 userRequestedExactAction = true,
                 connectorConnected = true,
-                vercelMutationAuthorized = VercelChangeAuthorization.isExplicitlyAuthorized(
-                    VercelChangeAuthorization.REQUIRED_PHRASE
-                )
+                vercelMutationPermit = permit
+            )
+        )
+        assertEquals(
+            ConnectorAuthorizationDecision.DENY,
+            ConnectorActionGate.evaluate(
+                action.copy(arguments = action.arguments + ("project_id" to "prj_other")),
+                userRequestedExactAction = true,
+                connectorConnected = true,
+                vercelMutationPermit = permit
             )
         )
     }
@@ -292,15 +314,16 @@ class ConnectorActionGateTest {
 
 
     @Test
-    fun exactPhraseDoesNotAuthorizeUnknownVercelOperation() {
+    fun exactPhraseCannotCreatePermitForUnknownVercelOperation() {
+        val action = ConnectorAction(
+            ConnectorId.VERCEL,
+            "delete_all_resources",
+            arguments = mapOf("resource" to "everything"),
+            risk = ConnectorRisk.DESTRUCTIVE
+        )
         assertEquals(
-            ConnectorAuthorizationDecision.DENY,
-            ConnectorActionGate.evaluate(
-                ConnectorAction(ConnectorId.VERCEL, "delete_all_resources", risk = ConnectorRisk.DESTRUCTIVE),
-                userRequestedExactAction = true,
-                connectorConnected = true,
-                vercelMutationAuthorized = true
-            )
+            null,
+            VercelChangeAuthorization.issuePermit(VercelChangeAuthorization.REQUIRED_PHRASE, action)
         )
     }
 
