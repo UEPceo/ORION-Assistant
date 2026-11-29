@@ -137,7 +137,8 @@ object OrionCrashDiagnostics {
         event.takeIf {
             it in setOf(
                 "model_load", "audio_effect_capabilities", "capture_started",
-                "transcript_ready", "capture_stopped", "asr_error"
+                "transcript_ready", "capture_stopped", "asr_error",
+                "conversation_turn_stage"
             )
         } ?: "other"
 
@@ -145,19 +146,35 @@ object OrionCrashDiagnostics {
         val allowedKeys = setOf(
             "moonshine_ms", "silero_vad_ms", "source", "session_id",
             "aec_available", "ns_available", "aec_attached", "ns_attached",
-            "audio_ms", "decode_ms", "characters"
+            "audio_ms", "decode_ms", "characters", "turn", "stage",
+            "samples", "sample_rate", "segments", "history_messages",
+            "tokens", "cancelled", "synth_ms", "pcm_chunks", "completed",
+            "tts_ms", "audio_ms_total"
         )
-        return details.split(Regex("\\s+")).mapNotNull { token ->
+        val allowedStages = setOf(
+            "turn_started", "vad_segment_ready", "asr_started", "asr_completed",
+            "user_turn_commit_started", "user_turn_commit_completed", "llm_started",
+            "llm_completed", "assistant_text_ready", "assistant_commit_started",
+            "assistant_commit_completed", "assistant_reply_empty", "tts_sentence_started",
+            "tts_first_pcm_written", "tts_sentence_completed", "tts_no_pcm_output",
+            "tts_pipeline_completed", "tts_pipeline_timeout", "listening_resumed",
+            "turn_failed"
+        )
+        return details.replace(';', ' ').split(Regex("\\s+")).mapNotNull { token ->
             val separator = token.indexOf('=')
             if (separator <= 0 || separator == token.lastIndex) return@mapNotNull null
             val key = token.substring(0, separator)
             val value = token.substring(separator + 1)
             val validValue = when (key) {
                 "source" -> value == "VOICE_RECOGNITION"
-                "session_id" -> value.matches(Regex("\\d{1,12}"))
-                "aec_available", "ns_available", "aec_attached", "ns_attached" ->
+                "session_id", "turn", "moonshine_ms", "silero_vad_ms", "audio_ms",
+                "decode_ms", "characters", "samples", "sample_rate", "segments",
+                "history_messages", "tokens", "synth_ms", "pcm_chunks", "tts_ms",
+                "audio_ms_total" -> value.matches(Regex("\\d{1,12}"))
+                "aec_available", "ns_available", "aec_attached", "ns_attached", "cancelled", "completed" ->
                     value == "true" || value == "false"
-                else -> value.matches(Regex("\\d{1,12}"))
+                "stage" -> value in allowedStages
+                else -> false
             }
             if (key !in allowedKeys || !validValue) null else "$key=$value"
         }.joinToString(" ").take(500)
