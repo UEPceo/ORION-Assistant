@@ -72,6 +72,16 @@ export function createSocialBrokerHandler({ broker, publisher, authenticateAppRe
         return sendJson(response, 200, result);
       }
 
+      const publishStatus = url.pathname.match(/^\/v1\/social\/publish\/([A-Za-z0-9_-]{24,64})\/status$/);
+      if (method === "GET" && publishStatus) {
+        if (!publisher) throw new BrokerError("PUBLISHING_UNAVAILABLE", "La publicación aún no está configurada.", 503);
+        const result = await publisher.getPublishStatus({
+          sessionToken: bearer(request),
+          idempotencyKey: publishStatus[1]
+        });
+        return sendJson(response, 200, result);
+      }
+
       if (method === "POST" && url.pathname === "/v1/social/publish") {
         if (!publisher) throw new BrokerError("PUBLISHING_UNAVAILABLE", "La publicación aún no está configurada.", 503);
         const body = await readJsonBody(request);
