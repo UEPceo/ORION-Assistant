@@ -171,5 +171,40 @@ class ConnectorActionGateTest {
             )
         }
     }
+ 
+    @Test
+    fun pescaiaInspectionAndScrollAreExplicitReadOnlyOperations() {
+        listOf("inspect", "scroll").forEach { operation ->
+            assertEquals(
+                ConnectorAuthorizationDecision.ALLOW,
+                ConnectorActionGate.evaluate(
+                    ConnectorAction(ConnectorId.PESCAIA, operation, risk = ConnectorRisk.READ_ONLY),
+                    userRequestedExactAction = true,
+                    connectorConnected = true
+                )
+            )
+        }
+    }
 
+    @Test
+    fun pescaiaDomMutationsAlwaysRequireApprovalAndCannotBeMislabelledReadOnly() {
+        listOf("click", "fill", "select", "submit").forEach { operation ->
+            assertEquals(
+                ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION,
+                ConnectorActionGate.evaluate(
+                    ConnectorAction(ConnectorId.PESCAIA, operation, risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT),
+                    userRequestedExactAction = true,
+                    connectorConnected = true
+                )
+            )
+            assertEquals(
+                ConnectorAuthorizationDecision.DENY,
+                ConnectorActionGate.evaluate(
+                    ConnectorAction(ConnectorId.PESCAIA, operation, risk = ConnectorRisk.READ_ONLY),
+                    userRequestedExactAction = true,
+                    connectorConnected = true
+                )
+            )
+        }
+    }
 }
