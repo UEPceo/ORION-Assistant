@@ -206,8 +206,9 @@ export class SocialOAuthBroker {
     if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
     const tokens = decryptJson(account.encryptedTokens, this.encryptionKey);
     if (tokens.accessExpiresAt > this.now() + 60_000) return tokens.accessToken;
-    if (!tokens.refreshToken) throw new BrokerError("REAUTH_REQUIRED", "Es necesario volver a conectar esta cuenta.", 401);
-    const refreshed = await this.refreshProviderTokens(account.provider, tokens.refreshToken);
+    const refreshCredential = account.provider === "INSTAGRAM" ? tokens.accessToken : tokens.refreshToken;
+    if (!refreshCredential) throw new BrokerError("REAUTH_REQUIRED", "Es necesario volver a conectar esta cuenta.", 401);
+    const refreshed = await this.refreshProviderTokens(account.provider, refreshCredential);
     if (!refreshed.access_token) throw new BrokerError("REFRESH_FAILED", "No se pudo renovar la autorización.", 401);
     const next = {
       accessToken: refreshed.access_token,
