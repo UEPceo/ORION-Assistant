@@ -95,6 +95,7 @@ class AudioPlaybackEngine(
 
     override fun beginSession(sampleRate: Int) {
         synchronized(lock) {
+            sessionGeneration.incrementAndGet()
             cancelled.set(false)
             if (audioTrack != null && currentSampleRate == sampleRate) {
                 try {
@@ -238,6 +239,7 @@ class AudioPlaybackEngine(
     }
 
     override fun stopImmediately() {
+        sessionGeneration.incrementAndGet()
         cancelled.set(true)
         setPlayingState(false)
         synchronized(lock) {
@@ -253,6 +255,7 @@ class AudioPlaybackEngine(
     }
 
     override fun release() {
+        sessionGeneration.incrementAndGet()
         cancelled.set(true)
         setPlayingState(false)
         synchronized(lock) {
