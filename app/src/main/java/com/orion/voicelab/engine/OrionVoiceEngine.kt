@@ -127,6 +127,8 @@ class OrionVoiceEngine {
                 captureLoop(audioRecord, vad, activeRecognizer, listener)
             } catch (e: OutOfMemoryError) {
                 listener.onError("Memoria insuficiente al iniciar la voz. Cierra otras apps y vuelve a intentarlo.")
+            } catch (e: LinkageError) {
+                listener.onError("Error de enlace nativo al iniciar la voz: ${e.javaClass.simpleName}: ${e.message ?: "biblioteca incompatible o no disponible"}")
             } catch (e: SecurityException) {
                 listener.onError("Permiso de micrófono requerido: ${e.message ?: "denegado"}")
             } catch (e: Exception) {
