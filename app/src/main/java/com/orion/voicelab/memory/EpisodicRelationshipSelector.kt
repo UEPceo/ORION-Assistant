@@ -31,7 +31,7 @@ internal object EpisodicRelationshipSelector {
     private val changeMarkers = setOf(
         "ahora", "antes", "cambio", "cambiamos", "cambie", "ya no",
         "en vez de", "en lugar de", "sustituimos", "revisamos", "descartamos",
-        "actualmente", "prefiero", "decidimos"
+        "actualmente"
     )
     private val stopWords = setOf(
         "para", "como", "desde", "hasta", "sobre", "entre", "cuando", "donde",
