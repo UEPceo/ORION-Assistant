@@ -18,7 +18,7 @@ class GoogleMapsOrionConnector(private val context: Context) : OrionConnector {
         ConnectorId.GOOGLE_MAPS,
         "Google Maps",
         "Buscar lugares y abrir navegación mediante intents de Android.",
-        setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ, ConnectorCapability.CREATE, ConnectorCapability.UPDATE),
+        setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ),
         true
     )
 
@@ -48,8 +48,8 @@ class PescaIAOrionConnector : OrionConnector {
     override val descriptor = ConnectorDescriptor(
         ConnectorId.PESCAIA,
         "PescaIA Surfcasting",
-        "Consulta páginas públicas de playas y metodología de PescaIA.",
-        setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ),
+        "Consulta contenido público e interactúa con controles de la sesión web activa de PescaIA.",
+        setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ, ConnectorCapability.CREATE, ConnectorCapability.UPDATE),
         true
     )
 
