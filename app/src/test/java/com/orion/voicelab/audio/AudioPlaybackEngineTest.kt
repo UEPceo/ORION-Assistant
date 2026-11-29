@@ -186,9 +186,11 @@ class AudioPlaybackEngineTest {
             shouldContinue = { true },
             playbackHeadFrames = { 0L },
             elapsedRealtimeMs = { now },
-            sleep = { false }
+            sleep = { Thread.currentThread().interrupt(); false }
         )
         assertFalse(drained)
+        assertTrue(Thread.currentThread().isInterrupted)
+        Thread.interrupted() // clear the test thread's interrupt flag
     }
 
 
