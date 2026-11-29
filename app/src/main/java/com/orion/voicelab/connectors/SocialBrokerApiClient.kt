@@ -75,13 +75,16 @@ class SocialBrokerApiClient(
         )
         val sessionToken = response.getString("sessionToken")
         val accountId = response.getString("accountId")
-        require(sessionToken.length in 32..128 && accountId.length in 8..128) {
+        require(sessionToken.matches(Regex("[A-Za-z0-9_-]{32,128}")) &&
+            accountId.matches(Regex("[A-Za-z0-9_-]{8,128}"))) {
             "El servidor devolvió una sesión no válida."
         }
+        val expiresIn = response.optLong("expiresIn", 900L)
+        require(expiresIn in 60L..3_600L) { "La duración de la sesión devuelta no es válida." }
         val stored = JSONObject()
             .put("sessionToken", sessionToken)
             .put("accountId", accountId)
-            .put("expiresAt", System.currentTimeMillis() + response.optLong("expiresIn", 900L) * 1_000L)
+            .put("expiresAt", System.currentTimeMillis() + expiresIn * 1_000L)
         credentialStore.save(provider.connectorId, stored.toString().toByteArray(Charsets.UTF_8))
         val accountsResponse = request(
             method = "GET",
@@ -91,8 +94,11 @@ class SocialBrokerApiClient(
         val accounts = accountsResponse.optJSONArray("accounts") ?: JSONArray()
         val account = (0 until accounts.length())
             .mapNotNull(accounts::optJSONObject)
-            .firstOrNull { it.optString("id") == accountId }
-            ?: throw IllegalStateException("El proveedor autorizó la cuenta, pero ORION no pudo recuperar sus datos.")
+            .firstOrNull {
+                it.optString("id") == accountId &&
+                    it.optString("provider").equals(provider.name, ignoreCase = true)
+            }
+            ?: throw IllegalStateException("El proveedor autorizado no coincide con la cuenta devuelta por el servicio.")
         val scopes = account.optJSONArray("scopes") ?: JSONArray()
 
         SocialBrokerAccount(
@@ -225,11 +231,13 @@ class SocialBrokerApiClient(
             body = JSONObject().put("accountId", accountId)
         )
         val nextToken = refreshed.getString("sessionToken")
-        require(nextToken.length in 32..128) { "El servicio devolvió una sesión no válida." }
+        require(nextToken.matches(Regex("[A-Za-z0-9_-]{32,128}"))) { "El servicio devolvió una sesión no válida." }
+        val expiresIn = refreshed.optLong("expiresIn", 900L)
+        require(expiresIn in 60L..3_600L) { "La duración de la sesión devuelta no es válida." }
         val updated = JSONObject()
             .put("sessionToken", nextToken)
             .put("accountId", accountId)
-            .put("expiresAt", System.currentTimeMillis() + refreshed.optLong("expiresIn", 900L) * 1_000L)
+            .put("expiresAt", System.currentTimeMillis() + expiresIn * 1_000L)
         credentialStore.save(provider.connectorId, updated.toString().toByteArray(Charsets.UTF_8))
         return nextToken to accountId
     }
