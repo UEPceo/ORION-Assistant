@@ -148,7 +148,8 @@ object SupervisedImprovementPlanner {
                 area = CapabilityArea.REASONING_AND_MODEL,
                 priority = if (feedback.helpfulRate < 0.45) ImprovementPriority.HIGH else ImprovementPriority.MEDIUM,
                 evidenceKind = ImprovementEvidenceKind.USER_FEEDBACK,
-                evidence = "${feedback.sampleCount} valoraciones explícitas en 30 días; ${feedback.unhelpfulCount} negativas; tasa útil ${(feedback.helpfulRate * 100).toInt()}%." +\n                    if (leadingReasons.isBlank()) "" else " Motivos principales: $leadingReasons.",
+                evidence = "${feedback.sampleCount} valoraciones explícitas en 30 días; ${feedback.unhelpfulCount} negativas; tasa útil ${(feedback.helpfulRate * 100).toInt()}%." +
+                    if (leadingReasons.isBlank()) "" else " Motivos principales: $leadingReasons.",
                 rationale = "Las valoraciones negativas superan el umbral configurado. Es una señal de experiencia, no una prueba automática de error factual.",
                 recommendedTask = "Priorizar los motivos observados (${leadingReasons.ifBlank { "aún sin clasificación" }}). Revisar una muestra con el usuario y añadir casos de regresión anonimizados. No reutilizar texto de conversaciones ni entrenar pesos automáticamente.",
                 acceptanceCriteria = listOf(
