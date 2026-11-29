@@ -88,5 +88,14 @@ CREATE TABLE IF NOT EXISTS social_publish_receipts (
 CREATE INDEX IF NOT EXISTS social_publish_receipts_owner_idx
   ON social_publish_receipts (owner_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS social_api_rate_limits (
+  bucket_key TEXT NOT NULL,
+  window_start BIGINT NOT NULL,
+  request_count INTEGER NOT NULL,
+  PRIMARY KEY (bucket_key, window_start)
+);
+CREATE INDEX IF NOT EXISTS social_api_rate_limits_window_idx
+  ON social_api_rate_limits (window_start);
+
 -- Operational hygiene: expired one-time state and sessions can be pruned periodically.
 -- Deletion is safe because these records are short-lived and contain only hashes/encrypted verifiers.
