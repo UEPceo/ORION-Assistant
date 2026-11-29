@@ -139,7 +139,7 @@ object OrionCrashDiagnostics {
             "aec_available", "ns_available", "aec_attached", "ns_attached",
             "audio_ms", "decode_ms", "characters"
         )
-        return details.split(Regex("\\\\s+")).mapNotNull { token ->
+        return details.split(Regex("\\s+")).mapNotNull { token ->
             val separator = token.indexOf('=')
             if (separator <= 0 || separator == token.lastIndex) return@mapNotNull null
             val key = token.substring(0, separator)
