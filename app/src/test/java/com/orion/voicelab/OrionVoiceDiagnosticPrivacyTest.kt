@@ -5,6 +5,12 @@ import org.junit.Test
 
 class OrionVoiceDiagnosticPrivacyTest {
     @Test
+    fun unknownEventNamesCannotCarryArbitraryTextIntoLogs() {
+        assertEquals("capture_started", OrionCrashDiagnostics.sanitizeVoiceEventName("capture_started"))
+        assertEquals("other", OrionCrashDiagnostics.sanitizeVoiceEventName("my private transcript"))
+    }
+
+    @Test
     fun keepsOnlyAllowlistedTimingAndCapabilityFields() {
         val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
             "moonshine_ms=120 silero_vad_ms=35 source=VOICE_RECOGNITION " +
