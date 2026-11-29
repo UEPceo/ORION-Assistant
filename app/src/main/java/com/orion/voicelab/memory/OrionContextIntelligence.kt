@@ -345,8 +345,7 @@ object MemorySelector {
             // Do not inject high-priority memories with no evidence of topical fit.
             if (overlap == 0 && contextualOverlap == 0 &&
                 semanticOverlap == 0 && contextualSemanticOverlap == 0 &&
-                !projectCueMatch && !routineCueMatch && !preferenceCueMatch && !identityCueMatch &&
-                item.category != MemoryCategory.IDENTITY
+                !projectCueMatch && !routineCueMatch && !preferenceCueMatch && !identityCueMatch
             ) return@mapNotNull null
             if (overlap > 0) {
                 // Raw overlap alone favors long queries and long memories. Reward coverage
