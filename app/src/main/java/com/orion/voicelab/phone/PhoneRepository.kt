@@ -157,6 +157,8 @@ class PhoneRepository(
                 null,
                 "${ContactsContract.CommonDataKinds.Phone.STARRED} DESC, ${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY} ASC"
             )?.use { cursor ->
+                // Providers normally return a fresh cursor at -1; reset cached/wrapped cursors too.
+                if (cursor.position != -1) cursor.moveToPosition(-1)
                 val idIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
                 val nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY)
                 val numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
