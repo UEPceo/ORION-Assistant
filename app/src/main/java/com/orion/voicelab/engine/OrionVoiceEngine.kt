@@ -135,10 +135,10 @@ class OrionVoiceEngine {
                 listener.onError("${e.javaClass.simpleName}: ${e.message ?: "error desconocido"}")
             } finally {
                 running.set(false)
-                try { audioRecord?.stop() } catch (_: Exception) {}
-                try { audioRecord?.release() } catch (_: Exception) {}
+                try { audioRecord?.stop() } catch (_: Exception) {} catch (_: LinkageError) {}
+                try { audioRecord?.release() } catch (_: Exception) {} catch (_: LinkageError) {}
                 recorder = null
-                try { vad?.release() } catch (_: Exception) {}
+                try { vad?.release() } catch (_: Exception) {} catch (_: LinkageError) {}
                 val toRelease = activeRecognizer ?: recognizer
                 recognizer = null
                 releaseRecognizerAfterPendingWork(toRelease, shutdownOnComplete = destroyed)
