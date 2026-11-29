@@ -39,7 +39,7 @@ data class SocialBrokerAccount(
 class SocialBrokerApiClient(
     private val credentialStore: ConnectorCredentialStore,
     private val baseUrl: String = BuildConfig.ORION_SOCIAL_BROKER_BASE_URL
-) {
+) : SocialBrokerOperations {
 
     suspend fun beginConnection(provider: SocialBrokerProvider): String = withContext(Dispatchers.IO) {
         val response = request(
@@ -102,7 +102,7 @@ class SocialBrokerApiClient(
         )
     }
 
-    suspend fun listAccounts(provider: SocialBrokerProvider): List<SocialBrokerAccount> = withContext(Dispatchers.IO) {
+    override suspend fun listAccounts(provider: SocialBrokerProvider): List<SocialBrokerAccount> = withContext(Dispatchers.IO) {
         val session = readSession(provider)
         val response = request(
             method = "GET",
@@ -128,7 +128,7 @@ class SocialBrokerApiClient(
         }
     }
 
-    suspend fun createPublishPreview(
+    override suspend fun createPublishPreview(
         provider: SocialBrokerProvider,
         accountId: String,
         content: JSONObject
@@ -142,7 +142,7 @@ class SocialBrokerApiClient(
         )
     }
 
-    suspend fun approvePublish(
+    override suspend fun approvePublish(
         provider: SocialBrokerProvider,
         draftId: String,
         contentHash: String,
@@ -160,7 +160,7 @@ class SocialBrokerApiClient(
         )
     }
 
-    suspend fun publish(
+    override suspend fun publish(
         provider: SocialBrokerProvider,
         approvalId: String
     ): JSONObject = withContext(Dispatchers.IO) {
@@ -173,7 +173,7 @@ class SocialBrokerApiClient(
         )
     }
 
-    suspend fun getPublishStatus(
+    override suspend fun getPublishStatus(
         provider: SocialBrokerProvider,
         idempotencyKey: String
     ): JSONObject = withContext(Dispatchers.IO) {
@@ -185,7 +185,7 @@ class SocialBrokerApiClient(
         )
     }
 
-    suspend fun disconnect(provider: SocialBrokerProvider, accountId: String) = withContext(Dispatchers.IO) {
+    override suspend fun disconnect(provider: SocialBrokerProvider, accountId: String) = withContext(Dispatchers.IO) {
         val session = readSession(provider)
         request(
             method = "DELETE",
@@ -195,11 +195,11 @@ class SocialBrokerApiClient(
         credentialStore.delete(provider.connectorId)
     }
 
-    suspend fun hasSession(provider: SocialBrokerProvider): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun hasSession(provider: SocialBrokerProvider): Boolean = withContext(Dispatchers.IO) {
         runCatching { readSession(provider) }.isSuccess
     }
 
-    suspend fun isConfigured(): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun isConfigured(): Boolean = withContext(Dispatchers.IO) {
         runCatching { brokerBaseUrl(); true }.getOrDefault(false)
     }
 
