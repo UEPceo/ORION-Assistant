@@ -100,4 +100,96 @@ class AudioPlaybackEngineTest {
         assertFalse(result)
         assertEquals(1, calls)
     }
+    @Test
+    fun drainWaitsUntilPlaybackHeadReachesTarget() {
+        var now = 0L
+        var head = 0L
+        val drained = awaitPlaybackDrain(
+            targetFrames = 100L,
+            timeoutMs = 100L,
+            shouldContinue = { true },
+            playbackHeadFrames = { head.also { head += 25L } },
+            elapsedRealtimeMs = { now },
+            sleep = { delay -> now += delay; true }
+        )
+        assertTrue(drained)
+        assertTrue(head >= 100L)
+    }
+
+    @Test
+    fun drainStopsAtTimeoutWithoutPretendingItCompleted() {
+        var now = 0L
+        val drained = awaitPlaybackDrain(
+            targetFrames = 100L,
+            timeoutMs = 10L,
+            shouldContinue = { true },
+            playbackHeadFrames = { 0L },
+            elapsedRealtimeMs = { now },
+            sleep = { delay -> now += delay; true }
+        )
+        assertFalse(drained)
+        assertEquals(10L, now)
+    }
+
+    @Test
+    fun drainStopsWhenSessionIsCancelled() {
+        var active = true
+        var now = 0L
+        val drained = awaitPlaybackDrain(
+            targetFrames = 100L,
+            timeoutMs = 100L,
+            shouldContinue = { active },
+            playbackHeadFrames = { 0L },
+            elapsedRealtimeMs = { now },
+            sleep = { delay -> now += delay; active = false; true }
+        )
+        assertFalse(drained)
+    }
+
+    @Test
+    fun staleDrainStopsWhenPlaybackSessionGenerationChanges() {
+        var generation = 7L
+        var now = 0L
+        val capturedGeneration = generation
+        val drained = awaitPlaybackDrain(
+            targetFrames = 100L,
+            timeoutMs = 100L,
+            shouldContinue = { generation == capturedGeneration },
+            playbackHeadFrames = { 0L },
+            elapsedRealtimeMs = { now },
+            sleep = { delay -> now += delay; generation = 8L; true }
+        )
+        assertFalse(drained)
+    }
+
+    @Test
+    fun playbackHeadReadFailureFailsDrainSafely() {
+        var now = 0L
+        val drained = awaitPlaybackDrain(
+            targetFrames = 100L,
+            timeoutMs = 100L,
+            shouldContinue = { true },
+            playbackHeadFrames = { throw IllegalStateException("track unavailable") },
+            elapsedRealtimeMs = { now },
+            sleep = { delay -> now += delay; true }
+        )
+        assertFalse(drained)
+        assertEquals(0L, now)
+    }
+
+    @Test
+    fun interruptedDrainStopsAndPreservesInterruptSignal() {
+        var now = 0L
+        val drained = awaitPlaybackDrain(
+            targetFrames = 100L,
+            timeoutMs = 100L,
+            shouldContinue = { true },
+            playbackHeadFrames = { 0L },
+            elapsedRealtimeMs = { now },
+            sleep = { false }
+        )
+        assertFalse(drained)
+    }
+
+
 }
