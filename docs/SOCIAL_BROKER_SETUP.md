@@ -79,7 +79,7 @@ The in-memory repository is test-only and is prohibited in production.
 ## 5. Provider registration and review
 
 - Instagram: configure Instagram Login for a professional Business/Creator account, add the callback
-  URL, request the exact Instagram Login scopes `instagram_business_basic` and `instagram_business_content_publishing`, and complete Meta review.
+  URL, request the exact Instagram Login scopes `instagram_business_basic` and `instagram_business_content_publish`, and complete Meta review.
 - TikTok: register the Content Posting API, configure the callback, request `user.info.basic` and
   `video.publish`, verify the media source domain, complete app audit and comply with the Direct
   Post content-preview/explicit-consent/status requirements.
