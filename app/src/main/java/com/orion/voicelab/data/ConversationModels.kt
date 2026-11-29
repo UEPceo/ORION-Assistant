@@ -28,7 +28,7 @@ data class TurnLatencyMetrics(
     val llmTokensGenerated: Int = 0,
     val llmTokensPerSec: Double = 0.0,
     val llmDecodeTokensPerSec: Double = 0.0,
-    val ttsSynthMs:
+    val ttsSynthMs: Long,
     val synthesizedAudioMs: Long = 0L,
     val endToSpeechStartMs: Long,
     val responseDurationMs: Long = 0L
