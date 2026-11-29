@@ -742,7 +742,7 @@ private fun SocialConnectorCard(
                         scope.launch {
                             busy = true
                             status = "Preparando autorización segura…"
-                            runCatching { api.beginConnection(provider) }
+                            runCatchingCancellable { api.beginConnection(provider) }
                                 .onSuccess { authorizationUrl ->
                                     runCatching {
                                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authorizationUrl)))
@@ -1083,7 +1083,7 @@ private fun SocialPublishControls(
                     onClick = {
                         scope.launch {
                             busy = true
-                            runCatching {
+                            runCatchingCancellable {
                                 val approvalResult = viewModel.dispatchConnectorAction(
                                     ConnectorAction(
                                         connectorId = provider.connectorId,
