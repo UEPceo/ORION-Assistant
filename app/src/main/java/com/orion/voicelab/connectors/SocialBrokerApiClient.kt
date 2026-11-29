@@ -126,6 +126,51 @@ class SocialBrokerApiClient(
         }
     }
 
+    suspend fun createPublishPreview(
+        provider: SocialBrokerProvider,
+        accountId: String,
+        content: JSONObject
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val session = readSession(provider)
+        request(
+            method = "POST",
+            path = "/v1/social/publish/preview",
+            sessionToken = session.first,
+            body = JSONObject().put("accountId", accountId).put("content", content)
+        )
+    }
+
+    suspend fun approvePublish(
+        provider: SocialBrokerProvider,
+        draftId: String,
+        contentHash: String,
+        userConfirmed: Boolean
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val session = readSession(provider)
+        request(
+            method = "POST",
+            path = "/v1/social/publish/approve",
+            sessionToken = session.first,
+            body = JSONObject()
+                .put("draftId", draftId)
+                .put("contentHash", contentHash)
+                .put("userConfirmed", userConfirmed)
+        )
+    }
+
+    suspend fun publish(
+        provider: SocialBrokerProvider,
+        approvalId: String
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val session = readSession(provider)
+        request(
+            method = "POST",
+            path = "/v1/social/publish",
+            sessionToken = session.first,
+            body = JSONObject().put("approvalId", approvalId)
+        )
+    }
+
     suspend fun disconnect(provider: SocialBrokerProvider, accountId: String) = withContext(Dispatchers.IO) {
         val session = readSession(provider)
         request(
