@@ -32,7 +32,7 @@ export class MemoryBrokerRepository {
     this.transactions.delete(stateHash);
     return value ? structuredClone(value) : null;
   }
-  async saveAccount(value) { this.accounts.set(value.id, structuredClone(value)); }
+  async saveAccount(value) { this.accounts.set(value.id, structuredClone(value)); return value.id; }
   async getAccount(id, ownerId) {
     const value = this.accounts.get(id);
     return value && value.ownerId === ownerId ? structuredClone(value) : null;
@@ -166,20 +166,20 @@ export class SocialOAuthBroker {
       createdAt: this.now(),
       updatedAt: this.now()
     };
-    await this.repository.saveAccount(account);
+    const storedAccountId = await this.repository.saveAccount(account) || accountId;
 
     const appCode = randomToken(32);
     await this.repository.createAppCode({
       codeHash: sha256(appCode),
       ownerId: transaction.ownerId,
       installationId: transaction.installationId,
-      accountId,
+      accountId: storedAccountId,
       expiresAt: this.now() + MAX_APP_CODE_AGE_MS
     });
     const returnUrl = new URL(`${this.appLinkBaseUrl}/social/connected`);
     returnUrl.searchParams.set("code", appCode);
     returnUrl.searchParams.set("provider", provider.toLowerCase());
-    return { redirectUrl: returnUrl.toString(), accountId };
+    return { redirectUrl: returnUrl.toString(), accountId: storedAccountId };
   }
 
   async exchangeAppCode({ ownerId, installationId, code }) {
