@@ -56,6 +56,13 @@ class ToolCapabilityCatalogTest {
   assertEquals(ToolAvailability.PARTIAL,learning.availability)
   assertTrue(learning.limitation.contains("No reentrena"))
  }
+ @Test fun pescaiaAdvertisesPlannerBackedDomOperationsAndLimits() {
+  val pescaia=ToolCapabilityCatalog.find("pescaia")!!
+  assertTrue(pescaia.operations.containsAll(setOf("inspect","click","fill","select","submit","scroll")))
+  assertEquals(ToolAvailability.PARTIAL,pescaia.availability)
+  assertTrue(pescaia.limitation.contains("confirmación"))
+  assertTrue(pescaia.limitation.contains("Credenciales"))
+ }
  @Test fun autonomousSelfModificationIsExplicitlyUnsupported() {
   val autonomy=ToolCapabilityCatalog.find("autonomous-self-modification")!!
   assertEquals(ToolAvailability.NOT_IMPLEMENTED,autonomy.availability)
