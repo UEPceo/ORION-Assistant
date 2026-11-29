@@ -990,6 +990,14 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 recordError(message)
             }
 
+            override fun onTurnDiagnostic(turnId: Long, stage: String, detail: String) {
+                OrionCrashDiagnostics.recordVoiceEvent(
+                    appContext,
+                    "conversation_turn_stage",
+                    "turn=$turnId stage=$stage detail=$detail"
+                )
+            }
+
             override fun onCallEnded() {
                 stopCallTimer()
                 stopMetricsTicker()
