@@ -55,7 +55,9 @@ object BrainQueryRouter {
             KnowledgeDomain.SOCIAL_MEDIA
         )
         val freshness = primary || containsAny(
-            normalized, "hoy", "ahora", "actual", "último", "vigente", "mañana", "esta semana", "precio"
+            normalized, "hoy", "ahora", "actual", "último", "vigente", "mañana", "esta semana", "precio",
+            "marketing", "seo", "sem", "google ads", "meta ads", "cpc", "cpm", "roas", "conversiones",
+            "tendencias", "algoritmo", "campaña", "campana"
         )
         return BrainQuery(
             rawText = text,
