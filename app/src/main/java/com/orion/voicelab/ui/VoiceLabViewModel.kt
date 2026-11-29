@@ -344,8 +344,6 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     null
                 }
             }
-            latestTurnBrainContext = null
-            val brainPrompt = ""
             val creativeSkill = CreativeSkillRouter.route(userText)
             val mediaStatus = when (creativeSkill) {
                 CreativeSkill.IMAGE_GENERATION -> configuredMediaRuntime().imageGenerationStatus()
@@ -376,7 +374,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             val planningGuidance = PlanningPromptComposer.compose(userText)
             val fixedPromptChars = baseContext.systemPrompt.length + modelGuidance.length +
                 planningGuidance.length + creativeContext.length + selfKnowledgeContext.length + 120
-            val historyChars = baseContext.recentHistory.sumOf { it.content.length + 32 }
+            val historyChars = baseContext.recentHistory.sumOf { it.content.length + 40 }
             val evidenceBudget = ContextWindowBudgetPolicy.evidenceChars(
                 languageModel.contextWindowTokens,
                 fixedPromptChars,
