@@ -96,3 +96,67 @@ test("media source URLs reject cleartext and user-info URLs", async () => {
     error => error.code === "INVALID_MEDIA_URL"
   );
 });
+
+
+test("TikTok Direct Post stays pending until status endpoint confirms publication", async () => {
+  const repository = new MemoryBrokerRepository();
+  const broker = {
+    async requireSession() {
+      return { ownerId: "owner-0001", installationId: "install-0001", accountId };
+    },
+    async getAccountSummary() {
+      return {
+        id: accountId, ownerId: "owner-0001", installationId: "install-0001",
+        provider: "TIKTOK", providerAccountId: "tt-user-1", displayName: "Creator"
+      };
+    },
+    async getValidAccessToken() { return "tiktok-token"; }
+  };
+  let statusCalls = 0;
+  const publisher = new SocialPublishingService({
+    broker, repository, encryptionKey: key, mediaSourceHosts: ["media.example.com"],
+    fetchImpl: async (url) => {
+      if (String(url).includes("creator_info/query")) {
+        return new Response(JSON.stringify({
+          data: { privacy_level_options: ["SELF_ONLY"] },
+          error: { code: "ok", message: "" }
+        }), { status: 200 });
+      }
+      if (String(url).includes("video/init")) {
+        return new Response(JSON.stringify({
+          data: { publish_id: "v_pub_url~v2.123456789" },
+          error: { code: "ok", message: "" }
+        }), { status: 200 });
+      }
+      if (String(url).includes("status/fetch")) {
+        statusCalls++;
+        return new Response(JSON.stringify({
+          data: { status: "PUBLISH_COMPLETE", publicaly_available_post_id: ["post-123"] },
+          error: { code: "ok", message: "" }
+        }), { status: 200 });
+      }
+      throw new Error("Unexpected TikTok endpoint");
+    }
+  });
+  const preview = await publisher.createPreview({
+    sessionToken, accountId,
+    content: {
+      type: "VIDEO",
+      mediaUrl: "https://media.example.com/clip.mp4",
+      title: "Pesca responsable",
+      privacyLevel: "SELF_ONLY"
+    }
+  });
+  const approval = await publisher.approveDraft({
+    sessionToken, draftId: preview.draftId, contentHash: preview.contentHash, userConfirmed: true
+  });
+  const pending = await publisher.publish({ sessionToken, approvalId: approval.approvalId });
+  assert.equal(pending.status, "PENDING");
+  assert.ok(pending.idempotencyKey);
+  const completed = await publisher.getPublishStatus({
+    sessionToken, idempotencyKey: pending.idempotencyKey
+  });
+  assert.equal(completed.status, "PUBLISHED");
+  assert.equal(completed.externalId, "post-123");
+  assert.equal(statusCalls, 1);
+});
