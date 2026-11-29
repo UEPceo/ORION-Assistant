@@ -244,6 +244,19 @@ export class SocialOAuthBroker {
     return { sessionToken, expiresIn: 900, accountId: value.accountId };
   }
 
+  async refreshSession({ ownerId, installationId, accountId }) {
+    requireIdentity(ownerId, "ownerId");
+    requireIdentity(installationId, "installationId");
+    const account = await this.repository.getAccount(accountId, ownerId, installationId);
+    if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
+    const token = randomToken(32);
+    const expiresAt = this.now() + 15 * 60 * 1000;
+    await this.repository.createSession({
+      tokenHash: sha256(token), ownerId, installationId, accountId, expiresAt
+    });
+    return { sessionToken: token, expiresIn: 900, accountId };
+  }
+
   async getValidAccessToken({ sessionToken, accountId }) {
     const session = await this.requireSession(sessionToken);
     const account = await this.repository.getAccount(accountId, session.ownerId, session.installationId);
