@@ -329,7 +329,9 @@ export class SocialOAuthBroker {
 
   async disconnect({ sessionToken, accountId }) {
     const session = await this.requireSession(sessionToken);
-    const account = await this.repository.getAccount(accountId, session.ownerId);
+    const account = await this.repository.getAccount(
+      accountId, session.ownerId, session.installationId
+    );
     if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
     const tokens = decryptJson(account.encryptedTokens, this.encryptionKey);
     await this.revokeProviderToken(account.provider, tokens.accessToken);
