@@ -48,6 +48,9 @@ class KnowledgeCorpusStore(context: Context) : KnowledgeSource, KnowledgeReposit
             if (limit <= 0) return@withContext emptyList()
             val queryTerms = tokens(query.normalizedText)
             if (queryTerms.isEmpty()) return@withContext emptyList()
+            // Related concepts are weak ranking hints only. The strict domain and
+            // jurisdiction filters below remain authoritative.
+            val relatedConcepts = CrossDomainConceptGraph.relatedConceptsForText(query.normalizedText)
             val activeDocuments = readAll().filterNot { existing ->
                 additionalDocument?.evidence?.id == existing.evidence.id
             }
@@ -101,6 +104,10 @@ class KnowledgeCorpusStore(context: Context) : KnowledgeSource, KnowledgeReposit
                     chunks.getOrNull(neuralBestIndex) ?: lexicalBestChunk
                 } else lexicalBestChunk
                 val matched = queryTerms.count { term -> term in title || term in excerpt || term in body }
+                val conceptBoost = CrossDomainConceptGraph.relatedConceptBoost(
+                    relatedConcepts,
+                    document.evidence.title + " " + document.excerpt + " " + bestChunk
+                )
                 val n = documents.size.toDouble()
                 val score = queryTerms.sumOf { term ->
                     val df = documentFrequency[term]!!.toDouble()
@@ -123,7 +130,7 @@ class KnowledgeCorpusStore(context: Context) : KnowledgeSource, KnowledgeReposit
                 }
                 document.copy(
                     excerpt = bestChunk.take(1_600),
-                    relevance = combined * (0.65 + 0.35 * coverage)
+                    relevance = (combined * (0.65 + 0.35 * coverage) + conceptBoost).coerceIn(0.0, 1.0)
                 )
             }.sortedWith(
                 compareByDescending<KnowledgeDocument> { it.relevance }
