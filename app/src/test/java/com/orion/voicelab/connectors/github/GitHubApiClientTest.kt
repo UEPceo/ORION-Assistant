@@ -203,6 +203,36 @@ class GitHubApiClientTest {
     }
 
     @Test
+    fun signedWorkflowLogUrlAllowsOnlyHttpsGitHubDownloadHosts() {
+        assertTrue(
+            validatedWorkflowLogDownloadUrl(
+                "https://productionresultssa.blob.core.windows.net/container/logs.zip?sig=temporary"
+            ).host.endsWith(".blob.core.windows.net")
+        )
+        assertTrue(
+            validatedWorkflowLogDownloadUrl(
+                "https://objects.githubusercontent.com/logs.zip?token=temporary"
+            ).host == "objects.githubusercontent.com"
+        )
+        listOf(
+            "http://objects.githubusercontent.com/logs.zip",
+            "https://evil.example.com/logs.zip",
+            "https://github.com.evil.example/logs.zip",
+            "https://user@github.com/logs.zip",
+            "https://github.com:8443/logs.zip",
+            "https://github.com/logs.zip#fragment"
+        ).forEach { url ->
+            var rejected = false
+            try {
+                validatedWorkflowLogDownloadUrl(url)
+            } catch (_: Exception) {
+                rejected = true
+            }
+            assertTrue("Expected signed log URL to be rejected: $url", rejected)
+        }
+    }
+
+    @Test
     fun workflowLogsCountBinaryEntriesAgainstUncompressedLimit() = runBlocking {
         val store = FakeCredentialStore()
         val credentials = GitHubCredentialManager(store)
