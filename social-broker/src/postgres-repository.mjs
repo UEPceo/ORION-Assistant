@@ -123,6 +123,35 @@ export class PostgresBrokerRepository {
     await this.pool.query(`DELETE FROM social_app_sessions WHERE token_hash=$1`, [tokenHash]);
   }
 
+  async saveDraft(v) {
+    await this.pool.query(
+      `INSERT INTO social_publish_drafts
+       (id, owner_id, installation_id, account_id, provider, content_hash, content, idempotency_key, expires_at, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [v.id, v.ownerId, v.installationId, v.accountId, v.provider, v.contentHash,
+        v.content, v.idempotencyKey, new Date(v.expiresAt), new Date(v.createdAt)]
+    );
+  }
+
+  async getDraft(id, ownerId, installationId) {
+    const r = await this.pool.query(
+      `SELECT * FROM social_publish_drafts
+       WHERE id=$1 AND owner_id=$2 AND installation_id=$3 LIMIT 1`,
+      [id, ownerId, installationId]
+    );
+    const x = r.rows[0];
+    return x ? {
+      id: x.id, ownerId: x.owner_id, installationId: x.installation_id,
+      accountId: x.account_id, provider: x.provider, contentHash: x.content_hash,
+      content: x.content, idempotencyKey: x.idempotency_key,
+      expiresAt: new Date(x.expires_at).getTime(), createdAt: new Date(x.created_at).getTime()
+    } : null;
+  }
+
+  async deleteDraft(id) {
+    await this.pool.query(`DELETE FROM social_publish_drafts WHERE id=$1`, [id]);
+  }
+
   async saveApproval(v) {
     await this.pool.query(
       `INSERT INTO social_publish_approvals
@@ -147,12 +176,25 @@ export class PostgresBrokerRepository {
     } : null;
   }
 
+  async createReceiptIfAbsent(key, v) {
+    const r = await this.pool.query(
+      `INSERT INTO social_publish_receipts
+       (idempotency_key, owner_id, account_id, status, external_id, canonical_url, result, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (idempotency_key) DO NOTHING RETURNING idempotency_key`,
+      [key, v.ownerId, v.accountId, v.status, v.externalId || null, v.canonicalUrl || null,
+        v.result || {}, new Date(v.createdAt)]
+    );
+    return r.rowCount === 1;
+  }
+
   async saveReceipt(key, v) {
     await this.pool.query(
       `INSERT INTO social_publish_receipts
        (idempotency_key, owner_id, account_id, status, external_id, canonical_url, result, created_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-       ON CONFLICT (idempotency_key) DO NOTHING`,
+       ON CONFLICT (idempotency_key) DO UPDATE SET status=EXCLUDED.status,
+       external_id=EXCLUDED.external_id, canonical_url=EXCLUDED.canonical_url, result=EXCLUDED.result`,
       [key, v.ownerId, v.accountId, v.status, v.externalId || null, v.canonicalUrl || null,
         v.result || {}, new Date(v.createdAt)]
     );
