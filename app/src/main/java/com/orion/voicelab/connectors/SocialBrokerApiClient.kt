@@ -96,7 +96,7 @@ class SocialBrokerApiClient(
             provider = provider,
             providerAccountId = account.optString("providerAccountId"),
             displayName = account.optString("displayName"),
-            scopes = (0 until scopes.length()).mapNotNull { scopes.optString(it).takeIf(String::isNotBlank) }
+            scopes = (0 until scopes.length()).mapNotNull { scopes.optString(it).takeIf { it.isNotBlank() } }
         )
     }
 
@@ -119,7 +119,7 @@ class SocialBrokerApiClient(
                         provider = provider,
                         providerAccountId = item.optString("providerAccountId"),
                         displayName = item.optString("displayName"),
-                        scopes = (0 until scopes.length()).mapNotNull { scopes.optString(it).takeIf(String::isNotBlank) }
+                        scopes = (0 until scopes.length()).mapNotNull { scopes.optString(it).takeIf { it.isNotBlank() } }
                     )
                 )
             }
