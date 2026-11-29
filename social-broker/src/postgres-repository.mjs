@@ -126,7 +126,7 @@ export class PostgresBrokerRepository {
   async saveDraft(v) {
     await this.pool.query(
       `INSERT INTO social_publish_drafts
-       (id, owner_id, installation_id, account_id, provider, content_hash, content, idempotency_key, expires_at, created_at)
+       (id, owner_id, installation_id, account_id, provider, content_hash, encrypted_content, idempotency_key, expires_at, created_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
       [v.id, v.ownerId, v.installationId, v.accountId, v.provider, v.contentHash,
         v.content, v.idempotencyKey, new Date(v.expiresAt), new Date(v.createdAt)]
@@ -143,7 +143,7 @@ export class PostgresBrokerRepository {
     return x ? {
       id: x.id, ownerId: x.owner_id, installationId: x.installation_id,
       accountId: x.account_id, provider: x.provider, contentHash: x.content_hash,
-      content: x.content, idempotencyKey: x.idempotency_key,
+      encryptedContent: x.encrypted_content, idempotencyKey: x.idempotency_key,
       expiresAt: new Date(x.expires_at).getTime(), createdAt: new Date(x.created_at).getTime()
     } : null;
   }
