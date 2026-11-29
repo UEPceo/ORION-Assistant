@@ -51,7 +51,12 @@ object ConnectorActionGate {
                 } else ConnectorAuthorizationDecision.DENY
             }
             ConnectorRisk.EXTERNAL_SIDE_EFFECT,
-            ConnectorRisk.DESTRUCTIVE -> ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
+            ConnectorRisk.DESTRUCTIVE -> {
+                if (action.connectorId == ConnectorId.PESCAIA &&
+                    action.operation.trim().lowercase() !in writeOperationsByConnector[ConnectorId.PESCAIA].orEmpty()
+                ) ConnectorAuthorizationDecision.DENY
+                else ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
+            }
         }
     }
 
