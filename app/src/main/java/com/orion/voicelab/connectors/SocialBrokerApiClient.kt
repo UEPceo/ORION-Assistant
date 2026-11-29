@@ -252,11 +252,25 @@ class SocialBrokerApiClient(
     }
 
     override suspend fun hasSession(provider: SocialBrokerProvider): Boolean = withContext(Dispatchers.IO) {
-        runCatching { readSession(provider) }.isSuccess
+        try {
+            readSession(provider)
+            true
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
     }
 
     override suspend fun isConfigured(): Boolean = withContext(Dispatchers.IO) {
-        runCatching { brokerBaseUrl(); true }.getOrDefault(false)
+        try {
+            brokerBaseUrl()
+            true
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private suspend fun readSession(provider: SocialBrokerProvider): Pair<String, String> {
