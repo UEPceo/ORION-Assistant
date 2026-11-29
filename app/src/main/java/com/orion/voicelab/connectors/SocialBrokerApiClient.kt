@@ -218,7 +218,8 @@ class SocialBrokerApiClient(
         val token = stored.optString("sessionToken")
         val accountId = stored.optString("accountId")
         val expiresAt = stored.optLong("expiresAt", 0L)
-        require(token.length in 32..128 && accountId.isNotBlank()) {
+        require(token.matches(Regex("[A-Za-z0-9_-]{32,128}")) &&
+            accountId.matches(Regex("[A-Za-z0-9_-]{8,128}")) && expiresAt > 0L) {
             "La sesión local del conector no es válida."
         }
         if (expiresAt > System.currentTimeMillis() + SESSION_REFRESH_SKEW_MS) {
@@ -232,7 +233,11 @@ class SocialBrokerApiClient(
         )
         val nextToken = refreshed.getString("sessionToken")
         require(nextToken.matches(Regex("[A-Za-z0-9_-]{32,128}"))) { "El servicio devolvió una sesión no válida." }
-        val expiresIn = refreshed.optLong("expiresIn", 900L)
+        require(refreshed.optString("accountId") == accountId) {
+            "El servicio intentó renovar una cuenta distinta."
+        }
+        require(refreshed.has("expiresIn")) { "El servicio no indicó la duración de la sesión." }
+        val expiresIn = refreshed.optLong("expiresIn", -1L)
         require(expiresIn in 60L..3_600L) { "La duración de la sesión devuelta no es válida." }
         val updated = JSONObject()
             .put("sessionToken", nextToken)
