@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.StatFs
 import com.orion.voicelab.model.ModelManager
 import com.orion.voicelab.BuildConfig
+import com.orion.voicelab.data.DeviceMetrics
 import com.orion.voicelab.data.VoiceLabUiState
 
 /**
@@ -263,6 +264,10 @@ object OrionSelfDiagnosticRegistry {
         }.getOrNull()
         if (memory != null) {
             appendLine("- RAM del dispositivo: libre=${memory.availMem / (1024L * 1024L)} MB; baja=${memory.lowMemory}; umbralSistema=${memory.threshold / (1024L * 1024L)} MB.")
+        }
+        runCatching { DeviceMetrics.snapshot(context, filesDir) }.getOrNull()?.let { snapshot ->
+            val warnings = DeviceMetrics.healthWarnings(snapshot)
+            appendLine("- Alertas de recursos: ${if (warnings.isEmpty()) "ninguno" else warnings.joinToString(" | ")}")
         }
         appendLine("Los permisos no concedidos no se consideran fallos si la función correspondiente no se está utilizando.")
     }

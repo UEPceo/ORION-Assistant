@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.orion.voicelab.data.DeviceMetrics
 import com.orion.voicelab.data.ComponentModelState
 import com.orion.voicelab.data.ModelInstallState
 import com.orion.voicelab.data.VoiceLabUiState
@@ -112,6 +113,12 @@ fun OrionDiagnosticsPanel(state: VoiceLabUiState) {
                 } else {
                     "sin lectura"
                 }
+            )
+            val resourceWarnings = snap?.let(DeviceMetrics::healthWarnings).orEmpty()
+            DiagnosticLine(
+                label = "Alertas de recursos",
+                value = if (resourceWarnings.isEmpty()) "sin alertas" else resourceWarnings.joinToString(" · "),
+                isError = resourceWarnings.isNotEmpty()
             )
             DiagnosticLine(
                 label = "Latencias turno",
