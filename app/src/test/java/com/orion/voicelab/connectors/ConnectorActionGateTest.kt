@@ -219,7 +219,6 @@ class ConnectorActionGateTest {
             )
         }
     }
-}
 
 
     @Test
@@ -300,3 +299,5 @@ class ConnectorActionGateTest {
             )
         )
     }
+
+}
