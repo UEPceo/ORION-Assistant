@@ -582,4 +582,55 @@ class MemorySelectorRetrievalQualityTest {
         assertTrue(selected.size < memories.size)
         assertTrue(selected.sumOf { it.category.label.length + it.content.length + 6 } <= 100)
     }
+    @Test
+    fun freshnessPriorHelpsNewerProjectMemoryButCannotReplaceTopicality() {
+        val now = 1_800_000_000_000L
+        val stale = MemoryItem(
+            id = 51,
+            category = MemoryCategory.PROJECT,
+            content = "Proyecto ORION: recuperación de memoria textual",
+            importance = 5,
+            updatedAtMs = now - 240L * 24L * 60L * 60L * 1000L
+        )
+        val fresh = MemoryItem(
+            id = 52,
+            category = MemoryCategory.PROJECT,
+            content = "Proyecto ORION: recuperación de memoria textual",
+            importance = 3,
+            updatedAtMs = now - 2L * 24L * 60L * 60L * 1000L
+        )
+        val unrelatedFresh = MemoryItem(
+            id = 53,
+            category = MemoryCategory.PROJECT,
+            content = "Proyecto unrelated: diseño de interfaz",
+            importance = 5,
+            updatedAtMs = now
+        )
+
+        val selected = MemorySelector.selectRelevantMemories(
+            query = "ORION recuperación memoria textual",
+            recentHistory = emptyList(),
+            allMemories = listOf(stale, fresh, unrelatedFresh),
+            maxItems = 1,
+            nowMs = now
+        )
+
+        assertEquals(52L, selected.single().id)
+    }
+
+    @Test
+    fun unknownOrFutureMemoryTimestampsAreNeutral() {
+        val now = 1_800_000_000_000L
+        assertEquals(0.0, MemorySelector.freshnessBonus(MemoryCategory.PROJECT, 0L, now), 0.0)
+        assertEquals(0.0, MemorySelector.freshnessBonus(MemoryCategory.PROJECT, now + 1L, now), 0.0)
+    }
+
+    @Test
+    fun durableIdentityAndGeneralMemoriesDoNotDecay() {
+        val now = 1_800_000_000_000L
+        val old = now - 900L * 24L * 60L * 60L * 1000L
+        assertEquals(0.0, MemorySelector.freshnessBonus(MemoryCategory.IDENTITY, old, now), 0.0)
+        assertEquals(0.0, MemorySelector.freshnessBonus(MemoryCategory.GENERAL, old, now), 0.0)
+    }
+
 }
