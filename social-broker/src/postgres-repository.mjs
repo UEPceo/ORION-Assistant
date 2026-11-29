@@ -220,7 +220,7 @@ export class PostgresBrokerRepository {
     );
     const x = r.rows[0];
     return x ? {
-      ownerId: x.owner_id, accountId: x.account_id, status: x.status,
+      idempotencyKey: key, ownerId: x.owner_id, accountId: x.account_id, status: x.status,
       externalId: x.external_id, canonicalUrl: x.canonical_url,
       result: x.result, createdAt: new Date(x.created_at).getTime()
     } : null;
