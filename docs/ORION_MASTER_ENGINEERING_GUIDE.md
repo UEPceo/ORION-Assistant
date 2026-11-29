@@ -104,6 +104,14 @@ Documentación técnica:
 
 ## 4. Voz, modelos e inferencia local
 
+### Estado de estabilización (29-11-2026)
+
+- La fase 0.8.2 de fiabilidad de AudioTrack se fusionó mediante PR #28. Incluye escrituras PCM completas con tratamiento de parciales/errores, serialización de operaciones, drenaje del buffer con timeout y protección de sesiones por generación.
+- CI en el commit `51b8cb1479fd0adfbae626f1058e8ef33bf75f75`: Unit/Robolectric, release R8/JNI y APK debug completados con éxito.
+- La validación en el Samsung Galaxy A17 5G sigue pendiente: diez turnos consecutivos, interrupción/barge-in, audio íntegro, recuperación y diagnóstico exportado. No declarar estabilidad física hasta comprobarlo.
+- PR #97, corrección de cancelación estructurada del flujo de ingeniería, se fusionó en `87f79e5d68df2d5b0262ed7f1255c92a5f8e988a`. Se mantiene el siguiente parche en revisión: PR #98, propagación explícita de `LlmGenerationResult.cancelled` como `CancellationException`.
+
+
 ### Objetivo
 
 Conversación de voz natural, fluida y de baja latencia, con interrupción/barge-in, streaming, cancelación segura y recuperación tras errores. La respuesta textual debe conservarse aunque falle TTS o el dispositivo de audio.
