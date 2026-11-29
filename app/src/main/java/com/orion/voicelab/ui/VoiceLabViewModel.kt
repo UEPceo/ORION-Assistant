@@ -489,7 +489,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 delay(750L)
                 val snapshot = runCatching { DeviceMetrics.snapshot(appContext, appContext.filesDir) }
                     .getOrNull() ?: return@launch
-                val callActive = conversationEngine.isCallActive() || engine.isRunning
+                val callActive = conversationEngine.isBusy() || engine.isRunning
                 val inferenceActive = languageModel.isGenerating
                 val anyModelLoaded = speechRecognizer.isLoaded() ||
                     languageModel.isLoaded() || speechSynthesizer.isLoaded()
