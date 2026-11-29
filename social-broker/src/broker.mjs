@@ -1,0 +1,342 @@
+import { encryptJson, decryptJson, randomToken, sha256, constantTimeEqual } from "./crypto.mjs";
+
+const MAX_CODE_AGE_MS = 5 * 60 * 1000;
+const MAX_APP_CODE_AGE_MS = 60 * 1000;
+const MAX_ACCESS_TOKEN_LIFETIME_MS = 24 * 60 * 60 * 1000;
+const SAFE_PROVIDER_ERRORS = new Set(["invalid_grant", "invalid_scope", "access_denied", "unauthorized_client"]);
+
+export class BrokerError extends Error {
+  constructor(code, message, status = 400) {
+    super(message);
+    this.name = "BrokerError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+/**
+ * Repository contract is intentionally explicit so production must inject durable,
+ * transactional storage. Memory storage is only for tests and local simulations.
+ */
+export class MemoryBrokerRepository {
+  transactions = new Map();
+  accounts = new Map();
+  appCodes = new Map();
+  sessions = new Map();
+  publishApprovals = new Map();
+  publishReceipts = new Map();
+
+  async createTransaction(value) { this.transactions.set(value.stateHash, structuredClone(value)); }
+  async consumeTransaction(stateHash) {
+    const value = this.transactions.get(stateHash);
+    this.transactions.delete(stateHash);
+    return value ? structuredClone(value) : null;
+  }
+  async saveAccount(value) { this.accounts.set(value.id, structuredClone(value)); }
+  async getAccount(id, ownerId) {
+    const value = this.accounts.get(id);
+    return value && value.ownerId === ownerId ? structuredClone(value) : null;
+  }
+  async listAccounts(ownerId) {
+    return [...this.accounts.values()].filter(x => x.ownerId === ownerId).map(({ encryptedTokens, ...x }) => structuredClone(x));
+  }
+  async deleteAccount(id, ownerId) {
+    const value = this.accounts.get(id);
+    if (!value || value.ownerId !== ownerId) return false;
+    this.accounts.delete(id);
+    return true;
+  }
+  async createAppCode(value) { this.appCodes.set(value.codeHash, structuredClone(value)); }
+  async consumeAppCode(codeHash) {
+    const value = this.appCodes.get(codeHash);
+    this.appCodes.delete(codeHash);
+    return value ? structuredClone(value) : null;
+  }
+  async createSession(value) { this.sessions.set(value.tokenHash, structuredClone(value)); }
+  async getSession(tokenHash) {
+    const value = this.sessions.get(tokenHash);
+    return value ? structuredClone(value) : null;
+  }
+  async revokeSession(tokenHash) { this.sessions.delete(tokenHash); }
+  async saveApproval(value) { this.publishApprovals.set(value.id, structuredClone(value)); }
+  async consumeApproval(id) {
+    const value = this.publishApprovals.get(id);
+    this.publishApprovals.delete(id);
+    return value ? structuredClone(value) : null;
+  }
+  async saveReceipt(key, value) { this.publishReceipts.set(key, structuredClone(value)); }
+  async getReceipt(key) {
+    const value = this.publishReceipts.get(key);
+    return value ? structuredClone(value) : null;
+  }
+}
+
+export class SocialOAuthBroker {
+  constructor({
+    repository,
+    providerConfigurations,
+    encryptionKey,
+    fetchImpl = fetch,
+    now = () => Date.now(),
+    appLinkBaseUrl
+  }) {
+    if (!repository) throw new Error("A durable broker repository is required");
+    if (!encryptionKey) throw new Error("TOKEN_ENCRYPTION_KEY is required");
+    if (!appLinkBaseUrl || !isHttps(appLinkBaseUrl)) throw new Error("A verified HTTPS app link base URL is required");
+    this.repository = repository;
+    this.providers = providerConfigurations || {};
+    this.encryptionKey = encryptionKey;
+    this.fetch = fetchImpl;
+    this.now = now;
+    this.appLinkBaseUrl = appLinkBaseUrl.replace(/\/$/, "");
+  }
+
+  async beginConnection({ ownerId, provider, installationId }) {
+    requireIdentity(ownerId, "ownerId");
+    requireIdentity(installationId, "installationId");
+    const config = this.provider(provider);
+    const state = randomToken(32);
+    const codeVerifier = randomToken(48);
+    const expiresAt = this.now() + MAX_CODE_AGE_MS;
+    await this.repository.createTransaction({
+      stateHash: sha256(state),
+      ownerId,
+      provider,
+      installationId,
+      redirectUri: config.redirectUri,
+      codeVerifier,
+      expiresAt,
+      createdAt: this.now()
+    });
+    const url = new URL(config.authorizationEndpoint);
+    const params = {
+      response_type: "code",
+      client_id: config.clientId,
+      redirect_uri: config.redirectUri,
+      scope: config.scopes.join(config.scopeSeparator),
+      state
+    };
+    if (provider === "YOUTUBE") params.access_type = "offline", params.prompt = "consent";
+    if (provider === "INSTAGRAM") params.force_authentication = "1";
+    if (provider === "TIKTOK") {
+      params.client_key = config.clientId;
+      delete params.client_id;
+      params.code_challenge = sha256(codeVerifier);
+      params.code_challenge_method = "S256";
+    } else if (provider === "YOUTUBE") {
+      params.code_challenge = sha256(codeVerifier);
+      params.code_challenge_method = "S256";
+    }
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+    return { provider, authorizationUrl: url.toString(), expiresAt };
+  }
+
+  async completeProviderCallback({ provider, state, code, error }) {
+    if (error) throw new BrokerError("PROVIDER_DENIED", "La autorización fue cancelada o denegada.");
+    if (!state || !code || code.length > 4096) throw new BrokerError("INVALID_CALLBACK", "Respuesta OAuth no válida.");
+    const transaction = await this.repository.consumeTransaction(sha256(state));
+    if (!transaction) throw new BrokerError("INVALID_STATE", "La solicitud OAuth no existe o ya fue utilizada.");
+    if (transaction.provider !== provider) throw new BrokerError("PROVIDER_MISMATCH", "El proveedor no coincide con la solicitud.");
+    if (transaction.expiresAt < this.now()) throw new BrokerError("EXPIRED_STATE", "La solicitud OAuth ha caducado.");
+    const config = this.provider(provider);
+    if (transaction.redirectUri !== config.redirectUri) throw new BrokerError("REDIRECT_MISMATCH", "La URI de retorno no coincide.");
+    const tokens = await this.exchangeAuthorizationCode(config, code, transaction.codeVerifier);
+    const identity = await this.fetchIdentity(config, tokens.access_token);
+    if (!identity?.id) throw new BrokerError("IDENTITY_MISSING", "El proveedor no devolvió una identidad válida.", 502);
+
+    const accountId = randomToken(24);
+    const expiresIn = boundedSeconds(tokens.expires_in, MAX_ACCESS_TOKEN_LIFETIME_MS / 1000);
+    const refreshExpiresIn = boundedSeconds(tokens.refresh_expires_in, 180 * 24 * 60 * 60);
+    const account = {
+      id: accountId,
+      ownerId: transaction.ownerId,
+      installationId: transaction.installationId,
+      provider,
+      providerAccountId: String(identity.id),
+      displayName: String(identity.name || identity.username || identity.title || identity.id).slice(0, 160),
+      scopes: String(tokens.scope || config.scopes.join(config.scopeSeparator)).split(/[ ,]+/).filter(Boolean),
+      encryptedTokens: encryptJson({
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token || null,
+        tokenType: tokens.token_type || "Bearer",
+        accessExpiresAt: this.now() + expiresIn * 1000,
+        refreshExpiresAt: tokens.refresh_token ? this.now() + refreshExpiresIn * 1000 : null
+      }, this.encryptionKey),
+      createdAt: this.now(),
+      updatedAt: this.now()
+    };
+    await this.repository.saveAccount(account);
+
+    const appCode = randomToken(32);
+    await this.repository.createAppCode({
+      codeHash: sha256(appCode),
+      ownerId: transaction.ownerId,
+      installationId: transaction.installationId,
+      accountId,
+      expiresAt: this.now() + MAX_APP_CODE_AGE_MS
+    });
+    const returnUrl = new URL(`${this.appLinkBaseUrl}/social/connected`);
+    returnUrl.searchParams.set("code", appCode);
+    returnUrl.searchParams.set("provider", provider.toLowerCase());
+    return { redirectUrl: returnUrl.toString(), accountId };
+  }
+
+  async exchangeAppCode({ ownerId, installationId, code }) {
+    if (!code || code.length > 256) throw new BrokerError("INVALID_APP_CODE", "Código de conexión no válido.");
+    const value = await this.repository.consumeAppCode(sha256(code));
+    if (!value || value.expiresAt < this.now() || value.ownerId !== ownerId ||
+        value.installationId !== installationId) {
+      throw new BrokerError("INVALID_APP_CODE", "El código de conexión ha caducado o no pertenece a esta instalación.");
+    }
+    const sessionToken = randomToken(32);
+    await this.repository.createSession({
+      tokenHash: sha256(sessionToken),
+      ownerId,
+      installationId,
+      accountId: value.accountId,
+      expiresAt: this.now() + 15 * 60 * 1000
+    });
+    return { sessionToken, expiresIn: 900, accountId: value.accountId };
+  }
+
+  async listAccounts(sessionToken) {
+    const session = await this.requireSession(sessionToken);
+    return this.repository.listAccounts(session.ownerId);
+  }
+
+  async disconnect({ sessionToken, accountId }) {
+    const session = await this.requireSession(sessionToken);
+    const account = await this.repository.getAccount(accountId, session.ownerId);
+    if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
+    const tokens = decryptJson(account.encryptedTokens, this.encryptionKey);
+    await this.revokeProviderToken(account.provider, tokens.accessToken);
+    await this.repository.deleteAccount(accountId, session.ownerId);
+    await this.repository.revokeSession(sha256(sessionToken));
+    return { disconnected: true };
+  }
+
+  async requireSession(sessionToken) {
+    if (!sessionToken || sessionToken.length > 256) throw new BrokerError("UNAUTHORIZED", "Sesión no válida.", 401);
+    const session = await this.repository.getSession(sha256(sessionToken));
+    if (!session || session.expiresAt < this.now()) throw new BrokerError("UNAUTHORIZED", "La sesión ha caducado.", 401);
+    return session;
+  }
+
+  async exchangeAuthorizationCode(config, code, codeVerifier) {
+    const body = new URLSearchParams({
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      code,
+      redirect_uri: config.redirectUri
+    });
+    let endpoint = config.tokenEndpoint;
+    let init;
+    if (config.provider === "FACEBOOK") {
+      const url = new URL(endpoint);
+      url.search = body.toString();
+      url.searchParams.set("grant_type", "authorization_code");
+      endpoint = url.toString();
+      init = { method: "GET", headers: { accept: "application/json" } };
+    } else {
+      body.set("grant_type", "authorization_code");
+      if (config.provider === "TIKTOK") {
+        body.set("client_key", config.clientId);
+        body.delete("client_id");
+        body.set("code_verifier", codeVerifier);
+      } else if (config.provider === "YOUTUBE" && codeVerifier) {
+        body.set("code_verifier", codeVerifier);
+      }
+      if (config.provider === "INSTAGRAM") {
+        body.set("client_id", config.clientId);
+      }
+      init = {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+        body
+      };
+    }
+    const result = await this.requestJson(endpoint, init);
+    if (result.error || !result.access_token) throw providerFailure(result);
+    if (config.provider === "INSTAGRAM" && result.access_token) {
+      const longLivedUrl = new URL("https://graph.instagram.com/access_token");
+      longLivedUrl.search = new URLSearchParams({
+        grant_type: "ig_exchange_token",
+        client_secret: config.clientSecret,
+        access_token: result.access_token
+      }).toString();
+      const longLived = await this.requestJson(longLivedUrl, { method: "GET", headers: { accept: "application/json" } });
+      if (longLived.access_token) return { ...result, ...longLived };
+    }
+    return result;
+  }
+
+  async fetchIdentity(config, accessToken) {
+    const url = new URL(config.profileEndpoint);
+    if (config.provider === "FACEBOOK") {
+      url.searchParams.set("access_token", accessToken);
+    }
+    const result = await this.requestJson(url, {
+      method: "GET",
+      headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" }
+    });
+    if (result.error) throw providerFailure(result);
+    if (config.provider === "YOUTUBE") {
+      const channel = result.items?.[0];
+      return channel ? { id: channel.id, title: channel.snippet?.title } : null;
+    }
+    if (config.provider === "TIKTOK") return result.data?.user
+      ? { id: result.data.user.open_id, name: result.data.user.display_name } : null;
+    return result;
+  }
+
+  async revokeProviderToken(provider, accessToken) {
+    const config = this.provider(provider);
+    if (!config.revokeEndpoint) return;
+    const url = new URL(config.revokeEndpoint);
+    if (provider === "YOUTUBE") url.searchParams.set("token", accessToken);
+    const response = await this.fetch(url, {
+      method: provider === "YOUTUBE" ? "POST" : "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      body: provider === "TIKTOK"
+        ? new URLSearchParams({ client_key: config.clientId, client_secret: config.clientSecret, token: accessToken })
+        : new URLSearchParams({ token: accessToken })
+    });
+    if (!response.ok && response.status !== 400) throw new BrokerError("REVOKE_FAILED", "El proveedor no pudo revocar el acceso.", 502);
+  }
+
+  provider(provider) {
+    const config = this.providers[provider];
+    if (!config) throw new BrokerError("PROVIDER_NOT_CONFIGURED", "El proveedor aún no está configurado.", 503);
+    return config;
+  }
+
+  async requestJson(url, init) {
+    const response = await this.fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(15000) });
+    const body = await response.text();
+    let value;
+    try { value = JSON.parse(body); } catch { throw new BrokerError("PROVIDER_BAD_RESPONSE", "Respuesta no válida del proveedor.", 502); }
+    if (!response.ok) throw providerFailure(value, response.status);
+    return value;
+  }
+}
+
+function providerFailure(value, status = 502) {
+  const rawCode = String(value?.error?.code || value?.error || value?.error_description || "provider_error");
+  const code = SAFE_PROVIDER_ERRORS.has(rawCode) ? rawCode : "provider_error";
+  return new BrokerError("PROVIDER_" + code.toUpperCase(), "El proveedor rechazó la operación de autenticación.", status);
+}
+
+function boundedSeconds(value, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 365 * 24 * 60 * 60) : fallback;
+}
+
+function requireIdentity(value, field) {
+  if (typeof value !== "string" || value.length < 8 || value.length > 160) {
+    throw new BrokerError("INVALID_IDENTITY", `${field} no es válido.`);
+  }
+}
+
+function isHttps(value) {
+  try { return new URL(value).protocol === "https:"; } catch { return false; }
+}
