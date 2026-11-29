@@ -641,16 +641,38 @@ private fun SocialConnectorCard(
             accounts = emptyList()
             status = "No conectado"
         } else {
-            runCatching { api.listAccounts(provider) }
-                .onSuccess { result ->
-                    accounts = result
-                    status = if (result.isEmpty()) "No conectado" else
-                        result.joinToString { it.displayName.ifBlank { provider.name } }
+            runCatching {
+                val result = viewModel.dispatchConnectorAction(
+                    ConnectorAction(
+                        connectorId = provider.connectorId,
+                        operation = "list_accounts",
+                        risk = ConnectorRisk.READ_ONLY
+                    ),
+                    userRequestedExactAction = true
+                )
+                val success = result as? ConnectorResult.Success
+                    ?: throw IllegalStateException((result as? ConnectorResult.Failure)?.safeMessage ?: "No se pudieron consultar las cuentas.")
+                val accountData = org.json.JSONArray(success.externalId ?: "[]")
+                (0 until accountData.length()).map { index ->
+                    val item = accountData.getJSONObject(index)
+                    com.orion.voicelab.connectors.SocialBrokerAccount(
+                        id = item.getString("id"),
+                        provider = provider,
+                        providerAccountId = item.getString("providerAccountId"),
+                        displayName = item.getString("displayName"),
+                        scopes = item.optJSONArray("scopes")?.let { scopes ->
+                            (0 until scopes.length()).map { scopeIndex -> scopes.getString(scopeIndex) }
+                        }.orEmpty()
+                    )
                 }
-                .onFailure {
-                    accounts = emptyList()
-                    status = it.message ?: "No se pudo consultar la conexión."
-                }
+            }.onSuccess { result ->
+                accounts = result
+                status = if (result.isEmpty()) "No conectado" else
+                    result.joinToString { it.displayName.ifBlank { provider.name } }
+            }.onFailure {
+                accounts = emptyList()
+                status = it.message ?: "No se pudo consultar la conexión."
+            }
         }
     }
 
