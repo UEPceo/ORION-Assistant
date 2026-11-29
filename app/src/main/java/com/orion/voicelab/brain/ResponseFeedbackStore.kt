@@ -57,6 +57,12 @@ object ResponseFeedbackStore {
     fun feedbackFor(context: Context, turnId: String): Boolean? =
         readEntries(context).lastOrNull { it.turnId == turnId }?.helpful
 
+    @Synchronized
+    fun clear(context: Context) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(KEY_ENTRIES).apply()
+    }
+
     fun snapshot(context: Context, nowMs: Long = System.currentTimeMillis()): UsageFeedbackSnapshot {
         val recent = readEntries(context).filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }
         val helpful = recent.count { it.helpful }
