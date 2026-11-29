@@ -2512,6 +2512,7 @@ class VoiceLabUnitTest {
         val firstCommitted = CompletableDeferred<String>()
         val secondCommitted = CompletableDeferred<String>()
         val committedCount = AtomicInteger(0)
+        val diagnosticStages = CopyOnWriteArrayList<String>()
 
         engine.attachCallbacks(object : ConversationEngine.Callbacks {
             override fun onStateChanged(state: ConversationState, statusText: String) {
@@ -2533,6 +2534,9 @@ class VoiceLabUnitTest {
             override fun onStreamingText(text: String) {}
             override fun onTelemetryUpdated(telemetry: CallTelemetry) {}
             override fun onModelsInRamChanged(loaded: Boolean) {}
+            override fun onTurnDiagnostic(turnId: Long, stage: String, detail: String) {
+                diagnosticStages.add(stage)
+            }
             override fun onCallEnded() {}
         })
 
@@ -2553,6 +2557,11 @@ class VoiceLabUnitTest {
         fakeInput.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
         assertTrue(secondCommitted.awaitWithTimeout(15_000L).contains("listo para ayudarte"))
         assertEquals(1, fakeLlm.generateCount.get())
+        // Both consecutive turns must traverse the complete pipeline and return to listening.
+        assertTrue(diagnosticStages.count { it == "turn_started" } >= 2)
+        assertTrue(diagnosticStages.count { it == "asr_completed" } >= 2)
+        assertTrue(diagnosticStages.count { it == "assistant_commit_completed" } >= 2)
+        assertTrue(diagnosticStages.count { it == "listening_resumed" } >= 2)
 
         engine.shutdown()
     }
