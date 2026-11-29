@@ -44,7 +44,7 @@ class OrionVoiceDiagnosticPrivacyTest {
                 "source=phone_number"
         )
 
-        assertEquals("source=VOICE_RECOGNITION audio_ms=250", safe)
+        assertEquals("source=VOICE_RECOGNITION decode_ms=12 audio_ms=250", safe)
     }
     @Test
     fun allowsCorrelatedConversationStagesWithoutPersistingTranscriptOrErrorText() {
