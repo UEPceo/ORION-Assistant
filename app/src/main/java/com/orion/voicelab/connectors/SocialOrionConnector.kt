@@ -70,13 +70,9 @@ class SocialOrionConnector(
                         return ConnectorResult.NeedsUserInput("Indica la cuenta y el contenido JSON que debe prepararse.")
                     }
                     val preview = api.createPublishPreview(provider, accountId, JSONObject(rawContent))
-                    val handoff = JSONObject()
-                        .put("draftId", preview.getString("draftId"))
-                        .put("contentHash", preview.getString("contentHash"))
-                        .toString()
                     ConnectorResult.Success(
                         "Vista previa preparada para " + preview.optString("destination") + ". Revisa el contenido antes de aprobar.",
-                        handoff
+                        preview.toString()
                     )
                 }
                 "approve_publish" -> {
@@ -99,13 +95,13 @@ class SocialOrionConnector(
                         "UNKNOWN" -> "Resultado incierto en " + provider.name + ". No se reintentará automáticamente."
                         else -> "La plataforma no ha confirmado la publicación en " + provider.name + "."
                     }
-                    ConnectorResult.Success(summary, receipt.optString("idempotencyKey").ifBlank { receipt.optString("externalId") })
+                    ConnectorResult.Success(summary, receipt.toString())
                 }
                 "get_publish_status" -> {
                     val key = action.arguments["idempotency_key"].orEmpty()
                     if (key.isBlank()) return ConnectorResult.NeedsUserInput("Indica el identificador de la publicación.")
                     val receipt = api.getPublishStatus(provider, key)
-                    ConnectorResult.Success("Estado de publicación en " + provider.name + ": " + receipt.optString("status") + ".", receipt.optString("externalId"))
+                    ConnectorResult.Success("Estado de publicación en " + provider.name + ": " + receipt.optString("status") + ".", receipt.toString())
                 }
                 "disconnect_account" -> {
                     val accountId = action.arguments["account_id"].orEmpty()
