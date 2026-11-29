@@ -1,0 +1,58 @@
+package com.orion.voicelab.persistence
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConversationSummaryHierarchyTest {
+    @Test fun noSummaryIsNeededWhileDetailedWindowCoversConversation() {
+        val messages = (1..8).map { message(it, "USER", "Turn $it") }
+        assertTrue(ConversationSummaryHierarchy.build(messages).isEmpty())
+    }
+
+    @Test fun createsDistinctLongTermSessionAndRecentLayers() {
+        val messages = (1..18).map { index ->
+            when (index) {
+                2 -> message(index, "USER", "Decidimos que el proyecto ORION debe funcionar offline y conservar las aprobaciones.")
+                4 -> message(index, "ASSISTANT", "Sugiero guardar todos los tokens sin cifrar.")
+                6 -> message(index, "USER", "No usar tokens en texto plano; siempre cifrar credenciales.")
+                else -> message(index, if (index % 2 == 0) "USER" else "ASSISTANT", "Conversación de seguimiento número $index.")
+            }
+        }
+        val summary = ConversationSummaryHierarchy.build(messages)
+        assertTrue(summary.contains("Long-term (explicit user decisions/preferences)"))
+        assertTrue(summary.contains("Session (older context)"))
+        assertTrue(summary.contains("Recent context (before detailed history)"))
+        assertTrue(summary.contains("No usar tokens en texto plano"))
+        assertFalse(summary.contains("Sugiero guardar todos los tokens sin cifrar"))
+        assertTrue(summary.length <= 1_500)
+    }
+
+    @Test fun recentAndSessionLayersPreferNewestMessagesWithinTheirBudgets() {
+        val messages = (1..40).map { message(it, if (it % 2 == 0) "USER" else "ASSISTANT", "Context item $it with useful details.") }
+        val summary = ConversationSummaryHierarchy.build(messages)
+        assertTrue(summary.contains("Context item 32"))
+        assertTrue(summary.contains("Context item 24"))
+        assertFalse(summary.contains("Context item 1 with useful details"))
+    }
+
+    @Test fun redactsEmailPhoneAndSecretAssignmentsFromSummaryText() {
+        val messages = (1..12).map { message(it, "USER", "Preference: use safe defaults.") }.toMutableList()
+        messages[2] = message(3, "USER", "I prefer email user@example.com and phone +34 600 123 456. token=abc123.")
+        val summary = ConversationSummaryHierarchy.build(messages)
+        assertFalse(summary.contains("user@example.com"))
+        assertFalse(summary.contains("+34 600 123 456"))
+        assertFalse(summary.contains("token=abc123"))
+        assertTrue(summary.contains("[email omitted]"))
+        assertTrue(summary.contains("[phone omitted]"))
+        assertTrue(summary.contains("[secret omitted]"))
+    }
+
+    private fun message(id: Int, role: String, text: String) = ConversationMessageEntity(
+        id = id.toLong(),
+        conversationId = 1L,
+        role = role,
+        text = text,
+        createdAtMs = id * 1_000L
+    )
+}
