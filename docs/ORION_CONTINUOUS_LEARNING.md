@@ -16,11 +16,11 @@ No reentrena automáticamente pesos del LLM. Mejora el corpus recuperable, manti
 - No se incorpora automáticamente correo, conversaciones ni información privada. Pegar un enlace o hacer una pregunta no activa el aprendizaje: exige una orden explícita.
 
 ## Mejora de respuestas basada en uso (primer nivel)
-- Cada respuesta completada puede recibir una valoración explícita «Sí/No útil» en su tarjeta. Si se marca como no útil, el usuario puede indicar el motivo: inexactitud, falta de contexto, extensión, brevedad, lentitud u otro.
+- Cada conversación puede recibir una valoración explícita «Sí/No útil» desde su ficha en el historial; la pantalla de Contactos y llamada a ORION permanece sin cambios. Si se marca como no útil, el usuario puede indicar el motivo: inexactitud, falta de contexto, extensión, brevedad, lentitud u otro.
 - Las valoraciones se guardan únicamente en almacenamiento privado local; se limita el histórico a 100 registros y 30 días.
 - No se almacenan prompts, texto de respuesta, transcripciones, nombres, contactos ni fuentes en este registro.
 - El usuario puede valorar de nuevo la misma respuesta; se actualiza el registro en vez de contar dos veces.
-- El panel de mejora supervisada muestra el volumen, la proporción de valoraciones útiles y los motivos negativos más frecuentes. Solo genera una propuesta cuando hay al menos diez valoraciones y la tasa útil cae por debajo del 65%; los motivos sirven para priorizar la investigación.
+- El panel de mejora supervisada muestra el volumen, la proporción de valoraciones útiles de conversaciones y los motivos negativos más frecuentes. Solo genera una propuesta cuando hay al menos diez valoraciones y la tasa útil cae por debajo del 65%; los motivos sirven para priorizar la investigación.
 - La propuesta pide revisar causas con el usuario y crear pruebas de regresión sin incorporar texto personal ni entrenar pesos.
 - Las métricas son señales de experiencia, no medidas de verdad factual. Una valoración positiva no demuestra exactitud; una negativa no identifica por sí sola la causa.
 - Próxima fase: segmentar señales por tipo de tarea, perfil de modelo, latencia y resultado verificado, con consentimiento y minimización de datos; mantener conjuntos de evaluación independientes de los datos de uso.
