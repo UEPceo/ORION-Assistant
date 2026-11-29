@@ -66,8 +66,8 @@ object InferenceBackendProbe {
         }.isSuccess
         return report(
             InferenceBackendSnapshot(
-                socManufacturer = Build.SOC_MANUFACTURER.orEmpty(),
-                socModel = Build.SOC_MODEL.orEmpty(),
+                socManufacturer = (Build.MANUFACTURER + " " + Build.HARDWARE).trim(),
+                socModel = Build.MODEL.orEmpty(),
                 vulkanFeatureVersion = vulkanVersion,
                 nativeLibraries = nativeLibraries,
                 systemOpenClLibraryFound = openClSystemLibrary,
@@ -85,7 +85,8 @@ object InferenceBackendProbe {
         val hasVulkanHardware = snapshot.vulkanFeatureVersion != null && snapshot.vulkanFeatureVersion > 0
         val hasOpenClHardware = snapshot.systemOpenClLibraryFound
         val hasQualcommSoc = snapshot.socManufacturer.contains("qualcomm", ignoreCase = true) ||
-            snapshot.socManufacturer.contains("qcom", ignoreCase = true)
+            snapshot.socManufacturer.contains("qcom", ignoreCase = true) ||
+            snapshot.socModel.contains("snapdragon", ignoreCase = true)
         val capabilities = listOf(
             InferenceBackendCapability(
                 name = "llama.cpp CPU",
