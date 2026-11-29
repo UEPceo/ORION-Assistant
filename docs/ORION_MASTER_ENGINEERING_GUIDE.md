@@ -345,37 +345,42 @@ Orden orientativo, revisable según fallos reales:
 
 No abrir demasiadas ramas que compitan por el mismo archivo o generen CI redundante. Agrupar cambios compatibles y mantener una única fuente de verdad por módulo.
 
-## 17. Estado del trabajo abierto al 29-11-2026
+## 17. Estado del trabajo al 29-11-2026
 
-El estado cambia continuamente; consultar GitHub antes de continuar. La siguiente fotografía recoge el trabajo iniciado en esta revisión. Las ramas apiladas deben integrarse en orden de dependencia y solo tras revisar todos los checks del HEAD actual.
+Estado histórico de esta revisión. Consultar GitHub y los checks del HEAD actual antes de integrar; las ramas apiladas deben fusionarse en orden de dependencia.
 
 ### Conectores sociales
 
 - **PR #73:** bootstrap OAuth nativo: state aleatorio, PKCE donde se admite, validación HTTPS/App Link, expiración y callback de un solo uso. Abierto.
-- **PR #74:** broker OAuth y publicación server-side. CI completado correctamente en SHA `a14574c5c88874dc621c325623b50e04421d356b`. Abierto.
-- **PR #79:** corrige la consulta de cuenta en desconexión para incluir el identificador de instalación exigido por PostgreSQL. Todos los checks observados completados correctamente. Abierto.
-- **PR #80:** vincula las sesiones breves al proveedor de la cuenta ancla y bloquea acceso cruzado entre Instagram, TikTok, YouTube y Facebook. Todos los checks observados completados correctamente. Abierto.
-- **PR #81:** completa campos de TikTok Direct Post para contenido de marca, negocio propio y declaración de contenido generado/modificado con IA. Todos los checks observados completados correctamente. Abierto.
-- **PR #82:** registra adaptadores sociales en ConnectorRegistry/Dispatcher, aplica allowlists, confirma acciones de escritura y permite al planificador solo lecturas seguras. Todos los checks observados completados correctamente. Abierto.
-- **PR #83:** enruta la publicación y desconexión de la UI por ConnectorDispatcher; añade confirmación para desconectar. Todos los checks observados completados correctamente. Abierto.
-- **Pendiente de producción:** credenciales y revisión de cada plataforma, base de datos dedicada, host HTTPS, callbacks, App Links de firma Play, despliegue autorizado y E2E con cuentas reales. Ninguna cuenta social se ha autenticado ni se ha publicado contenido desde esta fase.
+- **PR #74:** broker OAuth y publicación server-side. CI completado correctamente; PR sigue en borrador.
+- **PR #79:** corrige la consulta de cuenta en desconexión para incluir el identificador de instalación exigido por PostgreSQL. CI verde.
+- **PR #80:** vincula las sesiones breves al proveedor de la cuenta ancla y bloquea acceso cruzado entre Instagram, TikTok, YouTube y Facebook. CI verde.
+- **PR #81:** completa campos de TikTok Direct Post para contenido de marca, negocio propio y declaración de contenido generado/modificado con IA. CI verde.
+- **PR #82:** registra adaptadores sociales en ConnectorRegistry/Dispatcher, aplica allowlists, confirma acciones de escritura y permite al planificador solo lecturas seguras. CI verde.
+- **PR #83:** enruta vista previa, aprobación, publicación, estado y desconexión por ConnectorDispatcher; añade confirmación para desconectar. CI verde.
+- **PR #86:** añade entorno local Docker Compose para PostgreSQL y broker, con puertos loopback, secretos locales ignorados y sin recursos cloud. CI verde; no se iniciaron contenedores.
+- **PR #87:** corrige el scope de Instagram Login a `instagram_business_content_publishing` y añade pruebas. CI verde.
+- **PR #88:** valida que `ORION_SOCIAL_BROKER_BASE_URL` sea un origen HTTPS sin path/query/fragment, coherente con el cliente Android. CI verde.
+- **PR #89:** enruta también la lectura/listado de cuentas sociales por ConnectorDispatcher y entrega metadatos estructurados sin tokens. CI pendiente en el último HEAD.
+- **Pendiente de producción:** credenciales y revisión de cada plataforma, base de datos dedicada, host HTTPS, callbacks, App Links de firma Play, despliegue autorizado y E2E con cuentas reales. Instagram/Facebook no declaran revocación remota del grant en los adaptadores actuales; el cierre local de sesión no debe confundirse con revocar el permiso en la plataforma. Ninguna cuenta social se ha autenticado ni se ha publicado contenido desde esta fase.
 
 ### Memoria, conocimiento y capacidades creativas
 
-- **PR #75:** razonamiento crítico y política Vercel; endurecido con permisos de mutación ligados a operación/argumentos y consumo único. En la última consulta, checks aislados pasaron; APK debug y quality seguían pendientes.
-- **PR #76:** estrategia de marketing y routing con evidencia fresca. CI del HEAD base completado; **PR #85** añade precedencia para analítica de contenido y un prompt especializado. CI de PR #85 en curso en la última consulta.
-- **PR #77:** amplía asociaciones del grafo conceptual para negocio, IA y multimedia.
-- **PR #84:** integra el grafo en el ranking del corpus local, reconoce conceptos compuestos como “redes neuronales” y aplica un impulso débil limitado a 0,06. Mantiene filtros de dominio/jurisdicción y no eleva autoridad de fuentes. APK debug e isolated checks pasaron; quality seguía en curso.
-- **PR #78:** incorpora este documento maestro. CI del HEAD observado completado correctamente.
+- **PR #75:** razonamiento crítico y política Vercel; los cambios mutables requieren permiso de un solo uso ligado al nombre exacto de operación y al hash de todos los argumentos, caducidad de dos minutos y confirmación adicional. CI verde en el último HEAD; PR sigue en borrador.
+- **PR #76:** estrategia de marketing y routing con evidencia fresca. CI verde; PR en borrador.
+- **PR #77:** amplía asociaciones del grafo conceptual para negocio, IA y multimedia. CI verde; PR en borrador.
+- **PR #84:** integra el grafo en el ranking del corpus local, reconoce conceptos compuestos como “redes neuronales” y aplica un impulso débil limitado a 0,06. Mantiene filtros de dominio/jurisdicción y no eleva autoridad de fuentes. CI verde.
+- **PR #85:** prioriza solicitudes explícitas de analítica de contenido sobre estrategia genérica y añade un prompt de medición con denominadores, atribución y experimentos. CI verde.
+- **PR #78:** documento maestro de ingeniería incorporado a `main`.
 
 ### Ingeniería y continuidad
 
-- **PR #3:** recuperación de logs y reparación guiada de CI; sigue pendiente de validación integral.
+- **PR #3:** recuperación de logs y reparación guiada de CI; sigue pendiente. Un HEAD anterior presentó fallos en pruebas de tareas/telefonía; requiere actualizar/revisar la rama frente a main y volver a validar.
 - **PR #72:** integración DOM de PescaIA en el planificador, fusionada; verificación real en dispositivo todavía pendiente.
 - **PR #66–#68:** mejoras de recuperación episódica, presupuesto adaptativo por RAM y resolución anafórica, fusionadas según el historial de trabajo.
 - **Vercel:** acceso de inspección de solo lectura autorizado; no se ha creado, modificado, desplegado ni consumido ningún recurso. La prohibición de cambios sigue activa.
 
-Este registro es una fotografía histórica, no una afirmación del estado actual. No fusionar por inferencia: revisar el PR, SHA, todos los checks, diff y autorización aplicable. La existencia de un adaptador o un CI verde no demuestra funcionamiento E2E con proveedores reales.
+Este registro es una fotografía, no una afirmación de funcionamiento E2E. Un adaptador registrado o un CI verde no demuestra autenticación real, publicación ni operación con proveedor. No fusionar por inferencia: revisar el PR, SHA, todos los checks, diff, dependencias y autorización aplicable.
 ## 18. Procedimiento de incorporación para otro ingeniero
 
 Antes de empezar:
