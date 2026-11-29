@@ -81,7 +81,9 @@ class PhoneCallManager(private val context: Context) {
         if (sanitized.isEmpty() || sanitized.none { it.isDigit() }) {
             return CallDispatchResult.Failed("Número de teléfono no válido.")
         }
-        val uri = Uri.fromParts("tel", sanitized, null)
+        // sanitized contains only RFC 3966 dial characters; parsing preserves a leading '+'.
+        // Uri.fromParts would percent-encode it and produce an invalid dial string for some handlers.
+        val uri = Uri.parse("tel:$sanitized")
 
         if (preferDirectCall && hasCallPhonePermission()) {
             return try {
