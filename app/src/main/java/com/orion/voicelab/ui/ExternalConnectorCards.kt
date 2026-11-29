@@ -12,6 +12,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.viewinterop.AndroidView
 
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 
 
 import android.webkit.WebViewClient
@@ -129,6 +130,7 @@ private fun PescaIAEmbeddedBrowser(
     var pageStatus by remember { mutableStateOf("Cargando PescaIA…") }
     var detectedElements by remember { mutableStateOf<Int?>(null) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    val currentWebView by rememberUpdatedState(webView)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -230,7 +232,7 @@ private fun PescaIAEmbeddedBrowser(
 
     DisposableEffect(Unit) {
         onDispose {
-            webView?.apply {
+            currentWebView?.apply {
                 PescaIABrowserSessionRegistry.detach(this)
                 stopLoading()
                 loadUrl("about:blank")
