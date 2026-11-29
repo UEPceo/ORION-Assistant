@@ -219,6 +219,22 @@ interface ConversationDao {
         offset: Int
     ): List<ConversationEpisodeRow>
 
+    @Query("""
+        SELECT m.conversationId AS conversationId, c.title AS conversationTitle,
+            m.role AS role, m.text AS text, m.createdAtMs AS createdAtMs
+        FROM conversation_messages m
+        INNER JOIN conversations c ON c.id = m.conversationId
+        WHERE m.conversationId != :excludedConversationId
+          AND length(trim(m.text)) >= 12
+        ORDER BY m.createdAtMs ASC, m.id ASC
+        LIMIT :limit OFFSET :offset
+    """)
+    suspend fun getOldestHistoricalEpisodeMessages(
+        excludedConversationId: Long,
+        limit: Int,
+        offset: Int
+    ): List<ConversationEpisodeRow>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMessage(entity: ConversationMessageEntity): Long
 }
