@@ -3296,6 +3296,14 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     )
                 }
 
+                override fun onCaptureCapabilities(audioSessionId: Int, aecAvailable: Boolean, nsAvailable: Boolean) {
+                    OrionCrashDiagnostics.recordVoiceEvent(
+                        appContext,
+                        "audio_effect_capabilities",
+                        "source=VOICE_RECOGNITION session_id=$audioSessionId aec_available=$aecAvailable ns_available=$nsAvailable aec_attached=false ns_attached=false"
+                    )
+                }
+
                 override fun onModelsLoaded(loadTimeMs: Long) {
                     val begin = DeviceMetrics.snapshot(appContext, appContext.filesDir)
                     _uiState.update {
