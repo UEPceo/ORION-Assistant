@@ -19,7 +19,7 @@ object ConversationSummaryHierarchy {
         RegexOption.IGNORE_CASE
     )
     private val sensitiveSignal = Regex(
-        "\\b(password|contrase[nñ]a|api.?key|token|dni|n[uú]mero de cuenta|tarjeta|diagn[oó]stico|medicaci[oó]n|salud|pol[ií]tica|religi[oó]n|sexual)\\b",
+        "\\b(dni|n[uú]mero de cuenta|cuenta bancaria|tarjeta|diagn[oó]stico|medicaci[oó]n|salud|pol[ií]tica|religi[oó]n|sexual)\\b",
         RegexOption.IGNORE_CASE
     )
     private val emailPattern = Regex("[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE)
