@@ -1,3 +1,4 @@
+import { readBoundedResponseText } from "./http-utils.mjs";
 import { encryptJson, decryptJson, randomToken, sha256, validateEncryptionKey } from "./crypto.mjs";
 
 const MAX_CODE_AGE_MS = 5 * 60 * 1000;
@@ -468,7 +469,7 @@ export class SocialOAuthBroker {
 
   async requestJson(url, init) {
     const response = await this.fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(15000) });
-    const body = await response.text();
+    const body = await readBoundedResponseText(response, 1024 * 1024);
     let value;
     try { value = JSON.parse(body); } catch { throw new BrokerError("PROVIDER_BAD_RESPONSE", "Respuesta no válida del proveedor.", 502); }
     if (!response.ok) throw providerFailure(value, response.status);
