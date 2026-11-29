@@ -220,3 +220,69 @@ class ConnectorActionGateTest {
         }
     }
 }
+
+
+    @Test
+    fun vercelMutationsAreDeniedWithoutExactOwnerAuthorization() {
+        listOf(ConnectorRisk.REVERSIBLE_WRITE, ConnectorRisk.EXTERNAL_SIDE_EFFECT, ConnectorRisk.DESTRUCTIVE).forEach { risk ->
+            assertEquals(
+                ConnectorAuthorizationDecision.DENY,
+                ConnectorActionGate.evaluate(
+                    ConnectorAction(ConnectorId.VERCEL, "deploy", risk = risk),
+                    userRequestedExactAction = true,
+                    connectorConnected = true
+                )
+            )
+        }
+    }
+
+    @Test
+    fun exactVercelAuthorizationOnlyUnlocksTheConfirmationStep() {
+        assertEquals(
+            ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION,
+            ConnectorActionGate.evaluate(
+                ConnectorAction(ConnectorId.VERCEL, "deploy", risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT),
+                userRequestedExactAction = true,
+                connectorConnected = true,
+                vercelMutationAuthorized = VercelChangeAuthorization.isExplicitlyAuthorized(
+                    VercelChangeAuthorization.REQUIRED_PHRASE
+                )
+            )
+        )
+    }
+
+    @Test
+    fun vercelReadOnlyMetadataIsAllowlistedAndUnknownOperationsAreDenied() {
+        assertEquals(
+            ConnectorAuthorizationDecision.ALLOW,
+            ConnectorActionGate.evaluate(
+                ConnectorAction(ConnectorId.VERCEL, "list_projects", risk = ConnectorRisk.READ_ONLY),
+                userRequestedExactAction = true,
+                connectorConnected = true
+            )
+        )
+        assertEquals(
+            ConnectorAuthorizationDecision.DENY,
+            ConnectorActionGate.evaluate(
+                ConnectorAction(ConnectorId.VERCEL, "get_environment_secret_values", risk = ConnectorRisk.READ_ONLY),
+                userRequestedExactAction = true,
+                connectorConnected = true
+            )
+        )
+    }
+
+    @Test
+    fun vercelAuthorizationPhraseMustBeTheEntireUnmodifiedUserMessage() {
+        assertEquals(
+            true,
+            VercelChangeAuthorization.isExplicitlyAuthorized("Cambio autorizado por Eduardo alamo García")
+        )
+        assertEquals(
+            false,
+            VercelChangeAuthorization.isExplicitlyAuthorized("Por favor: Cambio autorizado por Eduardo alamo García")
+        )
+        assertEquals(
+            false,
+            VercelChangeAuthorization.isExplicitlyAuthorized("Cambio autorizado por Eduardo Álamo García")
+        )
+    }
