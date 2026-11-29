@@ -14,7 +14,11 @@ enum class ConnectorAuthorizationDecision {
 object ConnectorActionGate {
     private val writeOperationsByConnector = mapOf(
         ConnectorId.GITHUB to setOf("create_branch", "commit_changes", "create_pull_request"),
-        ConnectorId.PESCAIA to setOf("click", "fill", "select", "submit")
+        ConnectorId.PESCAIA to setOf("click", "fill", "select", "submit"),
+        ConnectorId.INSTAGRAM to setOf("create_publish_preview", "approve_publish"),
+        ConnectorId.TIKTOK to setOf("create_publish_preview", "approve_publish"),
+        ConnectorId.YOUTUBE to setOf("create_publish_preview", "approve_publish"),
+        ConnectorId.FACEBOOK to setOf("create_publish_preview", "approve_publish")
     )
 
     private val readOnlyOperationsByConnector = mapOf(
@@ -25,6 +29,10 @@ object ConnectorActionGate {
         ),
         ConnectorId.GOOGLE_MAPS to setOf("search_place", "navigate"),
         ConnectorId.PESCAIA to setOf("search_public", "inspect", "scroll"),
+        ConnectorId.INSTAGRAM to setOf("list_accounts", "get_publish_status"),
+        ConnectorId.TIKTOK to setOf("list_accounts", "get_publish_status"),
+        ConnectorId.YOUTUBE to setOf("list_accounts", "get_publish_status"),
+        ConnectorId.FACEBOOK to setOf("list_accounts", "get_publish_status"),
         ConnectorId.VERCEL to setOf("list_projects", "get_project_metadata", "list_deployments", "get_deployment_metadata")
     )
 
