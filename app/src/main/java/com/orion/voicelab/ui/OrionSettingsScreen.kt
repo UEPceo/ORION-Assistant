@@ -901,7 +901,8 @@ private fun ComfyUiConfigurationSection(context: android.content.Context) {
         Text("Opcional: asigna el nodo de frames para adaptar la duración solicitada. Sin él, la duración depende del workflow.",style=MaterialTheme.typography.bodySmall)
         Text(if(videoWorkflow.isBlank()) "No se ha importado workflow de vídeo." else "Workflow de vídeo importado (${videoWorkflow.length} caracteres).",style=MaterialTheme.typography.bodySmall)
         Button(onClick={
-            runCatching {
+            scope.launch {
+                runCatching {
                 if(endpoint.isNotBlank()) ComfyUiEndpointConfig(endpoint).normalizedBaseUrl()
                 if(imageWorkflow.isNotBlank()) ComfyUiWorkflowTemplate(imageWorkflow,imageNode,negativePromptNodeId=imageNegativeNode.ifBlank { null },dimensionNodeId=imageDimensionNode.ifBlank { null },referenceImageNodeIds=imageReferenceNodes.split(",").map { it.trim() }.filter { it.isNotBlank() }).build(MediaGenerationRequest("ORION validation prompt","", "1:1"))
                 if(videoWorkflow.isNotBlank()) ComfyUiWorkflowTemplate(videoWorkflow,videoNode,negativePromptNodeId=videoNegativeNode.ifBlank { null },dimensionNodeId=videoDimensionNode.ifBlank { null },referenceImageNodeIds=videoReferenceNodes.split(",").map { it.trim() }.filter { it.isNotBlank() },durationNodeId=videoDurationNode.ifBlank { null },durationInput=videoDurationInput.ifBlank { "length" },framesPerSecond=videoFps.toIntOrNull() ?: 16).build(MediaGenerationRequest("ORION validation prompt","", "16:9",5))
@@ -911,7 +912,8 @@ private fun ComfyUiConfigurationSection(context: android.content.Context) {
                     .putString("video_workflow",videoWorkflow).putString("video_model_label",videoModelLabel.trim()).putString("video_prompt_node",videoNode.trim())
                     .putString("video_negative_node",videoNegativeNode.trim()).putString("video_dimension_node",videoDimensionNode.trim()).putString("video_reference_nodes",videoReferenceNodes.trim()).putString("video_duration_node",videoDurationNode.trim()).putString("video_duration_input",videoDurationInput.trim()).putString("video_fps",videoFps.trim()).apply()
                 message="Configuración guardada. El endpoint no ejecuta nada hasta que ORION autorice la operación."
-            }.onFailure { message="No se guardó: ${it.message ?: "configuración inválida"}" }
+                }.onFailure { message="No se guardó: ${it.message ?: "configuración inválida"}" }
+            }
         },enabled=storedBearerToken!=null,modifier=Modifier.fillMaxWidth()) { Text("Validar y guardar") }
         Text(message,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
 
