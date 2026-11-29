@@ -66,10 +66,13 @@ class ConnectorDispatcher(
     private fun confirmationPrompt(action: ConnectorAction): String {
         val safeArguments = action.arguments.entries
             .filterNot { (key, _) ->
-                key.contains("token", ignoreCase = true) ||
-                    key.contains("secret", ignoreCase = true) ||
-                    key.contains("password", ignoreCase = true) ||
-                    key.contains("authorization", ignoreCase = true)
+                val normalized = key.lowercase()
+                listOf("token", "secret", "password", "authorization", "credential", "private", "api_key")
+                    .any(normalized::contains) ||
+                    normalized == "value" ||
+                    normalized.endsWith("_value") ||
+                    normalized == "payload" ||
+                    normalized == "body"
             }
             .take(5)
             .joinToString("; ") { (key, value) -> "$key=${value.take(160)}" }
