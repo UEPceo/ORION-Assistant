@@ -112,7 +112,28 @@ class SupervisedImprovementPlannerTest {
         assertEquals(ImprovementEvidenceKind.USER_FEEDBACK, proposal.evidenceKind)
         assertEquals(ImprovementPriority.MEDIUM, proposal.priority)
         assertTrue(proposal.requiresHumanApproval)
-        assertTrue(proposal.recommendedTask.contains("No reutilizar el texto"))
+        assertTrue(proposal.recommendedTask.contains("No reutilizar texto"))
+    }
+
+    @Test
+    fun plannerSurfacesDominantNegativeFeedbackReasons() {
+        val feedback = UsageFeedbackSnapshot(
+            sampleCount = 20,
+            helpfulCount = 8,
+            unhelpfulCount = 12,
+            helpfulRate = 0.4,
+            averageResponseDurationMs = 1_200L,
+            reasonCounts = mapOf(
+                ResponseFeedbackReason.MISSING_CONTEXT to 7,
+                ResponseFeedbackReason.TOO_LONG to 3
+            )
+        )
+        val proposal = SupervisedImprovementPlanner.propose(
+            evaluation = CapabilityEvaluator.evaluate(emptyMap()),
+            usageFeedback = feedback
+        ).single { it.id == "usage-feedback:response-quality" }
+        assertTrue(proposal.evidence.contains("Faltó contexto: 7"))
+        assertTrue(proposal.recommendedTask.contains("Faltó contexto: 7"))
     }
 
     @Test
