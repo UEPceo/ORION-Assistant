@@ -128,10 +128,18 @@ object OrionCrashDiagnostics {
 
     /** Records allowlisted voice metrics only; transcript text and audio samples are never stored. */
     fun recordVoiceEvent(context: Context, event: String, details: String = "") {
-        val safeEvent = event.take(80).replace(Regex("[^a-zA-Z0-9_.-]"), "_")
+        val safeEvent = sanitizeVoiceEventName(event)
         val safeDetails = sanitizeVoiceEventDetails(details)
         record(context.applicationContext, "VOICE", "event=$safeEvent $safeDetails".trim())
     }
+
+    internal fun sanitizeVoiceEventName(event: String): String =
+        event.takeIf {
+            it in setOf(
+                "model_load", "audio_effect_capabilities", "capture_started",
+                "transcript_ready", "capture_stopped", "asr_error"
+            )
+        } ?: "other"
 
     internal fun sanitizeVoiceEventDetails(details: String): String {
         val allowedKeys = setOf(
