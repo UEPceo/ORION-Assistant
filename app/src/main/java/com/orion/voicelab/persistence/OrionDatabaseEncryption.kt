@@ -91,6 +91,7 @@ internal object OrionDatabaseEncryption {
      * The old file is retained until the encrypted replacement has been fully written and renamed.
      */
     fun encryptLegacyDatabaseIfNeeded(context: Context, passphrase: ByteArray) = synchronized(lock) {
+        require(String(passphrase, Charsets.UTF_8).matches(Regex("[0-9a-f]{64}"))) { "La clave SQLCipher debe ser hexadecimal de 64 caracteres." }
         val database = context.getDatabasePath(DB_NAME)
         val backup = File(database.parentFile, database.name + BACKUP_SUFFIX)
         val temporary = File(database.parentFile, database.name + TEMP_SUFFIX)
