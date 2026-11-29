@@ -67,6 +67,9 @@ internal class PescaIABrowserSession(private val webView: WebView) {
             return ConnectorResult.Failure("Un node_id debe ir acompañado de page_version para evitar actuar sobre un control obsoleto.", false)
         }
         val targetLabel = arguments["target"]?.trim().orEmpty()
+        if (targetLabel.isBlank() && kind != PescaIABrowserInteraction.ActionKind.SCROLL) {
+            return ConnectorResult.NeedsUserInput("Indica la etiqueta visible exacta del control.")
+        }
         val nodeId = when {
             kind == PescaIABrowserInteraction.ActionKind.SCROLL -> null
             explicitNodeId != null -> {
