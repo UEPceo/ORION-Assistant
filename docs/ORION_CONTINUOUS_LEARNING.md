@@ -15,6 +15,13 @@ No reentrena automáticamente pesos del LLM. Mejora el corpus recuperable, manti
 - Gate de publicación conectado a la bandeja de revisión: antes de publicar (verificado o no verificado) ejecuta una suite determinista sobre una vista candidata de solo lectura, compara la recuperación anterior y posterior, exige que el candidato sea recuperable y bloquea cualquier regresión detectada. Mantiene casos de referencia de hasta ocho documentos recientes por dominio (máximo 120), conserva también el caso de la versión anterior cuando se actualiza un documento y muestra puntuación anterior/nueva y motivos del bloqueo. La vista candidata no escribe en el corpus ni en los índices semántico/ONNX. Se puede reintentar tras corregir el documento; la aprobación humana sigue siendo obligatoria.
 - No se incorpora automáticamente correo, conversaciones ni información privada. Pegar un enlace o hacer una pregunta no activa el aprendizaje: exige una orden explícita.
 
+## Adaptación del razonamiento (primer paso implementado)
+- `AdaptiveReasoningPolicy` ajusta instrucciones de respuesta a seis clases de tarea: rápida, estándar, código/razonamiento, investigación, multipaso y experto.
+- Se aplica al prompt de sistema antes de generar tanto localmente como mediante remoto autorizado; la política de routing determina la clase, no cambia el consentimiento ni el destino.
+- Solicita respuestas directas para consultas rápidas, comprobaciones y casos límite para código, fuentes y límites para investigación, fases/dependencias para proyectos, y riesgos/alternativas para análisis experto. No solicita ni expone razonamiento privado.
+- Pruebas unitarias verifican que las instrucciones difieran por clase y que incluyan criterios de comprobación.
+- Pendiente: controles de profundidad del usuario, budgets reales de contexto/tokens y benchmark de calidad/latencia por clase y perfil. Las instrucciones no garantizan por sí solas mayor calidad; medir antes de afirmar mejora.
+
 ## Límites
 - El manifiesto de packs no es crawler universal.
 - No hay entrenamiento de pesos.

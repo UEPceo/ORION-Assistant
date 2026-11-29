@@ -62,6 +62,7 @@ class HybridLanguageModel(
             userText = history.lastOrNull()?.content.orEmpty(),
             remoteConfiguredAndConsented = remoteAllowed
         )
+        val adaptiveSystemPrompt = systemPrompt + "\n\n" + AdaptiveReasoningPolicy.instruction(decision.taskClass)
         val remotePreferred = config.mode == RemoteInferenceSettings.MODE_REMOTE_ONLY ||
             (config.mode == RemoteInferenceSettings.MODE_AUTO && decision.route == InferenceRoute.REMOTE)
         if (remoteAllowed && remotePreferred) {
@@ -72,7 +73,7 @@ class HybridLanguageModel(
             )
             activeRemoteClient = client
             try {
-                val result = client.generate(systemPrompt, history)
+                val result = client.generate(adaptiveSystemPrompt, history)
                 if (!result.cancelled) onToken(result.text)
                 return result
             } catch (cancelled: CancellationException) {
@@ -93,6 +94,6 @@ class HybridLanguageModel(
         check(!remoteOnlyRequested()) {
             "El modo remoto requiere un endpoint configurado y autorización para compartir contexto."
         }
-        return local.generateReply(systemPrompt, history, onToken)
+        return local.generateReply(adaptiveSystemPrompt, history, onToken)
     }
 }

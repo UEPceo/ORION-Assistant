@@ -1,5 +1,8 @@
 package com.orion.voicelab.llm
 
+import java.text.Normalizer
+import java.util.Locale
+
 enum class InferenceRoute { LOCAL, REMOTE }
 enum class InferenceTaskClass { QUICK, STANDARD, CODE_OR_REASONING, DEEP_RESEARCH, LONG_MULTI_STEP, EXPERT_ANALYSIS }
 
@@ -12,7 +15,7 @@ data class InferenceRouteDecision(
 /** Deterministic routing: ordinary turns stay on-device; remote is reserved for work beyond the local tier. */
 object InferenceRoutingPolicy {
     fun decide(localProfileId: String, userText: String, remoteConfiguredAndConsented: Boolean): InferenceRouteDecision {
-        val text = userText.trim().lowercase()
+        val text = normalize(userText.trim())
         val words = text.split(Regex("\\s+")).size
         val deepResearch = containsAny(text, "investigación profunda", "investiga a fondo", "estado del arte",
             "revisión bibliográfica", "fuentes primarias", "deep research", "research report")
@@ -59,5 +62,8 @@ object InferenceRoutingPolicy {
         )
     }
 
-    private fun containsAny(text: String, vararg phrases: String): Boolean = phrases.any(text::contains)
+    private fun normalize(value: String): String = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+        .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+
+    private fun containsAny(text: String, vararg phrases: String): Boolean = phrases.any { normalize(it) in text }
 }

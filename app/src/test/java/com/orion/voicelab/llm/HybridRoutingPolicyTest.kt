@@ -4,6 +4,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HybridRoutingPolicyTest {
+    @Test
+    fun taskRoutingRecognizesAccentedAndUnaccentedSpanish() {
+        val accented = InferenceRoutingPolicy.decide("powerful", "Haz una investigación profunda sobre privacidad", true)
+        val unaccented = InferenceRoutingPolicy.decide("powerful", "Haz una investigacion profunda sobre privacidad", true)
+        assertEquals(InferenceTaskClass.DEEP_RESEARCH, accented.taskClass)
+        assertEquals(accented.taskClass, unaccented.taskClass)
+        assertEquals(accented.route, unaccented.route)
+    }
+
     @Test fun quickRequestsAlwaysStayLocal() {
         assertEquals(InferenceRoute.LOCAL, InferenceRoutingPolicy.decide("lite", "¿Qué hora es?", true).route)
         assertEquals(InferenceRoute.LOCAL, InferenceRoutingPolicy.decide("lite", "Recuérdame comprar leche", true).route)
