@@ -47,10 +47,11 @@ export class MemoryBrokerRepository {
     return true;
   }
   async createAppCode(value) { this.appCodes.set(value.codeHash, structuredClone(value)); }
-  async consumeAppCode(codeHash) {
+  async consumeAppCode(codeHash, ownerId, installationId) {
     const value = this.appCodes.get(codeHash);
+    if (!value || value.ownerId !== ownerId || value.installationId !== installationId) return null;
     this.appCodes.delete(codeHash);
-    return value ? structuredClone(value) : null;
+    return structuredClone(value);
   }
   async createSession(value) { this.sessions.set(value.tokenHash, structuredClone(value)); }
   async getSession(tokenHash) {
@@ -184,7 +185,7 @@ export class SocialOAuthBroker {
 
   async exchangeAppCode({ ownerId, installationId, code }) {
     if (!code || code.length > 256) throw new BrokerError("INVALID_APP_CODE", "Código de conexión no válido.");
-    const value = await this.repository.consumeAppCode(sha256(code));
+    const value = await this.repository.consumeAppCode(sha256(code), ownerId, installationId);
     if (!value || value.expiresAt < this.now() || value.ownerId !== ownerId ||
         value.installationId !== installationId) {
       throw new BrokerError("INVALID_APP_CODE", "El código de conexión ha caducado o no pertenece a esta instalación.");
@@ -202,7 +203,7 @@ export class SocialOAuthBroker {
 
   async getValidAccessToken({ sessionToken, accountId }) {
     const session = await this.requireSession(sessionToken);
-    const account = await this.repository.getAccount(accountId, session.ownerId);
+    const account = await this.repository.getAccount(accountId, session.ownerId, session.installationId);
     if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
     const tokens = decryptJson(account.encryptedTokens, this.encryptionKey);
     if (tokens.accessExpiresAt > this.now() + 60_000) return tokens.accessToken;
@@ -255,7 +256,7 @@ export class SocialOAuthBroker {
 
   async listAccounts(sessionToken) {
     const session = await this.requireSession(sessionToken);
-    return this.repository.listAccounts(session.ownerId);
+    return this.repository.listAccounts(session.ownerId, session.installationId);
   }
 
   async disconnect({ sessionToken, accountId }) {
@@ -264,7 +265,7 @@ export class SocialOAuthBroker {
     if (!account) throw new BrokerError("ACCOUNT_NOT_FOUND", "Cuenta no encontrada.", 404);
     const tokens = decryptJson(account.encryptedTokens, this.encryptionKey);
     await this.revokeProviderToken(account.provider, tokens.accessToken);
-    await this.repository.deleteAccount(accountId, session.ownerId);
+    await this.repository.deleteAccount(accountId, session.ownerId, session.installationId);
     await this.repository.revokeSession(sha256(sessionToken));
     return { disconnected: true };
   }
