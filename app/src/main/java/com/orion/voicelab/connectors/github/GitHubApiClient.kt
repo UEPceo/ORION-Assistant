@@ -284,20 +284,7 @@ class GitHubApiClient(
             api.disconnect()
         }
 
-        val uri = URI(location)
-        val host = uri.host?.lowercase() ?: throw IOException("Host de descarga de logs no válido.")
-        val allowedHost = host == "github.com" ||
-            host.endsWith(".githubusercontent.com") ||
-            host.endsWith(".blob.core.windows.net") ||
-            host.endsWith(".actions.githubusercontent.com")
-        require(
-            uri.scheme.equals("https", ignoreCase = true) &&
-                uri.userInfo == null &&
-                uri.port in setOf(-1, 443) &&
-                allowedHost
-        ) { "GitHub devolvió un host de logs no permitido." }
-
-        val download = (URL(location).openConnection() as HttpURLConnection).apply {
+        val download = (validatedWorkflowLogDownloadUrl(location).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             instanceFollowRedirects = false
             connectTimeout = TIMEOUT_MS
@@ -778,6 +765,26 @@ class GitHubApiClient(
     }
 }
 
+
+
+/** Accept only HTTPS signed-log URLs on the documented GitHub download host families. */
+internal fun validatedWorkflowLogDownloadUrl(location: String): URL {
+    val uri = URI(location)
+    val host = uri.host?.lowercase() ?: throw IOException("Host de descarga de logs no válido.")
+    val allowedHost = host == "github.com" ||
+        host.endsWith(".githubusercontent.com") ||
+        host.endsWith(".blob.core.windows.net") ||
+        host.endsWith(".actions.githubusercontent.com")
+    require(
+        uri.isAbsolute &&
+            uri.scheme.equals("https", ignoreCase = true) &&
+            uri.userInfo == null &&
+            uri.port in setOf(-1, 443) &&
+            uri.rawFragment == null &&
+            allowedHost
+    ) { "GitHub devolvió un host de logs no permitido." }
+    return uri.toURL()
+}
 
 private fun InputStream.readBounded(maxBytes: Int): ByteArray {
     val output = ByteArrayOutputStream(minOf(maxBytes, 8_192))
