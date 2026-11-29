@@ -11,14 +11,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,6 +57,7 @@ import com.orion.voicelab.connectors.github.GitHubCredentialManager
 import com.orion.voicelab.connectors.github.GitHubDeviceAuthorizationResult
 import com.orion.voicelab.connectors.github.GitHubDeviceFlowAuthenticator
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 @Composable
 fun ConnectorsSectionScreen(
@@ -669,11 +673,14 @@ private fun SocialConnectorCard(
             Text(connector.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (accounts.isNotEmpty()) {
                 accounts.forEach { account ->
-                    Text(
-                        text = "Cuenta: ${account.displayName}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Destino: ${account.displayName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        SocialPublishControls(provider = provider, accountId = account.id, api = api)
+                    }
                 }
             }
             Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -734,5 +741,233 @@ private fun SocialConnectorCard(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun SocialPublishControls(
+    provider: SocialBrokerProvider,
+    accountId: String,
+    api: SocialBrokerApiClient
+) {
+    val scope = rememberCoroutineScope()
+    var text by remember(accountId) { mutableStateOf("") }
+    var mediaUrl by remember(accountId) { mutableStateOf("") }
+    var title by remember(accountId) { mutableStateOf("") }
+    var description by remember(accountId) { mutableStateOf("") }
+    var mediaType by remember(accountId) { mutableStateOf("IMAGE") }
+    var privacyLevel by remember(accountId) { mutableStateOf("SELF_ONLY") }
+    var privacyStatus by remember(accountId) { mutableStateOf("private") }
+    var busy by remember(accountId) { mutableStateOf(false) }
+    var status by remember(accountId) { mutableStateOf("") }
+    var preview by remember(accountId) { mutableStateOf<JSONObject?>(null) }
+
+    fun buildContent(): JSONObject = when (provider) {
+        SocialBrokerProvider.FACEBOOK -> JSONObject()
+            .put("type", "TEXT")
+            .put("text", text)
+        SocialBrokerProvider.INSTAGRAM -> JSONObject()
+            .put("type", mediaType.trim().uppercase())
+            .put("mediaUrl", mediaUrl.trim())
+            .put("caption", text)
+        SocialBrokerProvider.TIKTOK -> JSONObject()
+            .put("type", "VIDEO")
+            .put("mediaUrl", mediaUrl.trim())
+            .put("title", title)
+            .put("privacyLevel", privacyLevel.trim())
+            .put("disableComment", false)
+            .put("disableDuet", false)
+            .put("disableStitch", false)
+        SocialBrokerProvider.YOUTUBE -> JSONObject()
+            .put("type", "VIDEO")
+            .put("mediaUrl", mediaUrl.trim())
+            .put("title", title)
+            .put("description", description)
+            .put("privacyStatus", privacyStatus.trim())
+            .put("mimeType", "video/mp4")
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (provider) {
+            SocialBrokerProvider.FACEBOOK -> {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Texto de la publicación") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 5
+                )
+            }
+            SocialBrokerProvider.INSTAGRAM -> {
+                OutlinedTextField(
+                    value = mediaType,
+                    onValueChange = { mediaType = it },
+                    label = { Text("Formato: IMAGE o VIDEO") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = mediaUrl,
+                    onValueChange = { mediaUrl = it },
+                    label = { Text("URL pública de imagen o vídeo") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Texto / descripción") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4
+                )
+            }
+            SocialBrokerProvider.TIKTOK -> {
+                OutlinedTextField(
+                    value = mediaUrl,
+                    onValueChange = { mediaUrl = it },
+                    label = { Text("URL pública del vídeo") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Descripción del vídeo") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4
+                )
+                OutlinedTextField(
+                    value = privacyLevel,
+                    onValueChange = { privacyLevel = it },
+                    label = { Text("Privacidad (SELF_ONLY por defecto)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+            }
+            SocialBrokerProvider.YOUTUBE -> {
+                OutlinedTextField(
+                    value = mediaUrl,
+                    onValueChange = { mediaUrl = it },
+                    label = { Text("URL pública del vídeo MP4") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Título del vídeo") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Descripción") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4
+                )
+                OutlinedTextField(
+                    value = privacyStatus,
+                    onValueChange = { privacyStatus = it },
+                    label = { Text("Privacidad: private, unlisted o public") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+            }
+        }
+        Text(
+            text = if (provider == SocialBrokerProvider.FACEBOOK) {
+                "La publicación se realizará en la página seleccionada."
+            } else {
+                "El archivo debe estar alojado en un dominio HTTPS autorizado por ORION y, cuando corresponda, verificado por la plataforma."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Button(
+            onClick = {
+                scope.launch {
+                    busy = true
+                    status = "Generando vista previa…"
+                    runCatching { api.createPublishPreview(provider, accountId, buildContent()) }
+                        .onSuccess {
+                            preview = it
+                            status = "Revisa el destino y el contenido antes de autorizar."
+                        }
+                        .onFailure {
+                            status = it.message ?: "No se pudo preparar la publicación."
+                        }
+                    busy = false
+                }
+            },
+            enabled = !busy && (provider == SocialBrokerProvider.FACEBOOK && text.isNotBlank() ||
+                provider != SocialBrokerProvider.FACEBOOK && mediaUrl.isNotBlank()),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (busy) "Preparando…" else "Preparar publicación")
+        }
+        if (status.isNotBlank()) {
+            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+
+    preview?.let { current ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) preview = null },
+            title = { Text("Confirmar publicación") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Plataforma: ${provider.name}")
+                    Text("Destino: ${current.optString("destination")}")
+                    Text("Contenido: ${current.optJSONObject("content")?.toString() ?: ""}")
+                    Text(
+                        "Al confirmar, ORION enviará este contenido a la cuenta indicada. Esta aprobación solo sirve para esta publicación.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            runCatching {
+                                val approval = api.approvePublish(
+                                    provider,
+                                    current.getString("draftId"),
+                                    current.getString("contentHash"),
+                                    userConfirmed = true
+                                )
+                                api.publish(provider, approval.getString("approvalId"))
+                            }.onSuccess { receipt ->
+                                status = when (receipt.optString("status")) {
+                                    "PUBLISHED" -> "Publicado correctamente."
+                                    "PENDING" -> "La plataforma está procesando la publicación."
+                                    "UNKNOWN" -> "Resultado incierto. No vuelvas a enviarlo automáticamente; comprueba la cuenta."
+                                    else -> "La plataforma no ha publicado el contenido."
+                                }
+                                preview = null
+                            }.onFailure {
+                                status = it.message ?: "No se pudo completar la publicación."
+                            }
+                            busy = false
+                        }
+                    }
+                ) {
+                    Text(if (busy) "Enviando…" else "Confirmar y publicar")
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { preview = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
