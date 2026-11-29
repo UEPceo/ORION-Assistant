@@ -68,7 +68,7 @@ class ConnectorDispatcher(
             .filterNot { (key, _) ->
                 val normalized = key.lowercase()
                 listOf("token", "secret", "password", "authorization", "credential", "private", "api_key")
-                    .any(normalized::contains) ||
+                    .any { term -> normalized.contains(term) } ||
                     normalized == "value" ||
                     normalized.endsWith("_value") ||
                     normalized == "payload" ||
