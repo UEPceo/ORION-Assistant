@@ -168,7 +168,7 @@ fun OrionSettingsScreen(
             Text("Ajustes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
 
-        SettingsSection(title = "Voz de ORION", subtitle = "Selecciona la voz que utilizará durante las conversaciones.") {
+        SettingsSection(title = "Voz", subtitle = "") {
             state.availableVoices.forEach { voice ->
                 val selected = state.selectedVoiceId == voice.id
                 Surface(
@@ -183,7 +183,6 @@ fun OrionSettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(voice.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(voice.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         when {
                             selected -> Text("En uso", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
@@ -212,14 +211,9 @@ fun OrionSettingsScreen(
             state.voiceDownloadError?.let { error ->
                 Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
-            Text(
-                "Las voces adicionales se descargan únicamente cuando pulsas «Descargar». Se instalan en el almacenamiento privado de ORION y no sustituyen la voz actual hasta que la elijas.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
 
-        SettingsSection(title = "Personalidad y trato", subtitle = "Define cómo se presenta ORION y cómo se dirige a ti.") {
+        SettingsSection(title = "Personalidad", subtitle = "") {
             OutlinedTextField(
                 value = assistantName,
                 onValueChange = { assistantName = it },
@@ -268,18 +262,16 @@ fun OrionSettingsScreen(
             }
         }
 
-        SettingsSection(title = "Memoria y privacidad", subtitle = "Controla qué información personal puede conservar ORION.") {
+        SettingsSection(title = "Memoria", subtitle = "") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Memoria personal", style = MaterialTheme.typography.titleSmall)
-                    Text("Permite proponer recuerdos y utilizar los que hayas guardado.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = identity.memoryEnabled, onCheckedChange = onSetMemoryEnabled)
             }
-            Text("Los datos locales permanecen en el dispositivo. Los conectores externos requieren autorización y sus propias confirmaciones.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Card(
@@ -878,7 +870,7 @@ private fun SettingsSection(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             content()
         }
     }
