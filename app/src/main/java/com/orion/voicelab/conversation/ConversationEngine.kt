@@ -307,9 +307,10 @@ class ConversationEngine internal constructor(
                                     }
                                 } else {
                                     consecutiveBargeInWindows = 0
-                                    if (currentState == ConversationState.SPEAKING) {
-                                        currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
-                                    }
+                                    // ORION is half-duplex outside explicit barge-in. Discard
+                                    // segments captured while it is thinking/speaking so stale
+                                    // phrases cannot be replayed as a single later turn.
+                                    currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
                                 }
                             }
 
@@ -493,49 +494,63 @@ class ConversationEngine internal constructor(
                         ) {
                             break
                         }
-                        val synthResult = speechSynthesizer.synthesize(sentence) { pcmChunk, sr ->
-                            if (!callActive.get() ||
-                                callSessionEpoch.get() != sessionEpoch ||
-                                turnGeneration.get() != myGeneration ||
-                                playbackFailureReported.get()
-                            ) {
-                                false
-                            } else {
-                                try {
-                                    if (!sessionBegun) {
-                                        playbackEngine.beginSession(sr)
-                                        sessionBegun = true
-                                    }
-                                    val wrote = playbackEngine.writeSamples(pcmChunk, sr)
-                                    if (wrote && firstAudioStartMs < 0L) {
-                                        val now = clockMs()
-                                        firstAudioClockMs = now
-                                        firstAudioStartMs = now - speechEndedMs
-                                        updateState(ConversationState.SPEAKING, "ORION está hablando…")
-                                    } else if (!wrote &&
-                                        callActive.get() &&
-                                        callSessionEpoch.get() == sessionEpoch &&
-                                        turnGeneration.get() == myGeneration &&
-                                        playbackFailureReported.compareAndSet(false, true)
-                                    ) {
-                                        callbacks?.onErrorRecorded(
-                                            "Voz TTS: Falló la salida de audio (AudioTrack). La respuesta se conserva en texto."
-                                        )
-                                    }
-                                    wrote
-                                } catch (error: Exception) {
-                                    if (callActive.get() &&
-                                        callSessionEpoch.get() == sessionEpoch &&
-                                        turnGeneration.get() == myGeneration &&
-                                        playbackFailureReported.compareAndSet(false, true)
-                                    ) {
-                                        callbacks?.onErrorRecorded(
-                                            "Voz TTS: No se pudo iniciar/reproducir audio: ${error.message ?: error.javaClass.simpleName}. La respuesta se conserva en texto."
-                                        )
-                                    }
+                        val synthResult = try {
+                            speechSynthesizer.synthesize(sentence) { pcmChunk, sr ->
+                                if (!callActive.get() ||
+                                    callSessionEpoch.get() != sessionEpoch ||
+                                    turnGeneration.get() != myGeneration ||
+                                    playbackFailureReported.get()
+                                ) {
                                     false
+                                } else {
+                                    try {
+                                        if (!sessionBegun) {
+                                            playbackEngine.beginSession(sr)
+                                            sessionBegun = true
+                                        }
+                                        val wrote = playbackEngine.writeSamples(pcmChunk, sr)
+                                        if (wrote && firstAudioStartMs < 0L) {
+                                            val now = clockMs()
+                                            firstAudioClockMs = now
+                                            firstAudioStartMs = now - speechEndedMs
+                                            updateState(ConversationState.SPEAKING, "ORION está hablando…")
+                                        } else if (!wrote &&
+                                            callActive.get() &&
+                                            callSessionEpoch.get() == sessionEpoch &&
+                                            turnGeneration.get() == myGeneration &&
+                                            playbackFailureReported.compareAndSet(false, true)
+                                        ) {
+                                            callbacks?.onErrorRecorded(
+                                                "Voz TTS: AudioTrack rechazó la salida PCM. La respuesta escrita se conserva."
+                                            )
+                                        }
+                                        wrote
+                                    } catch (error: Exception) {
+                                        if (callActive.get() &&
+                                            callSessionEpoch.get() == sessionEpoch &&
+                                            turnGeneration.get() == myGeneration &&
+                                            playbackFailureReported.compareAndSet(false, true)
+                                        ) {
+                                            callbacks?.onErrorRecorded(
+                                                "Voz TTS: No se pudo iniciar/reproducir audio: ${error.message ?: error.javaClass.simpleName}. La respuesta escrita se conserva."
+                                            )
+                                        }
+                                        false
+                                    }
                                 }
                             }
+                        } catch (error: Exception) {
+                            if (callActive.get() &&
+                                callSessionEpoch.get() == sessionEpoch &&
+                                turnGeneration.get() == myGeneration &&
+                                playbackFailureReported.compareAndSet(false, true)
+                            ) {
+                                callbacks?.onErrorRecorded(
+                                    "Voz TTS: Falló la síntesis: ${error.message ?: error.javaClass.simpleName}. La respuesta escrita se conserva."
+                                )
+                            }
+                            // Do not let a native TTS failure cancel the whole turn pipeline.
+                            break
                         }
                         totalTtsMs += synthResult.synthMs
                         totalSynthAudioMs += synthResult.audioDurationMs
@@ -617,26 +632,37 @@ class ConversationEngine internal constructor(
                     if (spokenReply.isNotBlank()) sentenceChannel.trySend(spokenReply)
                 }
                 sentenceChannel.close()
-                ttsConsumer.await()
-
 
                 if (!callActive.get() ||
                     callSessionEpoch.get() != sessionEpoch ||
                     turnGeneration.get() != myGeneration ||
                     llmResult.cancelled
                 ) {
+                    ttsConsumer.cancel()
                     return@launch
                 }
 
-                // Persist only the verified result; never store the unreviewed model draft.
+                // Commit the verified text before waiting for native TTS/audio playback.
+                // A broken AudioTrack or synthesizer must never erase the model's answer.
                 val replyText = verifiedReply
                 if (replyText.isNotBlank()) {
+                    val assistantTurn = session.addAssistantMessage(replyText)
+                    callbacks?.onTurnsUpdated(session.turnsSnapshot())
+                    callbacks?.onAssistantTurnCommitted(assistantTurn)
+                }
+
+                ttsConsumer.await()
+
+                if (!callActive.get() ||
+                    callSessionEpoch.get() != sessionEpoch ||
+                    turnGeneration.get() != myGeneration
+                ) {
+                    return@launch
+                }
+
+                if (replyText.isNotBlank()) {
                     val now = clockMs()
-                    val endToSpeech = if (firstAudioStartMs >= 0L) {
-                        firstAudioStartMs
-                    } else {
-                        now - speechEndedMs
-                    }
+                    val endToSpeech = if (firstAudioStartMs >= 0L) firstAudioStartMs else now - speechEndedMs
                     val responseDurationMs = if (firstAudioClockMs >= 0L) {
                         (now - firstAudioClockMs).coerceAtLeast(0L)
                     } else {
@@ -654,10 +680,7 @@ class ConversationEngine internal constructor(
                         endToSpeechStartMs = endToSpeech,
                         responseDurationMs = responseDurationMs
                     )
-                    val assistantTurn = session.addAssistantMessage(replyText, turnMetrics)
                     telemetry = telemetry.withTurn(turnMetrics)
-                    callbacks?.onTurnsUpdated(session.turnsSnapshot())
-                    callbacks?.onAssistantTurnCommitted(assistantTurn)
                     callbacks?.onTelemetryUpdated(telemetry)
                 }
 
