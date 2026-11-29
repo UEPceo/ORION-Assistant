@@ -93,12 +93,11 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - Inspección ELF del APK: en `arm64-v8a` y `x86_64`, `libonnxruntime.so`, `libonnxruntime4j_jni.so` y `libsherpa-onnx-jni.so` declaran `VERS_1.28.2`; `libonnxruntime.so` exporta `OrtGetApiBase@@VERS_1.28.2`.
 - APK de depuración validado (SHA-256 `edb366d0c940b4f579254a89272e9b67cf056d155c87cc3ca8f9f8527a06f04e`). La prueba física en el Samsung sigue pendiente: cargar Moonshine, activar el micrófono, transcribir, detener y repetir.
 
-
 ## Instrumentación de carga ASR/VAD (siguiente corrección)
 
 - La carga de Moonshine y la carga de Silero VAD se miden por separado con reloj monotónico.
 - El tiempo agregado de carga sigue conservándose para no romper los informes existentes.
-- Se añade un evento privado `STARTUP` `component=voice_model_timing` con `moonshine_ms` y `silero_vad_ms`; el informe de diagnóstico podrá distinguir qué inicialización consume tiempo.
+- Se añade un evento privado `VOICE` `event=model_load` con `moonshine_ms` y `silero_vad_ms`; el informe de diagnóstico podrá distinguir qué inicialización consume tiempo.
 - No se cambia el proveedor, número de hilos, parámetros VAD ni el comportamiento de captura. Es instrumentación de bajo riesgo para medir antes de optimizar.
 
 - La misma instrumentación registra eventos de captura iniciada/detenida, frases reconocidas (solo duración, latencia y longitud; nunca el texto ni el audio) y errores recuperables. Esto permite saber si una sesión llegó a capturar audio y si el ASR devolvió frases, sin introducir contenido privado en el informe.
