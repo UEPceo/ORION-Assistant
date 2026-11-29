@@ -15,14 +15,22 @@ import kotlin.coroutines.resume
  */
 internal object PescaIABrowserSessionRegistry {
     @Volatile private var active: WeakReference<WebView>? = null
+    @Volatile private var session: PescaIABrowserSession? = null
 
-    fun attach(webView: WebView) { active = WeakReference(webView) }
-
-    fun detach(webView: WebView) {
-        if (active?.get() === webView) active = null
+    fun attach(webView: WebView) {
+        active = WeakReference(webView)
+        session = PescaIABrowserSession(webView)
     }
 
-    fun current(): WebView? = active?.get()
+    fun detach(webView: WebView) {
+        if (active?.get() === webView) {
+            active = null
+            session = null
+        }
+    }
+
+    fun current(): PescaIABrowserSession? =
+        session?.takeIf { active?.get() != null }
 }
 
 internal class PescaIABrowserSession(private val webView: WebView) {
