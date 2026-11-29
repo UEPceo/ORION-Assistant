@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.widget.ImageView
 import android.widget.MediaController
 import android.widget.VideoView
 import android.net.Uri
@@ -13,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -1020,7 +1021,6 @@ private fun SocialPublishControls(
 
 @Composable
 private fun SocialMediaPreview(mediaUrl: String, mediaType: String) {
-    val context = LocalContext.current
     if (mediaType.equals("IMAGE", ignoreCase = true)) {
         var bitmap by remember(mediaUrl) { mutableStateOf<Bitmap?>(null) }
         var failed by remember(mediaUrl) { mutableStateOf(false) }
