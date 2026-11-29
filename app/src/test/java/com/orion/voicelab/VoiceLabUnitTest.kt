@@ -2110,6 +2110,22 @@ class VoiceLabUnitTest {
                     }
                 }.toList()
 
+        override suspend fun getOldestHistoricalEpisodeMessages(
+            excludedConversationId: Long,
+            limit: Int,
+            offset: Int
+        ): List<ConversationEpisodeRow> =
+            messages.asSequence()
+                .filter { it.conversationId != excludedConversationId && it.text.trim().length >= 12 }
+                .sortedWith(compareBy<ConversationMessageEntity> { it.createdAtMs }.thenBy { it.id })
+                .drop(offset.coerceAtLeast(0))
+                .take(limit)
+                .mapNotNull { message ->
+                    conversations[message.conversationId]?.let { conversation ->
+                        ConversationEpisodeRow(message.conversationId, conversation.title, message.role, message.text, message.createdAtMs)
+                    }
+                }.toList()
+
         override suspend fun insertMessage(entity: ConversationMessageEntity): Long {
             val id = nextMsgId++
             messages.add(entity.copy(id = id))
