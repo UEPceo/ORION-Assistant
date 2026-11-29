@@ -81,7 +81,7 @@ internal class PescaIABrowserSession(private val webView: WebView) {
         val result = evaluate(script)
         val succeeded = result == "true"
         if (!succeeded) return ConnectorResult.Failure("La página no pudo completar la acción solicitada. Inspecciona de nuevo el DOM.", true)
-        if (kind == PescaIABrowserInteraction.ActionKind.CLICK || kind == PescaIABrowserInteraction.ActionKind.SUBMIT) snapshot = null
+        if (kind != PescaIABrowserInteraction.ActionKind.SCROLL) snapshot = null
         return ConnectorResult.Success("Acción '$operation' ejecutada en la página activa de PescaIA.")
     }
 
