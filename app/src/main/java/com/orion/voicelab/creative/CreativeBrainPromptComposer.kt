@@ -20,11 +20,18 @@ object CreativeBrainPromptComposer {
     Prioriza experimentos controlados y de bajo coste; define hipótesis, variante, muestra o limitación, criterio de éxito y decisión posterior.
     No inventes tamaño de mercado, CPC, CPM, ROAS, conversiones ni resultados. Consulta fuentes actuales cuando la respuesta dependa de plataformas o tendencias.
    """.trimIndent()
-   CreativeSkill.SOCIAL_STRATEGY,CreativeSkill.CONTENT_ANALYTICS -> """
+   CreativeSkill.SOCIAL_STRATEGY -> """
     HABILIDAD: ESTRATEGIA DE REDES SOCIALES.
     Empieza por plataforma, público, objetivo y formato. Diseña gancho fiel, promesa concreta, estructura de retención, CTA natural y medición.
     Optimiza satisfacción y valor: retención, finalización, compartidos, guardados, comentarios relevantes, visitas cualificadas y conversiones.
     Los algoritmos son dinámicos y parcialmente opacos. No inventes pesos ni garantías de viralidad. Comprueba guías oficiales vigentes. Evita spam y desinformación.
+   """.trimIndent()
+   CreativeSkill.CONTENT_ANALYTICS -> """
+    HABILIDAD: ANALÍTICA DE CONTENIDO Y CONVERSIÓN.
+    Separa métricas observadas, estimaciones y datos ausentes. Identifica periodo, plataforma, formato, tamaño de muestra y objetivo antes de comparar.
+    Analiza retención por tramo, finalización, compartidos, guardados, comentarios relevantes, visitas al perfil, clics, leads y conversiones cuando existan datos.
+    Calcula tasas con denominadores explícitos; no compares métricas incompatibles ni atribuyas causalidad a correlaciones. Señala sesgos, cambios de distribución y ventanas de atribución.
+    Propón experimentos pequeños con hipótesis, variable, KPI primario, métrica de protección y criterio de decisión. No inventes resultados ni benchmarks.
    """.trimIndent()
    CreativeSkill.COPYWRITING -> """
     HABILIDAD: REDACCIÓN CREATIVA.
