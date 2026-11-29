@@ -198,7 +198,7 @@ La navegación web y el acceso a APIs deben ser modulares. No añadir una API de
 ### Capacidades existentes con límites
 
 - Integración GitHub y autenticación mediante GitHub App Device Flow, según configuración.
-- Lectura de repositorios, archivos, issues, commits, workflows y logs.
+- Lectura de repositorios, archivos, issues, commits y estado de workflows. La recuperación de logs y reparación guiada desde el cliente Android siguen pendientes de integración (PR #3 en borrador y con conflictos).
 - Creación controlada de ramas, commits atómicos y PRs draft.
 - Propuestas de parche con revisión, validación de rutas y SHA.
 - Planificación multipaso persistente con checkpoints y confirmaciones.
@@ -347,40 +347,45 @@ No abrir demasiadas ramas que compitan por el mismo archivo o generen CI redunda
 
 ## 17. Estado del trabajo al 29-11-2026
 
-Estado histórico de esta revisión. Consultar GitHub y los checks del HEAD actual antes de integrar; las ramas apiladas deben fusionarse en orden de dependencia.
+Estado verificado contra GitHub durante la revisión. Los merges en ramas base de otras PR no equivalen a integración en `main`. Consultar siempre el SHA actual y todos los checks antes de continuar.
 
-### Conectores sociales
+### Integrado en main
 
-- **PR #73:** bootstrap OAuth nativo: state aleatorio, PKCE donde se admite, validación HTTPS/App Link, expiración y callback de un solo uso. Abierto.
-- **PR #74:** broker OAuth y publicación server-side. CI completado correctamente; PR sigue en borrador.
-- **PR #79:** corrige la consulta de cuenta en desconexión para incluir el identificador de instalación exigido por PostgreSQL. CI verde.
-- **PR #80:** vincula las sesiones breves al proveedor de la cuenta ancla y bloquea acceso cruzado entre Instagram, TikTok, YouTube y Facebook. CI verde.
-- **PR #81:** completa campos de TikTok Direct Post para contenido de marca, negocio propio y declaración de contenido generado/modificado con IA. CI verde.
-- **PR #82:** registra adaptadores sociales en ConnectorRegistry/Dispatcher, aplica allowlists, confirma acciones de escritura y permite al planificador solo lecturas seguras. CI verde.
-- **PR #83:** enruta vista previa, aprobación, publicación, estado y desconexión por ConnectorDispatcher; añade confirmación para desconectar. CI verde.
-- **PR #86:** añade entorno local Docker Compose para PostgreSQL y broker, con puertos loopback, secretos locales ignorados y sin recursos cloud. CI verde; no se iniciaron contenedores.
-- **PR #87:** añade regresión para mantener `instagram_business_content_publish` (singular), usado en los ejemplos actuales de Business Login. El changelog de Instagram contiene una grafía plural distinta; verificar el scope en el panel Meta y en una autorización real antes de producción. CI debe revisarse en el HEAD actual.
-- **PR #88:** valida que `ORION_SOCIAL_BROKER_BASE_URL` sea un origen HTTPS sin path/query/fragment, coherente con el cliente Android. CI verde.
-- **PR #89:** enruta también la lectura/listado de cuentas sociales por ConnectorDispatcher y entrega metadatos estructurados sin tokens. CI pendiente en el último HEAD.
-- **Pendiente de producción:** credenciales y revisión de cada plataforma, base de datos dedicada, host HTTPS, callbacks, App Links de firma Play, despliegue autorizado y E2E con cuentas reales. Instagram/Facebook no declaran revocación remota del grant en los adaptadores actuales; el cierre local de sesión no debe confundirse con revocar el permiso en la plataforma. Ninguna cuenta social se ha autenticado ni se ha publicado contenido desde esta fase.
+- **PR #91** — correcciones de regresión en tareas y telefonía: consulta de tareas atrasadas en singular/plural, fallback validado para hora HH:MM, comprobación segura de notificaciones activas y reinicio del cursor de contactos reutilizado. Integrada en `main` mediante squash, commit `81b2d748541bf1ef884c7577e27799c1ba2ebe75`. CI de calidad, APK debug y checks aislados: correctos.
+- **PR #75** — razonamiento crítico y autorización Vercel de un solo uso ligada a operación/argumentos. Integrada en `main` mediante squash, commit `3291bd5e5dafc3a84491e246665dd80b9b486ec3`. CI de calidad, APK debug y checks aislados: correctos.
+- El documento maestro de ingeniería permanece en `docs/ORION_MASTER_ENGINEERING_GUIDE.md`; mantenerlo sincronizado con cada integración verificada.
 
-### Memoria, conocimiento y capacidades creativas
+### Cadena de conectores sociales — pendiente de integración en main
 
-- **PR #75:** razonamiento crítico y política Vercel; los cambios mutables requieren permiso de un solo uso ligado al nombre exacto de operación y al hash de todos los argumentos, caducidad de dos minutos y confirmación adicional. CI verde en el último HEAD; PR sigue en borrador.
-- **PR #76:** estrategia de marketing y routing con evidencia fresca. CI verde; PR en borrador.
-- **PR #77:** amplía asociaciones del grafo conceptual para negocio, IA y multimedia. CI verde; PR en borrador.
-- **PR #84:** integra el grafo en el ranking del corpus local, reconoce conceptos compuestos como “redes neuronales” y aplica un impulso débil limitado a 0,06. Mantiene filtros de dominio/jurisdicción y no eleva autoridad de fuentes. CI verde.
-- **PR #85:** prioriza solicitudes explícitas de analítica de contenido sobre estrategia genérica y añade un prompt de medición con denominadores, atribución y experimentos. CI verde.
-- **PR #78:** documento maestro de ingeniería incorporado a `main`.
+La cadena es apilada y debe integrarse desde la última PR hacia la primera, sin saltar bases:
 
-### Ingeniería y continuidad
+`#86 → #83 → #82 → #81 → #80 → #79 → #74 → #73`
 
-- **PR #3:** recuperación de logs y reparación guiada de CI; sigue pendiente. Un HEAD anterior presentó fallos en pruebas de tareas/telefonía; requiere actualizar/revisar la rama frente a main y volver a validar.
-- **PR #72:** integración DOM de PescaIA en el planificador, fusionada; verificación real en dispositivo todavía pendiente.
-- **PR #66–#68:** mejoras de recuperación episódica, presupuesto adaptativo por RAM y resolución anafórica, fusionadas según el historial de trabajo.
+- **PR #89** — lectura/listado de cuentas sociales a través del dispatcher con metadatos estructurados y sin tokens. Fusionada en la rama base de #88, no en main.
+- **PR #88** — validación del origen HTTPS del broker. Fusionada en la rama base de #87, no en main.
+- **PR #87** — corrección del scope de Instagram y regresiones asociadas. Fusionada en la rama base de #86, no en main.
+- **PR #86** — stack local del broker/PostgreSQL sin recursos cloud, con puertos loopback y secretos locales ignorados. Abierta, no draft, mergeable en la última consulta. Checks aislados y pruebas específicas del broker correctos; el workflow de calidad seguía en ejecución. APK debug correcto en la última consulta. No integrar hasta que todos los workflows requeridos terminen correctamente.
+- **PR #83, #82, #81, #80, #79 y #74** — ramas dependientes de la cadena. Sus checks deben volver a ejecutarse sobre cada HEAD que resulte de integrar la PR hija.
+- **PR #73** — base OAuth nativa, abierta y no mergeable contra main en la última consulta. Resolver el conflicto con la base actual y repetir CI antes de integrarla.
+- **Bloqueos de producción:** credenciales y revisión de cada plataforma, host HTTPS, PostgreSQL dedicado, callbacks, App Links con firma Play y pruebas E2E con cuentas reales. El stack local no prueba despliegue productivo. No se ha autenticado una cuenta social ni publicado contenido real.
+
+### Memoria, conocimiento, marketing y razonamiento
+
+- **PR #84** — integración del grafo conceptual en el ranking del corpus local. Fusionada en la rama de trabajo de **PR #77**, no en main. El HEAD actualizado de #77 requiere CI completo.
+- **PR #85** — routing especializado de analítica/marketing y evaluación con métricas/atribución. Fusionada en la rama de trabajo de **PR #76**, no en main. El HEAD actualizado de #76 requiere CI completo.
+- **PR #76** — estrategia de marketing y routing con evidencia fresca. Abierta en draft; checks del HEAD actualizado en ejecución en la última consulta.
+- **PR #77** — expansión del grafo conceptual para marketing, IA y multimedia. Abierta en draft; checks del HEAD actualizado en ejecución en la última consulta.
+- **PR #75** — razonamiento crítico y autorización de cambios Vercel: ya integrada en main (ver sección anterior). No confundir esta PR con las ramas de marketing/grafo.
+
+### Ingeniería de software y CI
+
+- **PR #3** — recuperación de logs y reparación supervisada desde el cliente Android. Sigue en draft y con conflictos contra main; no integrada. Un HEAD anterior presentó fallos de tareas/telefonía, parte de los cuales se abordaron por separado en PR #91. No reabrir el merge de #3 sin reconciliar su diff con main, eliminar cambios duplicados y validar los tests actuales.
+- La recuperación de logs debe validar origen/host, tamaño comprimido y descomprimido, tipos de archivo y redacción de secretos. Los logs son datos no confiables y no autorizan comandos ni cambios. Cada propuesta de reparación necesita diff nuevo, validación independiente y aprobación expresa; no auto-commit ni auto-merge.
+- **PR #91** ya está integrada y sus correcciones superaron CI. La suite de tareas/telefonía debe conservar pruebas de regresión deterministas.
 - **Vercel:** acceso de inspección de solo lectura autorizado; no se ha creado, modificado, desplegado ni consumido ningún recurso. La prohibición de cambios sigue activa.
 
-Este registro es una fotografía, no una afirmación de funcionamiento E2E. Un adaptador registrado o un CI verde no demuestra autenticación real, publicación ni operación con proveedor. No fusionar por inferencia: revisar el PR, SHA, todos los checks, diff, dependencias y autorización aplicable.
+Este registro es una fotografía de trabajo, no una prueba E2E. Un adaptador registrado o un CI verde no demuestra autenticación real, publicación, comportamiento físico del audio ni operación con proveedor. Para cada integración, comprobar PR, SHA, diff, cadena de dependencias y todos los checks del HEAD exacto.
+
 ## 18. Procedimiento de incorporación para otro ingeniero
 
 Antes de empezar:
