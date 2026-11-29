@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -84,6 +85,7 @@ class ConversationEngine internal constructor(
         private const val BARGE_IN_CONSECUTIVE_WINDOWS = 10 // ~320 ms sustained speech
         private const val BARGE_IN_MIN_RMS = 0.04f
         private const val ECHO_COOLDOWN_MS = 240L
+        private const val TTS_TURN_TIMEOUT_MS = 15_000L
     }
 
     interface Callbacks {
@@ -651,7 +653,23 @@ class ConversationEngine internal constructor(
                     callbacks?.onAssistantTurnCommitted(assistantTurn)
                 }
 
-                ttsConsumer.await()
+                val ttsCompleted = withTimeoutOrNull(TTS_TURN_TIMEOUT_MS) {
+                    ttsConsumer.await()
+                    true
+                } ?: false
+                if (!ttsCompleted) {
+                    ttsConsumer.cancel()
+                    playbackEngine.stopImmediately()
+                    if (callActive.get() &&
+                        callSessionEpoch.get() == sessionEpoch &&
+                        turnGeneration.get() == myGeneration &&
+                        playbackFailureReported.compareAndSet(false, true)
+                    ) {
+                        callbacks?.onErrorRecorded(
+                            "Voz TTS: La síntesis o reproducción superó 15 segundos. La respuesta escrita se conserva; ORION volverá a escuchar."
+                        )
+                    }
+                }
 
                 if (!callActive.get() ||
                     callSessionEpoch.get() != sessionEpoch ||
