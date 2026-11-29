@@ -41,7 +41,8 @@ internal object PescaIABrowserInteraction {
         val nodeId: String? = null,
         val value: String? = null,
         val userRequestedExactAction: Boolean = false,
-        val confirmationGranted: Boolean = false
+        val confirmationGranted: Boolean = false,
+        val expectedLabel: String? = null
     )
 
     fun decide(snapshot: PageSnapshot, request: Request): Decision {
@@ -118,10 +119,10 @@ internal object PescaIABrowserInteraction {
         val quotedValue = JSONObject.quote(request.value.orEmpty())
         val target = nodeId?.let { "document.querySelector('[data-orion-node=\"$it\"]')" } ?: "null"
         return when (request.kind) {
-            ActionKind.CLICK -> "(() => { const e=$target; if(!e || e.disabled) return false; e.click(); return true; })()"
-            ActionKind.FILL -> "(() => { const e=$target; if(!e || e.readOnly || ['password','file','hidden'].includes(e.type)) return false; e.focus(); if(e.isContentEditable){ e.textContent=$quotedValue; e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:$quotedValue})); return true; } if(!('value' in e)) return false; const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value')?.set; if(setter) setter.call(e,$quotedValue); else e.value=$quotedValue; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()"
-            ActionKind.SELECT -> "(() => { const e=$target; if(!e || e.tagName!=='SELECT' || !Array.from(e.options).some(o=>o.value===$quotedValue && !o.disabled)) return false; e.value=$quotedValue; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()"
-            ActionKind.SUBMIT -> "(() => { const e=$target; const f=e?.form || (e?.tagName==='FORM'?e:null); if(!f) return false; f.requestSubmit(); return true; })()"
+            ActionKind.CLICK -> "(() => { const e=$target; if(!e || e.disabled || !$matches) return false; e.click(); return true; })()"
+            ActionKind.FILL -> "(() => { const e=$target; if(!e || !$matches || e.readOnly || ['password','file','hidden'].includes(e.type)) return false; e.focus(); if(e.isContentEditable){ e.textContent=$quotedValue; e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:$quotedValue})); return true; } if(!('value' in e)) return false; const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value')?.set; if(setter) setter.call(e,$quotedValue); else e.value=$quotedValue; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()"
+            ActionKind.SELECT -> "(() => { const e=$target; if(!e || !$matches || e.tagName!=='SELECT' || !Array.from(e.options).some(o=>o.value===$quotedValue && !o.disabled)) return false; e.value=$quotedValue; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()"
+            ActionKind.SUBMIT -> "(() => { const e=$target; if(!e || !$matches) return false; const f=e?.form || (e?.tagName==='FORM'?e:null); if(!f) return false; f.requestSubmit(); return true; })()"
             ActionKind.SCROLL -> "window.scrollBy({top:Math.max(-1200,Math.min(1200,Number($quotedValue)||600)),behavior:'smooth'}); true"
             ActionKind.INSPECT -> "true"
         }
