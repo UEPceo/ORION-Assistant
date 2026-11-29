@@ -132,8 +132,8 @@ object PlanProposalParser {
                     }
                     val missingArguments = requiredArguments - arguments.keys
                     if (missingArguments.isNotEmpty()) return invalid("A la acción $id le faltan argumentos: ${missingArguments.joinToString()}.")
-                    if (operation != "scroll" && arguments["target"].isNullOrBlank() && arguments["node_id"].isNullOrBlank()) {
-                        return invalid("La acción DOM $id necesita target o node_id.")
+                    if (arguments["target"].isNullOrBlank()) {
+                        return invalid("La acción DOM $id necesita la etiqueta visible exacta en target.")
                     }
                     val nodeId = arguments["node_id"]
                     if (nodeId != null && nodeId.toIntOrNull()?.let { it in 0..499 } != true) {
