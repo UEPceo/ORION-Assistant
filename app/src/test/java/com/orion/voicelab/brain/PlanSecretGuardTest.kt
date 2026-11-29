@@ -70,6 +70,23 @@ class PlanSecretGuardTest {
         assertFalse(safe.contains("boundary"))
     }
 
+    @Test fun rejectsCookieAndSessionCredentialArgumentKeys() {
+        val plan = OrionPlan(
+            id = "cookie-plan",
+            goal = "Read repository",
+            steps = listOf(PlannedStep(
+                "read", PlanStepKind.READ, "Read", "", PlanRisk.LOW,
+                connectorArguments = mapOf(
+                    "cookie" to "sessionid=opaque-value",
+                    "session_key" to "opaque-session-value"
+                )
+            ))
+        )
+        assertFalse(PlanValidator.validate(plan).valid)
+        assertTrue(PlanSecretGuard.isSensitiveKey("proxy-authorization"))
+        assertTrue(PlanSecretGuard.isSensitiveKey("set-cookie"))
+    }
+
     @Test fun detectsPrivateKeyHeaders() {
         assertTrue(PlanSecretGuard.containsSecret("-----BEGIN PRIVATE KEY-----"))
         assertFalse(PlanSecretGuard.containsSecret("ordinary plan output"))
