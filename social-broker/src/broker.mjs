@@ -122,7 +122,10 @@ export class SocialOAuthBroker {
       state
     };
     if (provider === "YOUTUBE") params.access_type = "offline", params.prompt = "consent";
-    if (provider === "INSTAGRAM") params.force_authentication = "1";
+    if (provider === "INSTAGRAM") {
+      params.force_authentication = "1";
+      params.enable_fb_login = "0";
+    }
     if (provider === "TIKTOK") {
       params.client_key = config.clientId;
       delete params.client_id;
