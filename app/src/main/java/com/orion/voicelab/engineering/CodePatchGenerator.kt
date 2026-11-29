@@ -3,6 +3,7 @@ package com.orion.voicelab.engineering
 import com.orion.voicelab.data.ChatMessage
 import com.orion.voicelab.data.ChatRole
 import com.orion.voicelab.llm.LocalLanguageModel
+import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -51,7 +52,7 @@ class LocalModelCodePatchGenerator(private val model: LocalLanguageModel) : Code
             $context
         """.trimIndent().take(MAX_PROMPT_CHARS)
         val result = model.generateReply(systemPrompt, listOf(ChatMessage(ChatRole.USER, userPrompt)), onToken = {})
-        require(!result.cancelled) { "La generación del parche fue cancelada." }
+        if (result.cancelled) throw CancellationException("La generación del parche fue cancelada.")
         parseProposal(result.text, snapshot.repository, baseBranch, snapshot.branch)
     }
 
