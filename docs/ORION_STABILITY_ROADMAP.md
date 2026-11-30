@@ -176,3 +176,15 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - APK debug: #112 descargado y hash verificado, pero no instalar como candidato final mientras el PR permanezca en draft. #113 debug build fue exitoso; artefacto pendiente de inspección/descarga.
 - Validación física en Galaxy SM-A176B: pendiente; no se han probado diez turnos consecutivos, voz audible íntegra, barge-in, ciclo background/foreground, ni exportado un diagnóstico posterior a la reproducción.
 - Mantener la interfaz congelada. No fusionar #112. Próxima fase: endurecer #113 con regresiones para verificador/persistencia/cancelación y revisar el CI de su HEAD exacto antes de decidir.
+
+
+### Actualización de PR #113 (30-11-2026; revisión incremental)
+- HEAD actual: `955d32cef9b89634fc2a0e47606aaf5744eacde6`; 17 commits ahead y 1 detrás (la diferencia es el commit documental de main `60fd6d0`). PR sigue draft.
+- Versionado: 0.8.3 / versionCode 15. Scope sin cambios de UI; 8 archivos.
+- Se corrigió el caso donde una excepción de `responseVerifier` cancelaba el turno: ahora se conserva y entrega el borrador, con diagnóstico. El timeout sigue siendo 6 s.
+- La persistencia conserva el texto visible y no bloquea TTS; se repropaga `CancellationException` en lugar de tratarla como fallo ordinario. Timeout 5 s.
+- Se corrigió la llamada de exportación a `recordEvent` mediante argumentos nombrados, evitando desalineación de tipos.
+- Añadidas 4 regresiones: 10 turnos consecutivos con fallo de verificación, timeout de verificador, excepción de persistencia y cancelación durante persistencia.
+- Trazabilidad: IDs de evento por sesión, rotación del log con backup, historial acotado y error de exportación. Revisar privacidad de mensajes genéricos antes de integrar.
+- CI del HEAD exacto: isolated `46387810791` verde; debug `46387810810` en curso; quality `46387810669` en cola. Las nuevas pruebas aún no se han ejecutado. No se declara APK ni quality aprobados.
+- Sincronización pendiente con el commit documental actual de main antes de merge. La prueba física continúa bloqueando la declaración de fase estable.
