@@ -34,7 +34,8 @@ class OrionMasterFileTest {
 
     @Test
     fun permanentIdentityContextNamesCreatorAndPurpose() {
-        assertTrue(OrionMasterFile.PERMANENT_IDENTITY_CONTEXT.contains("Eduardo A."))
+        assertTrue(OrionMasterFile.PERMANENT_IDENTITY_CONTEXT.contains("Eduardo Álamo García"))
+        assertTrue(OrionMasterFile.PERMANENT_IDENTITY_CONTEXT.contains("PescaIA Surfcasting"))
         assertTrue(OrionMasterFile.PERMANENT_IDENTITY_CONTEXT.contains("llamadas"))
         assertTrue(OrionMasterFile.PERMANENT_IDENTITY_CONTEXT.contains("recursos internos"))
     }
@@ -45,7 +46,8 @@ class OrionMasterFileTest {
         val prompt = OrionMasterFile.promptContext(context, "Busca el Archivo Maestro")
 
         assertTrue(prompt.contains("ORION_MASTER_DOCUMENT"))
-        assertTrue(prompt.contains("Eduardo A."))
+        assertTrue(prompt.contains("Eduardo Álamo García"))
+        assertTrue(prompt.contains("PescaIA Surfcasting"))
         assertTrue(prompt.contains("asistente personal"))
         assertTrue(prompt.contains("incluido en los recursos de esta aplicación"))
         assertFalse(prompt.contains("no se pudo abrir el documento local"))
