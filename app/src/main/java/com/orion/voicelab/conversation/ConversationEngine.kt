@@ -278,6 +278,7 @@ class ConversationEngine internal constructor(
                             inputEngine.stop()
                             return
                         }
+                        reportTurnDiagnostic(turnGeneration.get(), "audio_capture_started", "sample_rate=${capabilities.sampleRateHz}")
                         updateAudioHardware {
                             it.copy(
                                 isCapturing = true,
@@ -369,12 +370,14 @@ class ConversationEngine internal constructor(
                         turnInFlight.set(false)
                         audioRoutingController?.stopCallRouting()
                         updateAudioHardware { it.copy(isCapturing = false, isPlaying = false) }
+                        reportTurnDiagnostic(turnGeneration.get(), "audio_capture_failed")
                         callbacks?.onErrorRecorded("Error de audio: $message")
                         updateState(ConversationState.ERROR, "Error de audio: $message")
                         callbacks?.onCallEnded()
                     }
 
                     override fun onCaptureStopped() {
+                        reportTurnDiagnostic(turnGeneration.get(), "audio_capture_stopped")
                         updateAudioHardware { it.copy(isCapturing = false) }
                         callbacks?.onSpeechDetectedChanged(false)
                         callbacks?.onAudioLevel(0f)
@@ -382,6 +385,7 @@ class ConversationEngine internal constructor(
                 })
 
                 if (!started) {
+                    reportTurnDiagnostic(turnGeneration.get(), "audio_capture_start_rejected")
                     val stillCurrent = synchronized(sessionTransitionLock) {
                         if (callSessionEpoch.get() == sessionEpoch) {
                             callActive.set(false)
@@ -482,7 +486,14 @@ class ConversationEngine internal constructor(
         activeTurnJob = scope.launch {
             try {
                 reportTurnDiagnostic(myGeneration, "asr_started", "samples=${samples.size}")
-                val asrResult = speechRecognizer.transcribe(samples, sampleRate)
+                val asrResult = try {
+                    speechRecognizer.transcribe(samples, sampleRate)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    reportTurnDiagnostic(myGeneration, "asr_failed", "error_type=${error.javaClass.simpleName.take(60)}")
+                    throw error
+                }
                 reportTurnDiagnostic(myGeneration, "asr_completed", "characters=${asrResult.text.length};audio_ms=${asrResult.audioMs};decode_ms=${asrResult.decodeMs}")
                 if (!callActive.get() ||
                     callSessionEpoch.get() != sessionEpoch ||
@@ -652,17 +663,24 @@ class ConversationEngine internal constructor(
                         }
                         reportTurnDiagnostic(myGeneration, "llm_generation_started")
                         val generationStartedAtMs = clockMs()
-                        val generated = languageModel.generateReply(
-                            systemPrompt = resolvedContext?.systemPrompt ?: session.systemPrompt,
-                            history = resolvedContext?.recentHistory ?: session.historySnapshot()
-                        ) { token ->
-                            if (!callActive.get() ||
-                                callSessionEpoch.get() != sessionEpoch ||
-                                turnGeneration.get() != myGeneration
-                            ) {
-                                return@generateReply
+                        val generated = try {
+                            languageModel.generateReply(
+                                systemPrompt = resolvedContext?.systemPrompt ?: session.systemPrompt,
+                                history = resolvedContext?.recentHistory ?: session.historySnapshot()
+                            ) { token ->
+                                if (!callActive.get() ||
+                                    callSessionEpoch.get() != sessionEpoch ||
+                                    turnGeneration.get() != myGeneration
+                                ) {
+                                    return@generateReply
+                                }
+                                streamedDisplay.append(token)
                             }
-                            streamedDisplay.append(token)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            reportTurnDiagnostic(myGeneration, "llm_generation_failed", "error_type=${error.javaClass.simpleName.take(60)}")
+                            throw error
                         }
                         reportTurnDiagnostic(myGeneration, "llm_generation_completed", "elapsed_ms=${(clockMs() - generationStartedAtMs).coerceAtLeast(0L)};first_token_ms=${generated.firstTokenMs};tokens=${generated.tokensGenerated};characters=${generated.text.length}")
                         generated
