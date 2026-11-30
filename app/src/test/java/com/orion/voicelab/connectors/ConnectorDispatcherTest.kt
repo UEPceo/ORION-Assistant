@@ -26,9 +26,9 @@ class ConnectorDispatcherTest {
         val dispatcher = ConnectorDispatcher(ConnectorRegistry(listOf(connector)))
         val action = ConnectorAction(
             connectorId = ConnectorId.GITHUB,
-            operation = "create_issue",
+            operation = "create_branch",
             arguments = mapOf("repository" to "UEPceo/ORION-Assistant", "title" to "Bug", "access_token" to "never-show"),
-            risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT
+            risk = ConnectorRisk.REVERSIBLE_WRITE
         )
 
         val pending = dispatcher.dispatch(action, userRequestedExactAction = true)
@@ -67,6 +67,22 @@ class ConnectorDispatcherTest {
         assertEquals(0, connector.executions)
     }
 
+
+    @Test
+    fun operationNotDeclaredByRegisteredProviderNeverReachesExecute() = runBlocking {
+        val connector = FakeConnector(ConnectorConnectionState.CONNECTED)
+        val dispatcher = ConnectorDispatcher(ConnectorRegistry(listOf(connector)))
+
+        val result = dispatcher.dispatch(
+            ConnectorAction(ConnectorId.GITHUB, "delete_repository", risk = ConnectorRisk.DESTRUCTIVE),
+            userRequestedExactAction = true,
+            userConfirmed = true
+        )
+
+        assertTrue(result is ConnectorResult.Failure)
+        assertEquals(0, connector.executions)
+    }
+
     private class FakeConnector(
         private val state: ConnectorConnectionState
     ) : OrionConnector {
@@ -76,7 +92,8 @@ class ConnectorDispatcherTest {
             displayName = "Fake",
             description = "Test",
             capabilities = setOf(ConnectorCapability.READ, ConnectorCapability.CREATE),
-            isImplemented = true
+            isImplemented = true,
+            operations = setOf("list_repositories", "create_branch")
         )
 
         override suspend fun connectionState(): ConnectorConnectionState = state
