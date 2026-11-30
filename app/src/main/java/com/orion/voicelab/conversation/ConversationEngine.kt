@@ -821,7 +821,16 @@ class ConversationEngine internal constructor(
                     ttsConsumer.await()
                     true
                 } ?: false
-                reportTurnDiagnostic(myGeneration, if (ttsCompleted) "tts_pipeline_completed" else "tts_pipeline_timeout", "completed=$ttsCompleted;tts_ms=$totalTtsMs;audio_ms=$totalSynthAudioMs")
+                val ttsPipelineStage = when {
+                    !ttsCompleted -> "tts_pipeline_timeout"
+                    playbackFailureReported.get() -> "tts_pipeline_degraded"
+                    else -> "tts_pipeline_completed"
+                }
+                reportTurnDiagnostic(
+                    myGeneration,
+                    ttsPipelineStage,
+                    "completed=$ttsCompleted;playback_failed=${playbackFailureReported.get()};tts_ms=$totalTtsMs;audio_ms=$totalSynthAudioMs"
+                )
                 if (!ttsCompleted) {
                     ttsConsumer.cancel()
                     playbackEngine.stopImmediately()
