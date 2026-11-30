@@ -8,6 +8,8 @@
 
 Este documento es la referencia de continuidad para cualquier ingeniero o agente que trabaje en ORION. Debe leerse antes de modificar arquitectura, permisos, memoria, inferencia, conectores, interfaz o infraestructura. Los documentos técnicos enlazados amplían cada apartado y prevalecen para los detalles de implementación; este documento fija los objetivos, principios y límites que deben respetarse.
 
+**Documento de identidad en tiempo de ejecución:** `app/src/main/assets/ORION_MASTER.md` es el resumen de identidad, usuario principal y propósito que se empaqueta dentro del APK. `OrionMasterFile` lo lee directamente desde los assets; no debe buscar una copia en el almacenamiento personal del teléfono ni solicitar permisos de archivos. El contexto breve de identidad se incorpora a cada turno y, ante preguntas sobre el creador, el usuario o el propósito, se adjunta el contenido completo del asset.
+
 ---
 
 ## 1. Visión y objetivo
