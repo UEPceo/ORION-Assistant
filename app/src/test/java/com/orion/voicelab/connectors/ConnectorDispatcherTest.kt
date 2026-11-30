@@ -83,6 +83,35 @@ class ConnectorDispatcherTest {
         assertEquals(0, connector.executions)
     }
 
+
+    @Test
+    fun registeredStubCannotExecuteEvenWhenItListsAnOperation() = runBlocking {
+        val connector = object : OrionConnector {
+            var executions = 0
+            override val descriptor = ConnectorDescriptor(
+                id = ConnectorId.GMAIL,
+                displayName = "Stub",
+                description = "Not implemented",
+                capabilities = setOf(ConnectorCapability.READ),
+                isImplemented = false,
+                operations = setOf("search_messages")
+            )
+            override suspend fun connectionState() = ConnectorConnectionState.CONNECTED
+            override suspend fun execute(action: ConnectorAction): ConnectorResult {
+                executions++
+                return ConnectorResult.Success("should not execute")
+            }
+        }
+        val dispatcher = ConnectorDispatcher(ConnectorRegistry(listOf(connector)))
+        val result = dispatcher.dispatch(
+            ConnectorAction(ConnectorId.GMAIL, "search_messages"),
+            userRequestedExactAction = true
+        )
+
+        assertTrue(result is ConnectorResult.Failure)
+        assertEquals(0, connector.executions)
+    }
+
     private class FakeConnector(
         private val state: ConnectorConnectionState
     ) : OrionConnector {
