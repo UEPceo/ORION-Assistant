@@ -157,7 +157,7 @@ object OrionCrashDiagnostics {
             "samples", "sample_rate", "segments", "state", "history_messages",
             "tokens", "cancelled", "synth_ms", "pcm_chunks", "completed",
             "tts_ms", "audio_ms_total", "elapsed_ms", "first_token_ms",
-            "timeout_ms", "turn_id", "llm_text_empty", "error_type", "call_active", "session_valid", "generation_current", "playback_failed"
+            "timeout_ms", "turn_id", "llm_text_empty", "error_type", "interrupt_source", "call_active", "session_valid", "generation_current", "playback_failed"
         )
         val allowedStages = setOf(
             "turn_started", "vad_segment_ready", "asr_started", "asr_completed", "asr_failed",
@@ -188,8 +188,8 @@ object OrionCrashDiagnostics {
             val value = token.substring(separator + 1)
             val validValue = when (key) {
                 "source" -> value == "VOICE_RECOGNITION"
+                "interrupt_source" -> value == "voice" || value == "manual"
                 "state" -> value == "speaking" || value == "processing"
-                "source" -> value == "voice" || value == "manual"
                 "session_id", "turn", "moonshine_ms", "silero_vad_ms", "audio_ms",
                 "decode_ms", "characters", "samples", "sample_rate", "segments",
                 "history_messages", "tokens", "synth_ms", "pcm_chunks", "tts_ms",
