@@ -49,6 +49,53 @@ class OrionVoiceDiagnosticPrivacyTest {
         assertEquals("source=VOICE_RECOGNITION decode_ms=12 audio_ms=250", safe)
     }
     @Test
+    fun allowsDetailedPipelineStagesAndOnlySafeMetadata() {
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn=4 stage=llm_generation_completed elapsed_ms=1200 first_token_ms=340 " +
+                "tokens=28 characters=96 error_type=IllegalStateException transcript=private"
+        )
+        assertEquals(
+            "turn=4 stage=llm_generation_completed elapsed_ms=1200 first_token_ms=340 " +
+                "tokens=28 characters=96 error_type=IllegalStateException",
+            safe
+        )
+    }
+
+    @Test
+    fun rejectsUnsafeDiagnosticFailureLabelsAndUnknownStages() {
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn=4 stage=audio_playback_started call_active=false session_valid=true " +
+                "generation_current=false error_type=private%20user%20text"
+        )
+        assertEquals(
+            "turn=4 stage=audio_playback_started call_active=false session_valid=true generation_current=false",
+            safe
+        )
+    }
+
+    @Test
+    fun distinguishesDegradedTtsFromSuccessfulPlayback() {
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn=5 stage=tts_pipeline_degraded completed=true playback_failed=true tts_ms=640"
+        )
+        assertEquals(
+            "turn=5 stage=tts_pipeline_degraded completed=true playback_failed=true tts_ms=640",
+            safe
+        )
+    }
+
+    @Test
+    fun classifiesCaptureAsrAndLlmFailureStagesWithoutErrorMessages() {
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn=8 stage=asr_failed error_type=IllegalArgumentException transcript=private"
+        )
+        assertEquals(
+            "turn=8 stage=asr_failed error_type=IllegalArgumentException",
+            safe
+        )
+    }
+
+    @Test
     fun allowsCorrelatedConversationStagesWithoutPersistingTranscriptOrErrorText() {
         assertEquals(
             "conversation_turn_stage",
@@ -109,6 +156,22 @@ class OrionVoiceDiagnosticPrivacyTest {
         assertTrue(safe.contains("#00 pc"))
         assertTrue(safe.contains("Audio.writePcm"))
         assertFalse(safe.contains("user transcript"))
+    }
+
+    @Test
+    fun allowsPipelineStartedStageAndRejectsTranscriptMetadata() {
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn=3 stage=llm_pipeline_started transcript=private call_active=true"
+        )
+        assertEquals("turn=3 stage=llm_pipeline_started call_active=true", safe)
+    }
+
+    @Test
+    fun allowsTurnCorrelationIdAndEmptyOutputFlag() {
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn_id=42 stage=assistant_reply_empty llm_text_empty=true"
+        )
+        assertEquals("turn_id=42 stage=assistant_reply_empty llm_text_empty=true", safe)
     }
 
 }

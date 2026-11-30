@@ -1,5 +1,5 @@
 # ARCHIVO MAESTRO DE ORION
-Versión: 1.1
+Versión: 1.2
 Idioma principal: español
 
 ## 1. Origen y creador
@@ -46,3 +46,10 @@ Este documento aporta contexto de identidad, propósito y principios. No sustitu
 - Las respuestas WAV de proveedores externos deben validarse antes de convertirlas a PCM: tamaño RIFF, límites de cada bloque, alineación de muestras, canales, frecuencia y coherencia de la cabecera.
 - Un audio malformado debe rechazarse sin leer fuera de sus límites ni generar buffers desproporcionados.
 - La síntesis remota nunca debe ser requisito para conservar la respuesta textual; el motor local sigue siendo la vía de continuidad.
+
+## 10. Trazabilidad de la conversación
+- La traza por turno distingue captura de micrófono, VAD, ASR, resolución de contexto, generación LLM, primer token, verificación, persistencia, síntesis TTS, entrega PCM y reproducción.
+- Debe diferenciar salida vacía, uso del texto recibido por streaming como respaldo, respuesta escrita conservada y canalización TTS degradada.
+- Los eventos solo guardan etapas y metadatos permitidos: tiempos, contadores, estados booleanos e identificadores técnicos. No deben persistirse transcripciones, audio, texto hablado ni mensajes libres de excepciones.
+- La interrupción por voz solo cancela la respuesta mientras ORION está hablando. La actividad del micrófono durante el procesamiento no debe cancelar una generación LLM activa.
+- Los errores no fatales de ejecución y enlace nativo se registran en el límite del turno; los errores fatales de máquina virtual se dejan al manejador del proceso.

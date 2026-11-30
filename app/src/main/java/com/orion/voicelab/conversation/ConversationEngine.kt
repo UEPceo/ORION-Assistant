@@ -15,6 +15,7 @@ import com.orion.voicelab.data.AudioHardwareStatus
 import com.orion.voicelab.data.CallTelemetry
 import com.orion.voicelab.data.ChatMessage
 import com.orion.voicelab.data.ConversationState
+import com.orion.voicelab.data.allowsVoiceBargeIn
 import com.orion.voicelab.data.ConversationTurn
 import com.orion.voicelab.data.TurnContext
 import com.orion.voicelab.data.TurnLatencyMetrics
@@ -127,6 +128,8 @@ class ConversationEngine internal constructor(
     private val turnGeneration = AtomicLong(0L)
     private val _state = MutableStateFlow(ConversationState.IDLE)
     val state: StateFlow<ConversationState> = _state.asStateFlow()
+    private val playbackWasActive = AtomicBoolean(false)
+    private val playbackTurnId = AtomicLong(0L)
 
     @Volatile
     private var vad: VoiceActivityDetector? = null
@@ -148,6 +151,12 @@ class ConversationEngine internal constructor(
     init {
         playbackEngine.setPlaybackStateListener { playing ->
             updateAudioHardware { it.copy(isPlaying = playing) }
+            if (playbackWasActive.getAndSet(playing) != playing) {
+                val stage = if (playing) "audio_playback_started" else "audio_playback_stopped"
+                val diagnosticTurnId = playbackTurnId.get().takeIf { it > 0L } ?: turnGeneration.get()
+                reportTurnDiagnostic(diagnosticTurnId, stage)
+                if (!playing) playbackTurnId.set(0L)
+            }
         }
         playbackEngine.setPlaybackLevelListener { level ->
             callbacks?.onPlaybackAudioLevel(level)
@@ -272,6 +281,7 @@ class ConversationEngine internal constructor(
                             inputEngine.stop()
                             return
                         }
+                        reportTurnDiagnostic(turnGeneration.get(), "audio_capture_started", "sample_rate=${capabilities.sampleRateHz}")
                         updateAudioHardware {
                             it.copy(
                                 isCapturing = true,
@@ -311,17 +321,25 @@ class ConversationEngine internal constructor(
                         val currentState = _state.value
                         when (currentState) {
                             ConversationState.SPEAKING, ConversationState.PROCESSING -> {
-                                if (!inputEngine.isMuted && speechNow && rmsNormalized >= BARGE_IN_MIN_RMS) {
+                                // Voice barge-in is meaningful only while ORION is audible.
+                                // During model inference, microphone/VAD activity must not cancel
+                                // the generation; otherwise a user testing the silent wait can
+                                // repeatedly invalidate every pending answer.
+                                if (currentState.allowsVoiceBargeIn() &&
+                                    !inputEngine.isMuted && speechNow && rmsNormalized >= BARGE_IN_MIN_RMS
+                                ) {
                                     consecutiveBargeInWindows++
                                     if (consecutiveBargeInWindows >= BARGE_IN_CONSECUTIVE_WINDOWS) {
                                         consecutiveBargeInWindows = 0
+                                        reportTurnDiagnostic(
+                                            turnGeneration.get(),
+                                            "voice_barge_in",
+                                            "state=speaking"
+                                        )
                                         interruptInternal(fromVoiceBargeIn = true)
                                     }
                                 } else {
                                     consecutiveBargeInWindows = 0
-                                    // ORION is half-duplex outside explicit barge-in. Discard
-                                    // segments captured while it is thinking/speaking so stale
-                                    // phrases cannot be replayed as a single later turn.
                                     currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
                                 }
                             }
@@ -355,12 +373,14 @@ class ConversationEngine internal constructor(
                         turnInFlight.set(false)
                         audioRoutingController?.stopCallRouting()
                         updateAudioHardware { it.copy(isCapturing = false, isPlaying = false) }
+                        reportTurnDiagnostic(turnGeneration.get(), "audio_capture_failed")
                         callbacks?.onErrorRecorded("Error de audio: $message")
                         updateState(ConversationState.ERROR, "Error de audio: $message")
                         callbacks?.onCallEnded()
                     }
 
                     override fun onCaptureStopped() {
+                        reportTurnDiagnostic(turnGeneration.get(), "audio_capture_stopped")
                         updateAudioHardware { it.copy(isCapturing = false) }
                         callbacks?.onSpeechDetectedChanged(false)
                         callbacks?.onAudioLevel(0f)
@@ -368,6 +388,7 @@ class ConversationEngine internal constructor(
                 })
 
                 if (!started) {
+                    reportTurnDiagnostic(turnGeneration.get(), "audio_capture_start_rejected")
                     val stillCurrent = synchronized(sessionTransitionLock) {
                         if (callSessionEpoch.get() == sessionEpoch) {
                             callActive.set(false)
@@ -468,7 +489,14 @@ class ConversationEngine internal constructor(
         activeTurnJob = scope.launch {
             try {
                 reportTurnDiagnostic(myGeneration, "asr_started", "samples=${samples.size}")
-                val asrResult = speechRecognizer.transcribe(samples, sampleRate)
+                val asrResult = try {
+                    speechRecognizer.transcribe(samples, sampleRate)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    reportTurnDiagnostic(myGeneration, "asr_failed", "error_type=${error.javaClass.simpleName.take(60)}")
+                    throw error
+                }
                 reportTurnDiagnostic(myGeneration, "asr_completed", "characters=${asrResult.text.length};audio_ms=${asrResult.audioMs};decode_ms=${asrResult.decodeMs}")
                 if (!callActive.get() ||
                     callSessionEpoch.get() != sessionEpoch ||
@@ -495,6 +523,7 @@ class ConversationEngine internal constructor(
                 reportTurnDiagnostic(myGeneration, "user_turn_commit_completed", "turn_id=${userTurn.id}")
                 updateState(ConversationState.PROCESSING, "ORION está pensando…")
                 reportTurnDiagnostic(myGeneration, "llm_started", "history_messages=${session.historySnapshot().size}")
+                reportTurnDiagnostic(myGeneration, "llm_pipeline_started")
 
                 val sentenceChannel = Channel<String>(Channel.UNLIMITED)
                 val chunker = SpeechSentenceChunker()
@@ -511,6 +540,7 @@ class ConversationEngine internal constructor(
                     var pcmChunksWritten = 0
                     for (sentence in sentenceChannel) {
                         reportTurnDiagnostic(myGeneration, "tts_sentence_started", "characters=${sentence.length}")
+                        reportTurnDiagnostic(myGeneration, "tts_synthesis_started")
                         if (!callActive.get() ||
                             callSessionEpoch.get() != sessionEpoch ||
                             turnGeneration.get() != myGeneration ||
@@ -529,8 +559,10 @@ class ConversationEngine internal constructor(
                                 } else {
                                     try {
                                         if (!sessionBegun) {
+                                            playbackTurnId.set(myGeneration)
                                             playbackEngine.beginSession(sr)
                                             sessionBegun = true
+                                            reportTurnDiagnostic(myGeneration, "tts_audio_session_started", "sample_rate=$sr")
                                         }
                                         val wrote = playbackEngine.writeSamples(pcmChunk, sr)
                                         if (wrote) pcmChunksWritten++
@@ -546,6 +578,7 @@ class ConversationEngine internal constructor(
                                             turnGeneration.get() == myGeneration &&
                                             playbackFailureReported.compareAndSet(false, true)
                                         ) {
+                                            reportTurnDiagnostic(myGeneration, "tts_pcm_write_rejected", "sample_rate=$sr")
                                             callbacks?.onErrorRecorded(
                                                 "Voz TTS: AudioTrack rechazó la salida PCM. La respuesta escrita se conserva."
                                             )
@@ -557,6 +590,7 @@ class ConversationEngine internal constructor(
                                             turnGeneration.get() == myGeneration &&
                                             playbackFailureReported.compareAndSet(false, true)
                                         ) {
+                                            reportTurnDiagnostic(myGeneration, "tts_playback_write_failed", "error_type=${error.javaClass.simpleName.take(60)}")
                                             callbacks?.onTurnFailure(myGeneration, "tts_playback", error)
                                             callbacks?.onErrorRecorded(
                                                 "Voz TTS: No se pudo iniciar/reproducir audio: ${error.message ?: error.javaClass.simpleName}. La respuesta escrita se conserva."
@@ -572,6 +606,7 @@ class ConversationEngine internal constructor(
                                 turnGeneration.get() == myGeneration &&
                                 playbackFailureReported.compareAndSet(false, true)
                             ) {
+                                reportTurnDiagnostic(myGeneration, "tts_synthesis_failed", "error_type=${error.javaClass.simpleName.take(60)}")
                                 callbacks?.onTurnFailure(myGeneration, "tts_synthesis", error)
                                 callbacks?.onErrorRecorded(
                                     "Voz TTS: Falló la síntesis: ${error.message ?: error.javaClass.simpleName}. La respuesta escrita se conserva."
@@ -598,6 +633,9 @@ class ConversationEngine internal constructor(
                             playbackEngine.stopImmediately()
                         } else if (sessionBegun) {
                             playbackEngine.finishSessionGracefully()
+                            reportTurnDiagnostic(myGeneration, "tts_playback_finish_requested", "pcm_chunks=$pcmChunksWritten")
+                        } else {
+                            reportTurnDiagnostic(myGeneration, "tts_no_playback_session")
                         }
                     }
                 }
@@ -615,19 +653,41 @@ class ConversationEngine internal constructor(
                             cancelled = false
                         )
                     } else {
-                        val resolvedContext = turnContextResolver?.invoke(userText, session.historySnapshot())
-                        languageModel.generateReply(
-                            systemPrompt = resolvedContext?.systemPrompt ?: session.systemPrompt,
-                            history = resolvedContext?.recentHistory ?: session.historySnapshot()
-                        ) { token ->
-                            if (!callActive.get() ||
-                                callSessionEpoch.get() != sessionEpoch ||
-                                turnGeneration.get() != myGeneration
-                            ) {
-                                return@generateReply
+                        reportTurnDiagnostic(myGeneration, "llm_context_started")
+                        val contextStartedAtMs = clockMs()
+                        val resolvedContext = try {
+                            turnContextResolver?.invoke(userText, session.historySnapshot()).also {
+                                reportTurnDiagnostic(myGeneration, "llm_context_completed", "elapsed_ms=${(clockMs() - contextStartedAtMs).coerceAtLeast(0L)}")
                             }
-                            streamedDisplay.append(token)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            reportTurnDiagnostic(myGeneration, "llm_context_failed", "error_type=${error.javaClass.simpleName.take(60)}")
+                            throw error
                         }
+                        reportTurnDiagnostic(myGeneration, "llm_generation_started")
+                        val generationStartedAtMs = clockMs()
+                        val generated = try {
+                            languageModel.generateReply(
+                                systemPrompt = resolvedContext?.systemPrompt ?: session.systemPrompt,
+                                history = resolvedContext?.recentHistory ?: session.historySnapshot()
+                            ) { token ->
+                                if (!callActive.get() ||
+                                    callSessionEpoch.get() != sessionEpoch ||
+                                    turnGeneration.get() != myGeneration
+                                ) {
+                                    return@generateReply
+                                }
+                                streamedDisplay.append(token)
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            reportTurnDiagnostic(myGeneration, "llm_generation_failed", "error_type=${error.javaClass.simpleName.take(60)}")
+                            throw error
+                        }
+                        reportTurnDiagnostic(myGeneration, "llm_generation_completed", "elapsed_ms=${(clockMs() - generationStartedAtMs).coerceAtLeast(0L)};first_token_ms=${generated.firstTokenMs};tokens=${generated.tokensGenerated};characters=${generated.text.length}")
+                        generated
                     }
                 } catch (error: Exception) {
                     sentenceChannel.close()
@@ -640,34 +700,52 @@ class ConversationEngine internal constructor(
                     turnGeneration.get() != myGeneration ||
                     llmResult.cancelled
                 ) {
+                    reportTurnDiagnostic(
+                        myGeneration,
+                        "llm_generation_cancelled",
+                        "cancelled=" + llmResult.cancelled +
+                            ";call_active=" + callActive.get() +
+                            ";session_valid=" + (callSessionEpoch.get() == sessionEpoch) +
+                            ";generation_current=" + (turnGeneration.get() == myGeneration)
+                    )
                     sentenceChannel.close()
                     ttsConsumer.cancel()
                     return@launch
                 }
 
                 reportTurnDiagnostic(myGeneration, "llm_completed", "characters=${llmResult.text.length};cancelled=${llmResult.cancelled};tokens=${llmResult.tokensGenerated}")
+                val streamedFallback = llmResult.text.isBlank() && streamedDisplay.isNotBlank()
                 val draftReply = llmResult.text.ifBlank { streamedDisplay.toString().trim() }
+                if (streamedFallback) reportTurnDiagnostic(myGeneration, "llm_stream_fallback_used", "characters=${draftReply.length}")
+                if (draftReply.isBlank()) reportTurnDiagnostic(myGeneration, "llm_output_empty", "tokens=${llmResult.tokensGenerated}")
                 val verifiedReply = when {
                     draftReply.isBlank() -> ""
                     !shouldVerifyDraft -> draftReply
                     responseVerifier == null -> draftReply
                     else -> {
                         // La verificación es auxiliar: nunca debe dejar el turno sin respuesta.
+                        reportTurnDiagnostic(myGeneration, "answer_verification_started")
+                        val verificationStartedAtMs = clockMs()
                         val verification = try {
                             withTimeoutOrNull(VERIFICATION_TIMEOUT_MS) {
                                 responseVerifier.invoke(userText, draftReply).trim().takeIf { it.isNotBlank() }
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
-                        } catch (_: Exception) {
+                        } catch (error: Exception) {
+                            reportTurnDiagnostic(myGeneration, "answer_verification_failed", "error_type=${error.javaClass.simpleName.take(60)}")
                             null
                         }
                         if (verification == null) {
+                            reportTurnDiagnostic(myGeneration, "answer_verification_fallback", "elapsed_ms=${(clockMs() - verificationStartedAtMs).coerceAtLeast(0L)}")
                             callbacks?.onErrorRecorded(
                                 "Verificación: no completada o fallida; se entrega el borrador para evitar bloquear la conversación."
                             )
                             draftReply
-                        } else verification
+                        } else {
+                            reportTurnDiagnostic(myGeneration, "answer_verification_completed", "elapsed_ms=${(clockMs() - verificationStartedAtMs).coerceAtLeast(0L)}")
+                            verification
+                        }
                     }
                 }
                 if (verifiedReply.isNotBlank()) {
@@ -681,7 +759,12 @@ class ConversationEngine internal constructor(
                         .replace(Regex("https?://\\S+"), "")
                         .replace(Regex("\\s+"), " ")
                         .trim()
-                    if (spokenReply.isNotBlank()) sentenceChannel.trySend(spokenReply)
+                    if (spokenReply.isNotBlank()) {
+                        val sent = sentenceChannel.trySend(spokenReply).isSuccess
+                        reportTurnDiagnostic(myGeneration, if (sent) "tts_text_enqueued" else "tts_text_enqueue_failed", "characters=${spokenReply.length}")
+                    } else {
+                        reportTurnDiagnostic(myGeneration, "tts_text_empty_after_cleanup")
+                    }
                 }
                 sentenceChannel.close()
 
@@ -720,13 +803,15 @@ class ConversationEngine internal constructor(
                             true
                         } ?: false
                         if (!persisted) {
+                            reportTurnDiagnostic(myGeneration, "assistant_persistence_timeout", "timeout_ms=$ASSISTANT_PERSISTENCE_TIMEOUT_MS")
                             callbacks?.onErrorRecorded(
                                 "Persistencia: guardar respuesta superó 5 s; se conserva visible en la sesión."
                             )
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
-                    } catch (_: Exception) {
+                    } catch (error: Exception) {
+                        reportTurnDiagnostic(myGeneration, "assistant_persistence_failed", "error_type=${error.javaClass.simpleName.take(60)}")
                         callbacks?.onErrorRecorded(
                             "Persistencia: fallo al guardar; respuesta conservada en sesión."
                         )
@@ -740,7 +825,19 @@ class ConversationEngine internal constructor(
                     ttsConsumer.await()
                     true
                 } ?: false
-                reportTurnDiagnostic(myGeneration, if (ttsCompleted) "tts_pipeline_completed" else "tts_pipeline_timeout", "completed=$ttsCompleted;tts_ms=$totalTtsMs;audio_ms=$totalSynthAudioMs")
+                // If playback never entered the active state, do not let a failed or
+                // empty audio session retain this turn's correlation ID for later callbacks.
+                if (!playbackWasActive.get()) playbackTurnId.compareAndSet(myGeneration, 0L)
+                val ttsPipelineStage = when {
+                    !ttsCompleted -> "tts_pipeline_timeout"
+                    playbackFailureReported.get() -> "tts_pipeline_degraded"
+                    else -> "tts_pipeline_completed"
+                }
+                reportTurnDiagnostic(
+                    myGeneration,
+                    ttsPipelineStage,
+                    "completed=$ttsCompleted;playback_failed=${playbackFailureReported.get()};tts_ms=$totalTtsMs;audio_ms=$totalSynthAudioMs"
+                )
                 if (!ttsCompleted) {
                     ttsConsumer.cancel()
                     playbackEngine.stopImmediately()
@@ -798,15 +895,20 @@ class ConversationEngine internal constructor(
                     reportTurnDiagnostic(myGeneration, "listening_resumed", "call_active=true")
                 }
             } catch (e: CancellationException) {
+                reportTurnDiagnostic(myGeneration, "turn_cancelled", "call_active=${callActive.get()};session_valid=${callSessionEpoch.get() == sessionEpoch};generation_current=${turnGeneration.get() == myGeneration}")
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Preserve process-level handling for VM exhaustion/death; capture other
+                // runtime Errors (including native linkage failures) at the turn boundary.
+                if (e is VirtualMachineError || e is ThreadDeath) throw e
                 if (callActive.get() &&
                     callSessionEpoch.get() == sessionEpoch &&
                     turnGeneration.get() == myGeneration
                 ) {
                     callbacks?.onStreamingText("")
-                    val msg = "Error en turno de conversación: ${e.message ?: "error desconocido"}"
-                    reportTurnDiagnostic(myGeneration, "turn_failed", "error_type=${e.javaClass.simpleName.take(80)}")
+                    val errorType = e.javaClass.simpleName.take(60).ifBlank { "RuntimeFailure" }
+                    val msg = "Error en turno de conversación ($errorType)"
+                    reportTurnDiagnostic(myGeneration, "turn_failed", "error_type=$errorType")
                     callbacks?.onTurnFailure(myGeneration, "conversation", e)
                     callbacks?.onErrorRecorded(msg)
                     updateState(ConversationState.ERROR, msg)

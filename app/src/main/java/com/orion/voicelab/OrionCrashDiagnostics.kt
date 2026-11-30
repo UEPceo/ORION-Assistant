@@ -154,18 +154,32 @@ object OrionCrashDiagnostics {
             "moonshine_ms", "silero_vad_ms", "source", "session_id",
             "aec_available", "ns_available", "aec_attached", "ns_attached",
             "audio_ms", "decode_ms", "characters", "turn", "stage",
-            "samples", "sample_rate", "segments", "history_messages",
+            "samples", "sample_rate", "segments", "state", "history_messages",
             "tokens", "cancelled", "synth_ms", "pcm_chunks", "completed",
-            "tts_ms", "audio_ms_total"
+            "tts_ms", "audio_ms_total", "elapsed_ms", "first_token_ms",
+            "timeout_ms", "turn_id", "llm_text_empty", "error_type", "call_active", "session_valid", "generation_current", "playback_failed"
         )
         val allowedStages = setOf(
-            "turn_started", "vad_segment_ready", "asr_started", "asr_completed",
+            "turn_started", "vad_segment_ready", "asr_started", "asr_completed", "asr_failed",
+            "audio_capture_started", "audio_capture_failed", "audio_capture_stopped",
+            "audio_capture_start_rejected",
             "user_turn_commit_started", "user_turn_commit_completed", "llm_started",
-            "llm_completed", "assistant_text_ready", "assistant_commit_started",
-            "assistant_commit_completed", "assistant_reply_empty", "tts_sentence_started",
-            "tts_first_pcm_written", "tts_sentence_completed", "tts_no_pcm_output",
-            "tts_pipeline_completed", "tts_pipeline_timeout", "listening_resumed",
-            "turn_failed", "asr_empty_ignored"
+            "llm_completed", "llm_generation_cancelled", "llm_output_empty", "voice_barge_in",
+            "assistant_text_ready", "assistant_commit_started", "assistant_commit_completed",
+            "assistant_reply_empty", "tts_sentence_started", "tts_first_pcm_written",
+            "tts_sentence_completed", "tts_no_pcm_output", "tts_pipeline_completed",
+            "tts_pipeline_timeout", "listening_resumed", "turn_failed", "asr_empty_ignored",
+            "llm_pipeline_started", "llm_context_started", "llm_context_completed", "llm_context_failed",
+            "llm_generation_started", "llm_generation_completed", "llm_generation_failed",
+            "llm_stream_fallback_used",
+            "answer_verification_started", "answer_verification_completed",
+            "answer_verification_failed", "answer_verification_fallback",
+            "tts_text_enqueued", "tts_text_enqueue_failed", "tts_text_empty_after_cleanup",
+            "tts_synthesis_started", "tts_synthesis_failed", "tts_playback_write_failed",
+            "tts_audio_session_started", "tts_pcm_write_rejected",
+            "tts_playback_finish_requested", "audio_playback_started", "audio_playback_stopped",
+            "tts_no_playback_session", "tts_pipeline_degraded", "assistant_persistence_timeout",
+            "assistant_persistence_failed", "turn_cancelled"
         )
         return details.replace(';', ' ').split(Regex("\\s+")).mapNotNull { token ->
             val separator = token.indexOf('=')
@@ -174,11 +188,15 @@ object OrionCrashDiagnostics {
             val value = token.substring(separator + 1)
             val validValue = when (key) {
                 "source" -> value == "VOICE_RECOGNITION"
+                "state" -> value == "speaking" || value == "processing"
                 "session_id", "turn", "moonshine_ms", "silero_vad_ms", "audio_ms",
                 "decode_ms", "characters", "samples", "sample_rate", "segments",
                 "history_messages", "tokens", "synth_ms", "pcm_chunks", "tts_ms",
-                "audio_ms_total" -> value.matches(Regex("\\d{1,12}"))
-                "aec_available", "ns_available", "aec_attached", "ns_attached", "cancelled", "completed" ->
+                "audio_ms_total", "elapsed_ms", "first_token_ms", "timeout_ms", "turn_id" ->
+                    value.matches(Regex("\\d{1,12}"))
+                "error_type" -> value.matches(Regex("[A-Za-z0-9_.$]{1,60}"))
+                "aec_available", "ns_available", "aec_attached", "ns_attached",
+                "cancelled", "completed", "llm_text_empty", "call_active", "session_valid", "generation_current", "playback_failed" ->
                     value == "true" || value == "false"
                 "stage" -> value in allowedStages
                 else -> false
