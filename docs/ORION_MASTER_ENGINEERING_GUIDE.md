@@ -527,7 +527,7 @@ Hasta superar esta puerta, clasificar la estabilidad de voz como **corrección d
 ### 21.2 Catálogo y conectores — prioridad alta
 
 - Riesgo encontrado: `ConnectorCatalog.synchronizedWith` ya copiaba capacidades del registro, pero `ToolCapabilityCatalog` mantenía una lista de operaciones independiente.
-- Cambio en curso: cada `ConnectorDescriptor` declara nombres exactos de operaciones; el catálogo de planificación se hidrata desde los providers registrados y filtra contra `ConnectorActionGate.knownOperations`. Si el provider falta, el catálogo no anuncia operaciones.
+- Cambio en curso: cada `ConnectorDescriptor` declara nombres exactos de operaciones; el catálogo de planificación se hidrata desde los providers registrados y filtra contra `ConnectorActionGate.knownOperations`. Si el provider falta o está marcado como stub, el catálogo no anuncia operaciones y el dispatcher rechaza la ejecución.
 - Gmail permanece **solo lectura**: `search_messages`, `get_message` y `read_latest_message`. No se implementan ni anuncian borradores ni envío. No confundir borradores de pull request de GitHub con borradores de Gmail.
 - Calendario: consulta con permiso desde UI y alta mediante `ACTION_INSERT` como **preparación UI**; no hay operación de calendario ejecutable desde el planificador.
 - Maps: búsqueda de lugares es lectura; navegación abre una intención externa y **requiere acción/confirmación explícita**.
