@@ -72,6 +72,17 @@ class OrionVoiceDiagnosticPrivacyTest {
     }
 
     @Test
+    fun classifiesCaptureAsrAndLlmFailureStagesWithoutErrorMessages() {
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn=8 stage=asr_failed error_type=IllegalArgumentException transcript=private"
+        )
+        assertEquals(
+            "turn=8 stage=asr_failed error_type=IllegalArgumentException",
+            safe
+        )
+    }
+
+    @Test
     fun allowsCorrelatedConversationStagesWithoutPersistingTranscriptOrErrorText() {
         assertEquals(
             "conversation_turn_stage",
