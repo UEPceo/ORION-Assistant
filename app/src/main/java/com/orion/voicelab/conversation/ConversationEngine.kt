@@ -533,8 +533,37 @@ class ConversationEngine internal constructor(
                     decodeMs = asrResult.decodeMs
                 )
                 callbacks?.onTurnsUpdated(session.turnsSnapshot())
-                callbacks?.onUserTurnCommitted(userTurn)
-                reportTurnDiagnostic(myGeneration, "user_turn_commit_completed", "turn_id=${userTurn.id}")
+                // Conversation persistence and memory extraction are auxiliary: a slow
+                // Room write must not prevent ORION from starting the LLM response.
+                try {
+                    val persisted = withTimeoutOrNull(ASSISTANT_PERSISTENCE_TIMEOUT_MS) {
+                        callbacks?.onUserTurnCommitted(userTurn)
+                        true
+                    } ?: false
+                    if (!persisted) {
+                        reportTurnDiagnostic(
+                            myGeneration,
+                            "user_turn_persistence_timeout",
+                            "timeout_ms=$ASSISTANT_PERSISTENCE_TIMEOUT_MS;turn_id=${userTurn.id}"
+                        )
+                        callbacks?.onErrorRecorded(
+                            "Persistencia: guardar tu mensaje superó 5 s; ORION continúa con la respuesta."
+                        )
+                    } else {
+                        reportTurnDiagnostic(myGeneration, "user_turn_commit_completed", "turn_id=${userTurn.id}")
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    reportTurnDiagnostic(
+                        myGeneration,
+                        "user_turn_persistence_failed",
+                        "error_type=${error.javaClass.simpleName.take(60)}"
+                    )
+                    callbacks?.onErrorRecorded(
+                        "Persistencia: no se pudo guardar tu mensaje; ORION continúa con la respuesta."
+                    )
+                }
                 updateState(ConversationState.PROCESSING, "ORION está pensando…")
                 reportTurnDiagnostic(myGeneration, "llm_started", "history_messages=${session.historySnapshot().size}")
                 reportTurnDiagnostic(myGeneration, "llm_pipeline_started")
