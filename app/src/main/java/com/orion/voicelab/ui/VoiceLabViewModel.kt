@@ -3578,7 +3578,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             appendLine("Privacidad: no se incluyen transcripciones, nombres ni números de contacto; mensajes libres y detalles de excepciones se omiten del informe.")
             appendLine(DeviceMetrics.deviceSummary())
             appendLine(
-                "Telefonía local: soporte=${state.isTelephonySupported} · permisoContactos=${state.hasContactsPermission} · " +
+                "Telefonía local: soporte=${state.isTelephonySupported} · agendaGlobal=deshabilitada · selectorPuntual=ACTION_PICK · " +
                     "permisoLlamar=${state.hasCallPhonePermission} · permisoEstado=${state.hasPhoneStatePermission} · " +
                     "favoritos=${state.favoritePhoneContacts.size} · llamadas=${state.phoneCallRecords.size} · estado=${state.systemTelephonyState.displayLabel}"
             )
