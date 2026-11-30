@@ -16,5 +16,40 @@ object ToolCapabilityCatalog {
   ToolCapability("knowledge-learning","Captura y revisión de conocimiento",setOf("capture_source","quarantine_candidate","review_candidate","publish_candidate"),ToolRisk.REVERSIBLE_WRITE,ToolAvailability.PARTIAL,"Solo mediante orden explícita; cuarentena y revisión humana; publicación condicionada por regresión. No reentrena pesos ni aprende automáticamente de conversaciones."),
   ToolCapability("autonomous-self-modification","Auto-modificación autónoma",setOf("train_model_weights","modify_own_source","change_safety_policy","self_publish"),ToolRisk.DESTRUCTIVE,ToolAvailability.NOT_IMPLEMENTED,"No implementado. No se reprograma ni se reentrena ORION ni cambia sus políticas por iniciativa propia.")
  )
+
+ /** Reconciles connector-facing tools with the live provider registry. Missing providers expose no operations. */
+ fun synchronizedWith(registry: com.orion.voicelab.connectors.ConnectorRegistry): List<ToolCapability> =
+  tools.map { capability ->
+   val connectorId = when (capability.id) {
+    "gmail" -> com.orion.voicelab.connectors.ConnectorId.GMAIL
+    "github" -> com.orion.voicelab.connectors.ConnectorId.GITHUB
+    "google-maps" -> com.orion.voicelab.connectors.ConnectorId.GOOGLE_MAPS
+    "pescaia" -> com.orion.voicelab.connectors.ConnectorId.PESCAIA
+    else -> null
+   }
+   if (connectorId == null) capability
+   else {
+    val provider = registry.get(connectorId)?.descriptor
+    if (provider == null || !provider.isImplemented) {
+     capability.copy(
+      operations = emptySet(),
+      availability = ToolAvailability.NOT_IMPLEMENTED,
+      limitation = "No hay un proveedor registrado y ejecutable en esta sesión."
+     )
+    } else {
+     val registeredOperations = provider.operations.intersect(
+      com.orion.voicelab.connectors.ConnectorActionGate.knownOperations(connectorId)
+     )
+     capability.copy(
+      operations = registeredOperations,
+      availability = if (registeredOperations.isEmpty()) ToolAvailability.NOT_IMPLEMENTED else ToolAvailability.PARTIAL,
+      limitation = provider.description + " Operaciones registradas: " +
+       registeredOperations.sorted().joinToString(", ").ifBlank { "ninguna" } +
+       if (registeredOperations.size != provider.operations.size) " (se han excluido operaciones sin autorización explícita)." else ""
+     )
+    }
+   }
+  }
+
  fun find(id:String):ToolCapability?=tools.firstOrNull{it.id==id}
 }
