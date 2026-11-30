@@ -481,6 +481,14 @@ class ConversationEngine internal constructor(
         }
     }
 
+    private fun cleanTextForSpeech(text: String): String =
+        text.replace(Regex("(?is)\\n?Fuentes:.*$"), "")
+            .replace(Regex("\\[\\d{1,2}]"), "")
+            .replace(Regex("https?://\\S+"), "")
+            .replace(Regex("[#*_~`]+"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
     private fun startTurnPipeline(
         samples: FloatArray,
         speechEndedMs: Long,
@@ -647,12 +655,14 @@ class ConversationEngine internal constructor(
                 }
 
                 var shouldVerifyDraft = false
+                var liveTtsStreaming = false
                 val llmResult = try {
                     val directReply = directTurnResponder?.invoke(userText)?.trim()?.takeIf { it.isNotEmpty() }
                     if (directReply != null) {
                         shouldVerifyDraft = false
                     } else {
                         shouldVerifyDraft = AnswerVerificationPolicy.shouldVerify(userText)
+                        liveTtsStreaming = !shouldVerifyDraft
                     }
                     if (directReply != null) {
                         com.orion.voicelab.llm.LlmGenerationResult(
@@ -690,6 +700,14 @@ class ConversationEngine internal constructor(
                                         return@generateReply
                                     }
                                     streamedDisplay.append(token)
+                                    if (liveTtsStreaming) {
+                                        chunker.appendToken(token).forEach { chunk ->
+                                            val spokenChunk = cleanTextForSpeech(chunk)
+                                            if (spokenChunk.isNotBlank()) {
+                                                sentenceChannel.trySend(spokenChunk)
+                                            }
+                                        }
+                                    }
                                 }
                             } ?: run {
                                 languageModel.cancelGeneration()
@@ -708,6 +726,12 @@ class ConversationEngine internal constructor(
                         } catch (error: Exception) {
                             reportTurnDiagnostic(myGeneration, "llm_generation_failed", "error_type=" + error.javaClass.simpleName.take(60))
                             throw error
+                        }
+                        if (liveTtsStreaming && !generated.cancelled) {
+                            chunker.flush()?.let { tail ->
+                                val spokenTail = cleanTextForSpeech(tail)
+                                if (spokenTail.isNotBlank()) sentenceChannel.trySend(spokenTail)
+                            }
                         }
                         reportTurnDiagnostic(myGeneration, "llm_generation_completed", "elapsed_ms=${(clockMs() - generationStartedAtMs).coerceAtLeast(0L)};first_token_ms=${generated.firstTokenMs};tokens=${generated.tokensGenerated};characters=${generated.text.length}")
                         generated
@@ -776,17 +800,14 @@ class ConversationEngine internal constructor(
                     callbacks?.onStreamingText(verifiedReply)
                     // Keep source markers and the bibliography visible in the transcript,
                     // but do not make the speech synthesizer read citation numbers or URLs.
-                    val spokenReply = verifiedReply
-                        .replace(Regex("(?is)\\n?Fuentes:.*$"), "")
-                        .replace(Regex("\\[\\d{1,2}]"), "")
-                        .replace(Regex("https?://\\S+"), "")
-                        .replace(Regex("\\s+"), " ")
-                        .trim()
-                    if (spokenReply.isNotBlank()) {
+                    val spokenReply = cleanTextForSpeech(verifiedReply)
+                    if (spokenReply.isNotBlank() && !liveTtsStreaming) {
                         val sent = sentenceChannel.trySend(spokenReply).isSuccess
                         reportTurnDiagnostic(myGeneration, if (sent) "tts_text_enqueued" else "tts_text_enqueue_failed", "characters=${spokenReply.length}")
-                    } else {
+                    } else if (spokenReply.isBlank()) {
                         reportTurnDiagnostic(myGeneration, "tts_text_empty_after_cleanup")
+                    } else {
+                        reportTurnDiagnostic(myGeneration, "tts_live_stream_used", "characters=${spokenReply.length}")
                     }
                 }
                 sentenceChannel.close()
