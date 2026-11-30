@@ -310,20 +310,34 @@ class ConversationEngine internal constructor(
 
                         val currentState = _state.value
                         when (currentState) {
-                            ConversationState.SPEAKING, ConversationState.PROCESSING -> {
+                            ConversationState.SPEAKING -> {
+                                // Voice barge-in is meaningful only while ORION is audible.
+                                // During model inference, microphone/VAD activity must not cancel
+                                // the generation; otherwise a user testing the silent wait can
+                                // repeatedly invalidate every pending answer.
                                 if (!inputEngine.isMuted && speechNow && rmsNormalized >= BARGE_IN_MIN_RMS) {
                                     consecutiveBargeInWindows++
                                     if (consecutiveBargeInWindows >= BARGE_IN_CONSECUTIVE_WINDOWS) {
                                         consecutiveBargeInWindows = 0
+                                        reportTurnDiagnostic(
+                                            turnGeneration.get(),
+                                            "voice_barge_in",
+                                            "state=speaking"
+                                        )
                                         interruptInternal(fromVoiceBargeIn = true)
                                     }
                                 } else {
                                     consecutiveBargeInWindows = 0
-                                    // ORION is half-duplex outside explicit barge-in. Discard
-                                    // segments captured while it is thinking/speaking so stale
-                                    // phrases cannot be replayed as a single later turn.
                                     currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
                                 }
+                            }
+
+                            ConversationState.PROCESSING -> {
+                                consecutiveBargeInWindows = 0
+                                // Do not treat speech/noise as barge-in while the LLM is
+                                // generating. Keep the current turn alive and discard captured
+                                // audio until the assistant starts speaking.
+                                currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
                             }
 
                             ConversationState.LISTENING, ConversationState.INTERRUPTED -> {
