@@ -187,7 +187,7 @@ object OrionCrashDiagnostics {
         }.joinToString(" ").take(500)
     }
 
-    /** Records a recoverable runtime error with a stable event identifier and full technical cause. */
+    /** Records a recoverable runtime error with safe identifiers and a bounded technical cause summary. */
     fun recordOperationalError(
         context: Context,
         eventId: String,
@@ -261,7 +261,7 @@ object OrionCrashDiagnostics {
             append("exceptionTypes=")
             append(chain.joinToString("->"))
             if (frames.isNotBlank()) {
-                append("\\nstackTop:\\n")
+                append("\nstackTop:\n")
                 append(frames)
             }
         }.take(MAX_THROWABLE_SUMMARY_CHARS)
