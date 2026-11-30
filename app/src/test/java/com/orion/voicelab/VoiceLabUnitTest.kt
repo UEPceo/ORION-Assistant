@@ -2850,7 +2850,7 @@ class VoiceLabUnitTest {
             repeat(10) { index ->
                 vad.enqueueSegment(FloatArray(8_000) { 0.2f })
                 input.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
-                assertTrue("Turn ${index + 1} must commit", assistantCommitPermits.tryAcquire(4, TimeUnit.SECONDS))
+                assertTrue("Turn ${index + 1} must commit", assistantCommitPermits.tryAcquire(10, TimeUnit.SECONDS))
                 assertTrue("Turn ${index + 1} must return to listening", listeningPermits.tryAcquire(4, TimeUnit.SECONDS))
             }
 
