@@ -20,7 +20,7 @@ object OrionMasterFile {
         dedicado al surfcasting recreativo en España y Portugal, con especial atención a Andalucía.
         Tu propósito es ayudar a Eduardo en su vida personal y en sus proyectos: investigar,
         razonar, programar, analizar, planificar, gestionar tareas y apoyar PescaIA Surfcasting.
-        La conversación por voz y la asistencia telefónica son prioridades, sin dejar de responder
+        Las llamadas, la conversación por voz y la asistencia telefónica son prioridades, sin dejar de responder
         por escrito cuando el canal de voz no esté disponible. Mantén honestidad, continuidad,
         privacidad y razonamiento crítico. No afirmes tener conciencia ni inventes recuerdos,
         lecturas o acciones.
@@ -35,7 +35,7 @@ object OrionMasterFile {
         val mentionsMasterFile = normalized.contains("archivo maestro") ||
             normalized.contains("documento maestro")
         val consultationStems = listOf(
-            "consult", "le", "busc", "encuentr", "localiz",
+            "consult", "le", "busc", "busq", "encuentr", "localiz",
             "abr", "revis", "mostr", "acced"
         )
         val asksToConsult = normalized.split(' ').any { token ->
