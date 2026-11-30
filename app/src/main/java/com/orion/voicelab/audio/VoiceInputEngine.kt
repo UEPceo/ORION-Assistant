@@ -136,7 +136,6 @@ class VoiceInputEngine(
 
                 val shortBuffer = ShortArray(windowSamples)
                 val floatBuffer = FloatArray(windowSamples)
-                var levelTick = 0
                 var lastReportedLevel = -1f
 
                 while (running.get()) {
@@ -152,19 +151,19 @@ class VoiceInputEngine(
                         sumSq += sample * sample
                     }
 
+                    // Keep the VAD/barge-in signal fresh on every 32 ms frame.
+                    // Reusing a three-frame-old level delays or misses quiet interruptions.
                     val normalized = if (isMicMuted) {
                         0f
-                    } else if (++levelTick % 3 == 0) {
-                        (sqrt(sumSq / count).toFloat() * 4.5f).coerceIn(0f, 1f)
                     } else {
-                        lastReportedLevel.coerceAtLeast(0f)
+                        (sqrt(sumSq / count).toFloat() * 4.5f).coerceIn(0f, 1f)
                     }
                     if (abs(normalized - lastReportedLevel) >= 0.03f || normalized == 0f) {
                         lastReportedLevel = normalized
                     }
 
                     val frame = if (count == windowSamples) floatBuffer else floatBuffer.copyOf(count)
-                    listener.onAudioFrame(frame, lastReportedLevel.coerceAtLeast(0f))
+                    listener.onAudioFrame(frame, normalized)
                 }
             } catch (e: SecurityException) {
                 listener.onError("Permiso de micrófono requerido: ${e.message ?: "denegado"}")
