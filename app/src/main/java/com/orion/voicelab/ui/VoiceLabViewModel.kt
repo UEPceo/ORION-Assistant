@@ -94,6 +94,7 @@ import com.orion.voicelab.brain.LocalTaskPlanStepHandler
 import com.orion.voicelab.knowledge.BrainPromptComposer
 import com.orion.voicelab.knowledge.BrainTurnContextComposer
 import com.orion.voicelab.memory.ContextPromptBuilder
+import com.orion.voicelab.identity.OrionMasterFile
 import com.orion.voicelab.memory.MemoryCandidateExtractor
 import com.orion.voicelab.model.ModelManager
 import com.orion.voicelab.model.DownloadCancellationGuard
@@ -320,6 +321,10 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         speechSynthesizer = speechSynthesizer,
         audioRoutingController = audioRoutingController,
         turnContextResolver = { userText, recentHistory ->
+            val masterFileContext = withContext(Dispatchers.IO) {
+                OrionMasterFile.PERMANENT_IDENTITY_CONTEXT + "\n\n" +
+                    OrionMasterFile.promptContext(appContext, userText)
+            }
             val episodicEvidence = if (latestIdentity.memoryEnabled) {
                 withContext(Dispatchers.IO) {
                     try {
@@ -386,7 +391,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             val planningGuidance = PlanningPromptComposer.compose(userText)
             val criticalReviewGuidance = CriticalReasoningPromptComposer.compose(userText)
             val fixedPromptChars = baseContext.systemPrompt.length + modelGuidance.length +
-                planningGuidance.length + criticalReviewGuidance.length + creativeContext.length + selfKnowledgeContext.length + 120
+                planningGuidance.length + criticalReviewGuidance.length + creativeContext.length + selfKnowledgeContext.length + masterFileContext.length + 120
             val historyChars = baseContext.recentHistory.sumOf { it.content.length + 40 }
             val evidenceBudget = ContextWindowBudgetPolicy.evidenceChars(
                 languageModel.contextWindowTokens,
@@ -407,7 +412,8 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     planningGuidance = planningGuidance,
                     criticalReviewGuidance = criticalReviewGuidance,
                     creativeContext = creativeContext,
-                    selfKnowledgeContext = selfKnowledgeContext
+                    selfKnowledgeContext = selfKnowledgeContext,
+                    masterFileContext = masterFileContext
                 )
             )
         },
