@@ -222,7 +222,9 @@ class LlamaCppLanguageModel internal constructor(
                 },
                 memorySnapshotProvider = memoryProvider,
                 contextTokens = artifact.contextTokens,
-                batchSize = 128,
+                // A 256-token batch improves prompt prefill throughput on devices
+                // with the memory headroom already admitted by ModelMemoryPolicy.
+                batchSize = 256,
                 threadCount = LlamaThreadPolicy.recommend(Runtime.getRuntime().availableProcessors()),
                 profileId = artifact.profileId,
                 modelDisplayName = artifact.modelId,
