@@ -85,7 +85,7 @@ class ConversationEngine internal constructor(
         private const val BARGE_IN_CONSECUTIVE_WINDOWS = 10 // ~320 ms sustained speech
         private const val BARGE_IN_MIN_RMS = 0.04f
         private const val ECHO_COOLDOWN_MS = 240L
-        private const val TTS_TURN_TIMEOUT_MS = 15_000L
+        private const val TTS_TURN_TIMEOUT_MS = 45_000L
         private const val VERIFICATION_TIMEOUT_MS = 6_000L
         private const val ASSISTANT_PERSISTENCE_TIMEOUT_MS = 5_000L
     }
