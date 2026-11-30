@@ -26,6 +26,12 @@ class OrionSelfDiagnosticRuntimeTest {
         assertTrue(report.contains("Modelo LLM:"))
         assertTrue(report.contains("Modelo TTS:"))
         assertTrue(report.contains("Permiso micrófono:"))
+        assertTrue(report.contains("Permiso llamada directa:"))
+        assertTrue(report.contains("Permiso estado telefónico:"))
+        assertTrue(report.contains("Alarmas exactas:"))
+        assertTrue(report.contains("selector nativo de Android"))
+        assertTrue(!report.contains("Permiso calendario:"))
+        assertTrue(!report.contains("Permiso contactos:"))
         assertTrue(report.contains("Almacenamiento libre"))
         assertTrue(report.contains("RAM del dispositivo"))
     }
