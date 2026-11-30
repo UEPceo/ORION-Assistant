@@ -51,7 +51,7 @@ class ConnectorActionGateTest {
         listOf(
             ConnectorId.GITHUB to listOf("list_commits", "list_workflow_runs", "list_files", "get_file", "get_issue"),
             ConnectorId.GMAIL to listOf("get_message", "search_messages", "read_latest_message"),
-            ConnectorId.GOOGLE_MAPS to listOf("search_place", "navigate"),
+            ConnectorId.GOOGLE_MAPS to listOf("search_place"),
             ConnectorId.PESCAIA to listOf("search_public")
         ).forEach { (connector, operations) ->
             operations.forEach { operation ->
@@ -65,6 +65,27 @@ class ConnectorActionGateTest {
                 )
             }
         }
+    }
+
+
+    @Test
+    fun mapsNavigationRequiresConfirmationAsAnExternalIntent() {
+        assertEquals(
+            ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION,
+            ConnectorActionGate.evaluate(
+                ConnectorAction(ConnectorId.GOOGLE_MAPS, "navigate", risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT),
+                userRequestedExactAction = true,
+                connectorConnected = true
+            )
+        )
+        assertEquals(
+            ConnectorAuthorizationDecision.DENY,
+            ConnectorActionGate.evaluate(
+                ConnectorAction(ConnectorId.GOOGLE_MAPS, "navigate", risk = ConnectorRisk.READ_ONLY),
+                userRequestedExactAction = true,
+                connectorConnected = true
+            )
+        )
     }
 
     @Test
