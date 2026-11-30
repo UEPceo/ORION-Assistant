@@ -9,6 +9,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -196,6 +197,51 @@ object OrionCrashDiagnostics {
         )
     }
 
+    /**
+     * Persists a privacy-safe failure trace linked to its conversation turn.
+     * The fingerprint is stable for the same exception origin; exception messages and
+     * user content are deliberately excluded because native/library errors can echo input.
+     */
+    fun recordVoiceFailure(
+        context: Context,
+        turnId: Long,
+        component: String,
+        error: Throwable
+    ) {
+        val safeComponent = component.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
+            .take(40).ifBlank { "voice" }
+        val fingerprint = failureFingerprint(error)
+        val causeTypes = generateSequence(error as Throwable?) { it.cause }
+            .take(MAX_CAUSE_DEPTH)
+            .joinToString("->") { it.javaClass.simpleName.ifBlank { "Throwable" }.take(60) }
+        val frames = error.stackTrace.take(MAX_FAILURE_FRAMES).joinToString("\\n") { frame ->
+            "${frame.className.take(120)}#${frame.methodName.take(80)}:${frame.lineNumber}"
+        }
+        record(
+            context.applicationContext,
+            "VOICE_FAILURE",
+            "eventId=VF-T${turnId}-${fingerprint.take(10)} turn=$turnId component=$safeComponent " +
+                "errorType=${error.javaClass.name.take(120)} fingerprint=$fingerprint causes=$causeTypes\\n" +
+                "stackTop:\\n$frames"
+        )
+    }
+
+    internal fun failureFingerprint(error: Throwable): String {
+        val origin = error.stackTrace.firstOrNull()
+        val signature = buildString {
+            append(error.javaClass.name)
+            append('|')
+            append(origin?.className.orEmpty())
+            append('#')
+            append(origin?.methodName.orEmpty())
+            append('|')
+            append(error.cause?.javaClass?.name.orEmpty())
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(signature.toByteArray(Charsets.UTF_8))
+        return digest.take(12).joinToString("") { "%02x".format(it) }
+    }
+
     /** Returns a bounded tail of the private diagnostic log for local self-diagnosis. */
     fun readRecentDiagnostics(context: Context, maxChars: Int = 6_000): String {
         if (maxChars <= 0) return ""
@@ -240,5 +286,7 @@ object OrionCrashDiagnostics {
     private const val MAX_EXIT_RECORDS = 10
     private const val MAX_TRACE_BYTES = 32 * 1024
     private const val MAX_TRACE_CHARS = 24 * 1024
+    private const val MAX_CAUSE_DEPTH = 5
+    private const val MAX_FAILURE_FRAMES = 8
     private const val MAX_LOG_BYTES = 256 * 1024L
 }
