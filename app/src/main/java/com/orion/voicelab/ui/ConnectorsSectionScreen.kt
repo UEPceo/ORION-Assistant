@@ -554,7 +554,7 @@ private fun ConnectorProviderCard(
                     shape = MaterialTheme.shapes.small
                 ) {
                     Text(
-                        text = "Próximamente",
+                        text = if (connector.isImplemented) "Disponible" else "No implementado",
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
