@@ -149,3 +149,30 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - El presupuesto de `maxChars` limita el contexto previo e incluye el overhead por mensaje; el turno actual se reserva completo porque `ChatPromptFormatter` aplica después el límite real de la ventana del modelo y rechaza mensajes actuales que no quepan.
 - Se añaden pruebas para el turno actual sobredimensionado, la exclusión de SYSTEM, la retención del historial dentro del presupuesto y el caso en que el turno actual consume todo el presupuesto.
 - No se trunca ni se pierde silenciosamente texto del usuario, no se cambia el tamaño global de contexto, el modelo ni la ruta de inferencia.
+
+
+## Auditoría diaria y revisión de PRs (30-11-2026)
+
+### Estado remoto auditado
+- Rama por defecto: `main`; HEAD auditado: `25498db2f41f3cff820f5a3dc3d6f3c5ee5ac851`.
+- El último commit de main corrige la continuidad multi-turno, limpia audio de captura, libera modelos nativos al finalizar/background y ocultar ORION, conserva la respuesta textual antes de TTS y limita la espera TTS. La UI permanece sin cambios en ese commit.
+- No se obtuvo un estado de CI de main mediante el conector en esta auditoría; los workflows PR se registran por separado y no se extrapolan a main.
+
+### PR #113 — 0.8.2, evitar bloqueos de respuesta
+- Rama `fix/conversation-reply-timeout-0.8.2`, HEAD `d5b129dc939826c06d256ecea3305780a6cb22bf`, dos commits por delante y cero por detrás de main.
+- Cambios: timeout de 6 s en verificación y timeout de 5 s en callback de persistencia; versión app 0.8.2 / versionCode 14. Dos archivos cambiados, sin UI.
+- CI observado: checks aislados `46386617411` completados con éxito; debug APK `46386617483` completado con éxito; quality `46386617444` seguía en ejecución (R8/JNI y Unit/Robolectric en curso). No declarar quality verde hasta que finalice.
+- Revisión estática: el timeout de verificación devuelve el borrador cuando la verificación no responde; sin embargo, una excepción normal lanzada por `responseVerifier` aún cae al catch exterior y puede cancelar el turno. El catch de persistencia debe repropagar `CancellationException` en lugar de tratarla como un fallo ordinario. La PR no añade pruebas para esos caminos. Próximo trabajo: corregir ambas rutas y añadir regresiones; conservar el scope sin UI.
+
+### PR #112 — trazas, memoria y razonamiento
+- Rama `diagnostics/continuous-voice-turn-tracing-2026-11-30`, HEAD `3f415cdb4c90381c0d491af0396346ba0b99b1f8`, 32 commits por delante de main, cero por detrás.
+- CI del HEAD: Unit/Robolectric 660 tests, 0 failures, 0 skipped; R8 minificado/JNI, APK debug y checks aislados completados con éxito (runs `46337644974`, `46337645000`, `46337645010`). En checks aislados Python/Node fueron omitidos por detección de proyecto.
+- Artefacto APK debug `15341215739`, 84,722,831 bytes extraído; SHA-256 `bdfa6edf18cc4cfa9ca88be6f2c35f6b2258452b94fe6b9524c6c39f155eca25`. Es un build de prueba, no validado físicamente.
+- Incluye trazas por etapas de turno, fingerprints de fallos, compactación de memoria y prompt, razonamiento crítico y Archivo Maestro. También contiene cambios de interfaz en `OrionVoiceLabScreen.kt` y `OrionMoreScreen.kt` (nuevo panel de diagnóstico, compartir informe, animación de voz y retirada de la sesión de laboratorio independiente), además de reintentos de descarga. Esto excede el congelamiento de UI y mezcla alcances; PR se devuelve a draft y se solicita separar/reducir UI y añadir pruebas de diez turnos consecutivos antes de reabrir/mergear.
+- Comentario de auditoría publicado en el PR; no se fusiona.
+
+### Criterios y bloqueos actualizados
+- CI automatizado: PR #112 verificado verde; PR #113 quality aún pendiente en el momento de esta revisión.
+- APK debug: #112 descargado y hash verificado, pero no instalar como candidato final mientras el PR permanezca en draft. #113 debug build fue exitoso; artefacto pendiente de inspección/descarga.
+- Validación física en Galaxy SM-A176B: pendiente; no se han probado diez turnos consecutivos, voz audible íntegra, barge-in, ciclo background/foreground, ni exportado un diagnóstico posterior a la reproducción.
+- Mantener la interfaz congelada. No fusionar #112. Próxima fase: endurecer #113 con regresiones para verificador/persistencia/cancelación y revisar el CI de su HEAD exacto antes de decidir.
