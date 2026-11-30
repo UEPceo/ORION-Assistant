@@ -104,6 +104,8 @@ class ConversationEngine internal constructor(
         fun onErrorRecorded(message: String) {}
         /** Low-volume, per-turn diagnostics; implementations should persist without blocking audio callbacks. */
         fun onTurnDiagnostic(turnId: Long, stage: String, detail: String = "") {}
+        /** Structured exception callback; implementations must persist it off the inference/audio thread. */
+        fun onTurnFailure(turnId: Long, component: String, error: Throwable) {}
         fun onCallEnded()
     }
 
@@ -768,7 +770,8 @@ class ConversationEngine internal constructor(
                 ) {
                     callbacks?.onStreamingText("")
                     val msg = "Error en turno de conversación: ${e.message ?: "error desconocido"}"
-                    reportTurnDiagnostic(myGeneration, "turn_failed", "${e.javaClass.simpleName}:${e.message ?: "unknown"}")
+                    reportTurnDiagnostic(myGeneration, "turn_failed", "error_type=${e.javaClass.simpleName.take(80)}")
+                    callbacks?.onTurnFailure(myGeneration, "conversation", e)
                     callbacks?.onErrorRecorded(msg)
                     updateState(ConversationState.ERROR, msg)
                     delay(1200L)
