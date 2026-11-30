@@ -555,6 +555,7 @@ class ConversationEngine internal constructor(
                                             turnGeneration.get() == myGeneration &&
                                             playbackFailureReported.compareAndSet(false, true)
                                         ) {
+                                            callbacks?.onTurnFailure(myGeneration, "tts_playback", error)
                                             callbacks?.onErrorRecorded(
                                                 "Voz TTS: No se pudo iniciar/reproducir audio: ${error.message ?: error.javaClass.simpleName}. La respuesta escrita se conserva."
                                             )
@@ -569,6 +570,7 @@ class ConversationEngine internal constructor(
                                 turnGeneration.get() == myGeneration &&
                                 playbackFailureReported.compareAndSet(false, true)
                             ) {
+                                callbacks?.onTurnFailure(myGeneration, "tts_synthesis", error)
                                 callbacks?.onErrorRecorded(
                                     "Voz TTS: Falló la síntesis: ${error.message ?: error.javaClass.simpleName}. La respuesta escrita se conserva."
                                 )
