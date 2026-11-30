@@ -11,6 +11,9 @@ class OrionMasterFileTest {
         assertTrue(OrionMasterFile.isConsultationRequest("Orion, consulta el archivo maestro, por favor."))
         assertTrue(OrionMasterFile.isConsultationRequest("Lee el archivo maestro"))
         assertTrue(OrionMasterFile.isConsultationRequest("¿Puedes consultar el archivo maestro?"))
+        assertTrue(OrionMasterFile.isConsultationRequest("Busca el Archivo Maestro"))
+        assertTrue(OrionMasterFile.isConsultationRequest("Quiero que busque el archivo maestro"))
+        assertTrue(OrionMasterFile.isConsultationRequest("Abre mi archivo maestro"))
     }
 
     @Test
