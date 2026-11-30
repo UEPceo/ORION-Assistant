@@ -142,6 +142,23 @@ class OrionVoiceDiagnosticPrivacyTest {
         assertFalse(summary.contains("ghp_"))
     }
 
+
+    @Test
+    fun exportRedactionRemovesFishAudioAndSocialBrokerCredentials() {
+        val fishKey = "fish_audio_key_0123456789ABCDEF"
+        val socialToken = "social_session_token_abcdefghijklmnopqrstuvwxyz012345"
+        val jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.signaturepayload0123456789"
+        val input = "api_key=$fishKey sessionToken=$socialToken Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345 $jwt"
+        val safe = OrionCrashDiagnostics.sanitizeDiagnosticExportText(input)
+
+        assertFalse(safe.contains(fishKey))
+        assertFalse(safe.contains(socialToken))
+        assertFalse(safe.contains("abcdefghijklmnopqrstuvwxyz012345"))
+        assertFalse(safe.contains(jwt))
+        assertTrue(safe.contains("[REDACTED]"))
+        assertTrue(safe.contains("[REDACTED_JWT]"))
+    }
+
     @Test
     fun nativeTraceKeepsOnlyStackFrameShapedLines() {
         val trace = """
