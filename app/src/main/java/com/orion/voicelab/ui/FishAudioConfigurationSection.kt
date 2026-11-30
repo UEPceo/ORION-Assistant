@@ -28,10 +28,16 @@ internal fun FishAudioConfigurationSection(context: Context) {
     var configured by remember(context) { mutableStateOf(FishAudioCredentialStore.isConfigured(context)) }
     var status by remember { mutableStateOf<String?>(null) }
 
-    SettingsSection(
-        title = "Fish Audio · voz Mariano Rajoy",
-        subtitle = "Síntesis online. Requiere conexión y una API key de Fish Audio."
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        Text("Fish Audio · voz Mariano Rajoy", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Síntesis online. Requiere conexión y una API key de Fish Audio.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Text(
             "La clave se cifra con Android Keystore y no se incluye en informes ni registros. El proveedor usa la voz comunitaria de Mariano Rajoy; el consumo de API puede generar costes según las tarifas de Fish Audio.",
             style = MaterialTheme.typography.bodySmall,
