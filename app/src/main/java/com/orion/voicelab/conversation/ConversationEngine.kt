@@ -526,7 +526,11 @@ class ConversationEngine internal constructor(
                         throw error
                     }
                 }
-                reportTurnDiagnostic(myGeneration, "asr_completed", "characters=${asrResult.text.length};audio_ms=${asrResult.audioMs};decode_ms=${asrResult.decodeMs}")
+                reportTurnDiagnostic(
+                    myGeneration,
+                    if (presetText == null) "asr_completed" else "text_turn_ready",
+                    "characters=${asrResult.text.length};audio_ms=${asrResult.audioMs};decode_ms=${asrResult.decodeMs}"
+                )
                 if (!callActive.get() ||
                     callSessionEpoch.get() != sessionEpoch ||
                     turnGeneration.get() != myGeneration
