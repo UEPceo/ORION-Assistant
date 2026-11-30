@@ -12,6 +12,17 @@ private const val AUDIO_DRAIN_POLL_MS = 5L
 private const val AUDIO_DRAIN_TIMEOUT_MARGIN_MS = 2_000L
 private const val PLAYBACK_HEAD_MASK = 0xFFFF_FFFFL
 
+/** RMS envelope normalized for a compact voice-activity visualization. */
+internal fun normalizedPcmRms(samples: FloatArray, offset: Int = 0, count: Int = samples.size - offset): Float {
+    if (offset < 0 || count <= 0 || offset + count > samples.size) return 0f
+    var sumSquares = 0.0
+    for (index in offset until offset + count) {
+        val sample = samples[index].toDouble()
+        sumSquares += sample * sample
+    }
+    return ((kotlin.math.sqrt(sumSquares / count) * 4.5).toFloat()).coerceIn(0f, 1f)
+}
+
 internal fun playbackFramesSince(startFrames: Long, currentFrames: Long): Long =
     (currentFrames - startFrames) and PLAYBACK_HEAD_MASK
 
@@ -68,6 +79,7 @@ internal fun awaitPlaybackDrain(
 interface AudioOutputSink {
     val isPlaying: Boolean
     fun setPlaybackStateListener(listener: ((Boolean) -> Unit)?)
+    fun setPlaybackLevelListener(listener: ((Float) -> Unit)?) {}
     fun beginSession(sampleRate: Int)
     fun writeSamples(samples: FloatArray, sampleRate: Int): Boolean
     fun finishSessionGracefully()
@@ -87,6 +99,9 @@ class AudioPlaybackEngine(
     @Volatile
     private var playbackStateListener: ((Boolean) -> Unit)? = onPlaybackStateChanged
 
+    @Volatile
+    private var playbackLevelListener: ((Float) -> Unit)? = null
+
     private var audioTrack: AudioTrack? = null
     private var currentSampleRate: Int = 0
     private var sessionFramesWritten: Long = 0L
@@ -96,6 +111,10 @@ class AudioPlaybackEngine(
 
     override fun setPlaybackStateListener(listener: ((Boolean) -> Unit)?) {
         playbackStateListener = listener
+    }
+
+    override fun setPlaybackLevelListener(listener: ((Float) -> Unit)?) {
+        playbackLevelListener = listener
     }
 
     override fun beginSession(sampleRate: Int) {
@@ -176,15 +195,20 @@ class AudioPlaybackEngine(
         // Soft clip to avoid distortion on speaker
         val safe = FloatArray(samples.size) { i -> samples[i].coerceIn(-0.98f, 0.98f) }
         return writePcmSamples(safe.size, { cancelled.get() }) { offset, chunk ->
-            synchronized(lock) {
+            val written = synchronized(lock) {
                 if (cancelled.get() || audioTrack !== track || currentSampleRate != sampleRate) {
                     -1
                 } else {
-                    val written = track.write(safe, offset, chunk, AudioTrack.WRITE_BLOCKING)
-                    if (written > 0) sessionFramesWritten += written
-                    written
+                    val accepted = track.write(safe, offset, chunk, AudioTrack.WRITE_BLOCKING)
+                    if (accepted > 0) sessionFramesWritten += accepted
+                    accepted
                 }
             }
+            if (written > 0) {
+                // Report only samples accepted by AudioTrack; never block PCM delivery on UI work.
+                runCatching { playbackLevelListener?.invoke(normalizedPcmRms(safe, offset, written)) }
+            }
+            written
         }
     }
 
@@ -278,6 +302,7 @@ class AudioPlaybackEngine(
 
     private fun setPlayingState(active: Boolean) {
         val prev = playing.getAndSet(active)
+        if (!active) runCatching { playbackLevelListener?.invoke(0f) }
         if (prev != active) {
             runCatching { playbackStateListener?.invoke(active) }
         }
