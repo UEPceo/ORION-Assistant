@@ -214,15 +214,15 @@ object OrionCrashDiagnostics {
         val causeTypes = generateSequence(error as Throwable?) { it.cause }
             .take(MAX_CAUSE_DEPTH)
             .joinToString("->") { it.javaClass.simpleName.ifBlank { "Throwable" }.take(60) }
-        val frames = error.stackTrace.take(MAX_FAILURE_FRAMES).joinToString("\\n") { frame ->
+        val frames = error.stackTrace.take(MAX_FAILURE_FRAMES).joinToString("\n") { frame ->
             "${frame.className.take(120)}#${frame.methodName.take(80)}:${frame.lineNumber}"
         }
         record(
             context.applicationContext,
             "VOICE_FAILURE",
             "eventId=VF-T${turnId}-${fingerprint.take(10)} turn=$turnId component=$safeComponent " +
-                "errorType=${error.javaClass.name.take(120)} fingerprint=$fingerprint causes=$causeTypes\\n" +
-                "stackTop:\\n$frames"
+                "errorType=${error.javaClass.name.take(120)} fingerprint=$fingerprint causes=$causeTypes\n" +
+                "stackTop:\n$frames"
         )
     }
 
