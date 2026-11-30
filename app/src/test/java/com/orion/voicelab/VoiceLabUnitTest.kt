@@ -1582,7 +1582,8 @@ class VoiceLabUnitTest {
     }
 
     private class FakeSpeechRecognizer(
-        private val loadFailure: Exception? = null
+        private val loadFailure: Exception? = null,
+        private val transcription: String = "Hola ORION"
     ) : SpeechRecognitionEngine {
         private var loaded = false
         val transcribeCalls = AtomicInteger(0)
@@ -1597,7 +1598,7 @@ class VoiceLabUnitTest {
 
         override suspend fun transcribe(samples: FloatArray, sampleRate: Int): AsrRecognitionResult {
             transcribeCalls.incrementAndGet()
-            return AsrRecognitionResult(text = "Hola ORION", audioMs = 500L, decodeMs = 45L)
+            return AsrRecognitionResult(text = transcription, audioMs = 500L, decodeMs = 45L)
         }
 
         override fun release() {
@@ -2800,7 +2801,7 @@ class VoiceLabUnitTest {
     fun `ten sequential voice turns survive verifier exceptions and each plays TTS`() = runBlocking {
         val input = FakeVoiceInputController()
         val vad = FakeVad()
-        val asr = FakeSpeechRecognizer()
+        val asr = FakeSpeechRecognizer(transcription = "Verifica la respuesta")
         val llm = FakeLanguageModel()
         val tts = FakeSpeechSynthesizer()
         val playback = FakeAudioOutputSink()
@@ -2874,7 +2875,7 @@ class VoiceLabUnitTest {
         val committedTexts = CopyOnWriteArrayList<String>()
         val errors = CopyOnWriteArrayList<String>()
         val engine = ConversationEngine(
-            speechRecognizer = FakeSpeechRecognizer(),
+            speechRecognizer = FakeSpeechRecognizer(transcription = "Comprueba la respuesta con fuentes"),
             languageModel = FakeLanguageModel(),
             speechSynthesizer = FakeSpeechSynthesizer(),
             playbackEngine = FakeAudioOutputSink(),
