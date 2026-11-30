@@ -65,8 +65,8 @@ android {
         applicationId = "com.aistudio.orionvoicelab.kxrqmw"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.8.1"
+        versionCode = 16
+        versionName = "0.8.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val githubClientId = providers.gradleProperty("ORION_GITHUB_CLIENT_ID").orNull
