@@ -56,8 +56,8 @@ class ConnectorDispatcherTest {
         val result = dispatcher.dispatch(
             ConnectorAction(
                 connectorId = ConnectorId.GITHUB,
-                operation = "create_issue",
-                risk = ConnectorRisk.EXTERNAL_SIDE_EFFECT
+                operation = "create_branch",
+                risk = ConnectorRisk.REVERSIBLE_WRITE
             ),
             userRequestedExactAction = true,
             userConfirmed = true
