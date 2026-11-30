@@ -67,6 +67,11 @@ fun GoogleMapsConnectorCard() {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Google Maps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "BÚSQUEDA: solo lectura · NAVEGACIÓN: requiere acción explícita",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
             Text("Busca lugares o abre navegación. La ubicación solo se comparte con Maps al iniciar una ruta; ORION no realiza seguimiento en segundo plano.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(destination, { destination = it.take(240) }, modifier = Modifier.fillMaxWidth(), label = { Text("Lugar o dirección") }, singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
