@@ -35,7 +35,7 @@ object OrionMasterFile {
             "abr", "revis", "mostr", "acced"
         )
         val asksToConsult = normalized.split(' ').any { token ->
-            consultationStems.any(token::startsWith)
+            consultationStems.any { stem -> token.startsWith(stem) }
         }
         val identityQuestion = listOf(
             "quien soy", "quien eres", "cual es tu proposito",
