@@ -144,3 +144,6 @@ data class EpisodeEvidence(
     val episodeMessageCount: Int = 1,
     val semanticCoverage: Double = 0.0
 )
+
+/** Voice interruption is safe only while assistant audio is actively playing. */
+fun ConversationState.allowsVoiceBargeIn(): Boolean = this == ConversationState.SPEAKING
