@@ -3732,7 +3732,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         conversationEngine.shutdown()
         speechRecognizer.shutdown()
         languageModel.unload()
-        speechSynthesizer.shutdown()
+        speechSynthesizer.unload()
         super.onCleared()
     }
 }
