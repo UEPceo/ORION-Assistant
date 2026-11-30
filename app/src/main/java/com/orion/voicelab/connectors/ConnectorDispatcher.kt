@@ -22,9 +22,9 @@ class ConnectorDispatcher(
                 retryable = false
             )
 
-        if (action.operation !in connector.descriptor.operations) {
+        if (!connector.descriptor.isImplemented || action.operation !in connector.descriptor.operations) {
             return ConnectorResult.Failure(
-                safeMessage = "La operación no está declarada por el provider registrado.",
+                safeMessage = "El provider no está implementado o la operación no está declarada.",
                 retryable = false
             )
         }
