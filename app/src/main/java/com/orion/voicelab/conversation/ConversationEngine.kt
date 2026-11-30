@@ -550,9 +550,6 @@ class ConversationEngine internal constructor(
                                             reportTurnDiagnostic(myGeneration, "tts_audio_session_started", "sample_rate=$sr")
                                         }
                                         val wrote = playbackEngine.writeSamples(pcmChunk, sr)
-                                        if (!wrote) {
-                                            reportTurnDiagnostic(myGeneration, "tts_pcm_write_rejected", "sample_rate=$sr")
-                                        }
                                         if (wrote) pcmChunksWritten++
                                         if (wrote && firstAudioStartMs < 0L) {
                                             reportTurnDiagnostic(myGeneration, "tts_first_pcm_written", "sample_rate=$sr;chunks=$pcmChunksWritten")
@@ -566,6 +563,7 @@ class ConversationEngine internal constructor(
                                             turnGeneration.get() == myGeneration &&
                                             playbackFailureReported.compareAndSet(false, true)
                                         ) {
+                                            reportTurnDiagnostic(myGeneration, "tts_pcm_write_rejected", "sample_rate=$sr")
                                             callbacks?.onErrorRecorded(
                                                 "Voz TTS: AudioTrack rechazó la salida PCM. La respuesta escrita se conserva."
                                             )
