@@ -406,6 +406,7 @@ fun OrionVoiceLabScreen(
                                 VirtualCallScreen(
                                     state = state,
                                     audioLevelFlow = viewModel.audioLevel,
+                                    playbackAudioLevelFlow = viewModel.playbackAudioLevel,
                                     isWide = isWide,
                                     onBackToAgenda = viewModel::returnToAgenda,
                                     onStartCall = onStartCallClicked,
@@ -745,6 +746,7 @@ private fun TabSegmentButton(
 private fun VirtualCallScreen(
     state: VoiceLabUiState,
     audioLevelFlow: StateFlow<Float>,
+    playbackAudioLevelFlow: StateFlow<Float>,
     isWide: Boolean,
     onBackToAgenda: () -> Unit,
     onStartCall: () -> Unit,
@@ -813,7 +815,7 @@ private fun VirtualCallScreen(
                         canGoBack = !state.isCallActive,
                         onBackToAgenda = onBackToAgenda
                     )
-                    OrionPresenceStage(state = state, audioLevelFlow = audioLevelFlow)
+                    OrionPresenceStage(state = state, audioLevelFlow = audioLevelFlow, playbackAudioLevelFlow = playbackAudioLevelFlow)
                     CallVoiceAndRamControls(
                         state = state,
                         onSelectVoice = onSelectVoice,
@@ -928,7 +930,7 @@ private fun VirtualCallScreen(
                     )
                 }
                 item(key = "presence") {
-                    OrionPresenceStage(state = state, audioLevelFlow = audioLevelFlow)
+                    OrionPresenceStage(state = state, audioLevelFlow = audioLevelFlow, playbackAudioLevelFlow = playbackAudioLevelFlow)
                 }
                 if (state.availableVoices.isNotEmpty() || state.areLoadedModelsInRam) {
                     item(key = "voice_ram_controls") {
@@ -1106,9 +1108,16 @@ private fun ActiveContactCallHeaderBar(
 fun OrionPresenceStage(
     state: VoiceLabUiState,
     audioLevelFlow: StateFlow<Float>,
+    playbackAudioLevelFlow: StateFlow<Float>,
     modifier: Modifier = Modifier
 ) {
     val audioLevel by audioLevelFlow.collectAsStateWithLifecycle()
+    val playbackAudioLevel by playbackAudioLevelFlow.collectAsStateWithLifecycle()
+    val animatedPlaybackLevel by animateFloatAsState(
+        targetValue = if (state.isCallActive && state.conversationState == ConversationState.SPEAKING) playbackAudioLevel else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "callPlaybackPcmLevel"
+    )
     val animatedLevel by animateFloatAsState(
         targetValue = if (state.isCallActive) audioLevel else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -1298,7 +1307,7 @@ fun OrionPresenceStage(
                     val wave = (0.25 + 0.75 * kotlin.math.abs(sin((phase + index * 0.72f).toDouble()))).toFloat()
                     val levelFactor = when (state.conversationState) {
                         ConversationState.LISTENING -> 0.18f + animatedLevel.coerceIn(0f, 1f) * 2.6f
-                        ConversationState.SPEAKING -> 0.45f + wave * 1.65f
+                        ConversationState.SPEAKING -> 0.15f + animatedPlaybackLevel * (0.8f + wave * 1.6f)
                         ConversationState.PROCESSING -> 0.30f + wave * 0.9f
                         else -> 0.22f
                     }
