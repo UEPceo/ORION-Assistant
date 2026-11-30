@@ -10,7 +10,7 @@ Local-first technical trace for recoverable errors, exceptions, fatal crashes, A
 - recordOperationalError remains compatible with existing call sites and routes failures through the shared logger.
 - Uncaught Java/Kotlin exceptions and Android historical process-exit reports are preserved.
 - Voice metrics are allowlisted; transcript text and audio are not logged by voice-event metrics.
-- Conversation traces distinguish microphone capture start/stop/failure, ASR start/completion/failure, context resolution, model generation, streamed-text fallback, empty output, answer verification, assistant persistence, TTS enqueue/synthesis, PCM delivery, and playback start/stop.
+- Conversation traces distinguish microphone capture start/stop/failure, ASR start/completion/failure, context resolution, model generation, streamed-text fallback, empty output, answer verification, assistant persistence, TTS enqueue/synthesis, PCM delivery, playback start/stop, and degraded-versus-successful TTS completion.
 - Timing metadata records elapsed context/generation/verification time and first-token latency. Failure labels are restricted to exception class identifiers; free-form exception messages and transcripts are not included in voice-stage events.
 - Conversation-stage diagnostics distinguish LLM completion, cancellation, empty output, assistant-text readiness, and voice barge-in. Cancellation context is limited to boolean session/generation validity flags.
 - Voice barge-in is accepted only while ORION is actively speaking; microphone/VAD activity during LLM processing is discarded so it cannot cancel an in-flight answer.
