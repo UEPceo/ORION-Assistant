@@ -97,11 +97,12 @@ object ConnectorCatalog {
                     displayName = registered.displayName,
                     description = registered.description,
                     capabilities = registered.capabilities,
-                    isImplemented = true
+                    isImplemented = true,
+                    operations = registered.operations
                 )
                 catalogEntry.id == ConnectorId.ANDROID_NOTES ||
                     catalogEntry.id == ConnectorId.ANDROID_CALENDAR -> catalogEntry
-                else -> catalogEntry.copy(isImplemented = false)
+                else -> catalogEntry.copy(isImplemented = false, capabilities = emptySet(), operations = emptySet())
             }
         }
         val registeredNotCatalogued = registry.all()
