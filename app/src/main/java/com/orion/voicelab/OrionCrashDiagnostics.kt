@@ -246,7 +246,7 @@ object OrionCrashDiagnostics {
                     line.matches(Regex("""\s*at\s+[A-Za-z0-9_.$]+\([^\r\n]{1,160}:\d+\)\s*"""))
             }
             .take(MAX_NATIVE_TRACE_LINES)
-            .joinToString("\\n") { it.trim().take(240) }
+            .joinToString("\n") { it.trim().take(240) }
 
     /** Exception messages are intentionally excluded: libraries may echo transcripts, URLs or secrets. */
     internal fun formatThrowableWithoutMessages(error: Throwable): String {
@@ -254,7 +254,7 @@ object OrionCrashDiagnostics {
             .take(MAX_CAUSE_DEPTH)
             .map { sanitizeDiagnosticLabel(it.javaClass.name, 120) }
             .toList()
-        val frames = error.stackTrace.take(MAX_FAILURE_FRAMES).joinToString("\\n") { frame ->
+        val frames = error.stackTrace.take(MAX_FAILURE_FRAMES).joinToString("\n") { frame ->
             "${sanitizeDiagnosticLabel(frame.className, 120)}#${sanitizeDiagnosticLabel(frame.methodName, 80)}:${frame.lineNumber}"
         }
         return buildString {
