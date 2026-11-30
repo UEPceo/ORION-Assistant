@@ -1,6 +1,8 @@
 package com.orion.voicelab
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class OrionVoiceDiagnosticPrivacyTest {
@@ -64,6 +66,49 @@ class OrionVoiceDiagnosticPrivacyTest {
             "turn=12 stage=assistant_commit_completed characters=48 pcm_chunks=3",
             safe
         )
+    }
+
+
+    @Test
+    fun freeFormMessagesAreNeverNeededByDiagnosticMetadata() {
+        val secretLikeInput = "transcript=call me at 600123123 token=ghp_abcdefghijklmnopqrstuvwxyz123456"
+        assertEquals("unknown", OrionCrashDiagnostics.sanitizeDiagnosticLabel(secretLikeInput))
+        assertEquals(
+            "voice_lab_asr",
+            OrionCrashDiagnostics.sanitizeDiagnosticLabel("voice_lab_asr")
+        )
+    }
+
+    @Test
+    fun throwableSummaryKeepsFailureOriginButOmitsExceptionMessage() {
+        val error = IllegalStateException("private transcript and token=ghp_abcdefghijklmnopqrstuvwxyz123456").apply {
+            stackTrace = arrayOf(
+                StackTraceElement("com.orion.voice.ConversationEngine", "runTurn", "ConversationEngine.kt", 91)
+            )
+        }
+
+        val summary = OrionCrashDiagnostics.formatThrowableWithoutMessages(error)
+
+        assertTrue(summary.contains("IllegalStateException"))
+        assertTrue(summary.contains("ConversationEngine#runTurn:91"))
+        assertFalse(summary.contains("private transcript"))
+        assertFalse(summary.contains("ghp_"))
+    }
+
+    @Test
+    fun nativeTraceKeepsOnlyStackFrameShapedLines() {
+        val trace = """
+            tombstone for process
+            #00 pc 0000000000012345 /data/app/lib/arm64/liborion.so
+            user transcript: meet me at the station
+            at com.orion.Audio.writePcm(Audio.kt:22)
+        """.trimIndent()
+
+        val safe = OrionCrashDiagnostics.sanitizeNativeTrace(trace)
+
+        assertTrue(safe.contains("#00 pc"))
+        assertTrue(safe.contains("Audio.writePcm"))
+        assertFalse(safe.contains("user transcript"))
     }
 
 }

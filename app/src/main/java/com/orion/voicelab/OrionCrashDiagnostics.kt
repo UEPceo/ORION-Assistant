@@ -29,7 +29,7 @@ object OrionCrashDiagnostics {
         val appContext = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            record(appContext, "FATAL", "Uncaught exception on thread ${thread.name}", error)
+            record(appContext, "FATAL", "Uncaught exception on thread ${sanitizeDiagnosticLabel(thread.name)}", error)
             previous?.uncaughtException(thread, error)
         }
         record(appContext, "INFO", "Crash diagnostics installed")
@@ -67,9 +67,7 @@ object OrionCrashDiagnostics {
                         append(" importance=${exit.importance}")
                         append(" pss=${exit.pss}KB")
                         append(" rss=${exit.rss}KB")
-                        if (!exit.description.isNullOrBlank()) {
-                            append(" description=${exit.description}")
-                        }
+                        // Android descriptions are free-form and may contain private data; omit them.
                         append(" timestamp=$timestamp")
                         if (trace.isNotBlank()) {
                             appendLine()
@@ -104,7 +102,7 @@ object OrionCrashDiagnostics {
                     output.write(buffer, 0, count)
                     remaining -= count
                 }
-                output.toString(Charsets.UTF_8.name()).takeLast(MAX_TRACE_CHARS)
+                sanitizeNativeTrace(output.toString(Charsets.UTF_8.name())).takeLast(MAX_TRACE_CHARS)
             }
         }.getOrDefault("")
     }
@@ -128,7 +126,11 @@ object OrionCrashDiagnostics {
 
     /** Records a bounded startup-stage breadcrumb so abrupt native exits can be localized. */
     fun recordStartupStage(context: Context, component: String, stage: String) {
-        record(context.applicationContext, "STARTUP", "component=$component stage=$stage")
+        record(
+            context.applicationContext,
+            "STARTUP",
+            "component=${sanitizeDiagnosticLabel(component)} stage=${sanitizeDiagnosticLabel(stage)}"
+        )
     }
 
     /** Records allowlisted voice metrics only; transcript text and audio samples are never stored. */
@@ -185,7 +187,7 @@ object OrionCrashDiagnostics {
         }.joinToString(" ").take(500)
     }
 
-    /** Records a recoverable runtime error with a stable event identifier and full technical cause. */
+    /** Records a recoverable runtime error with safe identifiers and a bounded technical cause summary. */
     fun recordOperationalError(
         context: Context,
         eventId: String,
@@ -196,7 +198,7 @@ object OrionCrashDiagnostics {
         record(
             context.applicationContext,
             "ERROR",
-            "eventId=$eventId component=$component cause=$message",
+            "eventId=${sanitizeDiagnosticLabel(eventId)} component=${sanitizeDiagnosticLabel(component)} cause=omitted",
             error
         )
     }
@@ -212,22 +214,51 @@ object OrionCrashDiagnostics {
         component: String,
         error: Throwable
     ) {
-        val safeComponent = component.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
-            .take(40).ifBlank { "voice" }
+        val safeComponent = sanitizeDiagnosticLabel(component, 40)
         val fingerprint = failureFingerprint(error)
-        val causeTypes = generateSequence(error as Throwable?) { it.cause }
-            .take(MAX_CAUSE_DEPTH)
-            .joinToString("->") { it.javaClass.simpleName.ifBlank { "Throwable" }.take(60) }
-        val frames = error.stackTrace.take(MAX_FAILURE_FRAMES).joinToString("\n") { frame ->
-            "${frame.className.take(120)}#${frame.methodName.take(80)}:${frame.lineNumber}"
-        }
+        val safeErrorType = sanitizeDiagnosticLabel(error.javaClass.name, 120)
+        val safeSummary = formatThrowableWithoutMessages(error)
         record(
             context.applicationContext,
             "VOICE_FAILURE",
             "eventId=VF-T${turnId}-${fingerprint.take(10)} turn=$turnId component=$safeComponent " +
-                "errorType=${error.javaClass.name.take(120)} fingerprint=$fingerprint causes=$causeTypes\n" +
-                "stackTop:\n$frames"
+                "errorType=$safeErrorType fingerprint=$fingerprint\n$safeSummary"
         )
+    }
+
+    /** Labels are identifiers, never free-form diagnostic text. */
+    internal fun sanitizeDiagnosticLabel(value: String, maxLength: Int = 60): String =
+        value.takeIf { it.matches(Regex("[A-Za-z0-9_.$<>-]{1,120}")) }
+            ?.take(maxLength.coerceIn(1, 120))
+            ?: "unknown"
+
+    /** Keeps only native/managed stack-frame-shaped lines from OS-provided traces. */
+    internal fun sanitizeNativeTrace(trace: String): String =
+        trace.lineSequence()
+            .filter { line ->
+                line.matches(Regex("""\s*#\d+\s+pc\s+[0-9a-fA-F]+\s+[^\r\n]{1,240}""")) ||
+                    line.matches(Regex("""\s*at\s+[A-Za-z0-9_.$]+\([^\r\n]{1,160}:\d+\)\s*"""))
+            }
+            .take(MAX_NATIVE_TRACE_LINES)
+            .joinToString("\n") { it.trim().take(240) }
+
+    /** Exception messages are intentionally excluded: libraries may echo transcripts, URLs or secrets. */
+    internal fun formatThrowableWithoutMessages(error: Throwable): String {
+        val chain = generateSequence(error as Throwable?) { it.cause }
+            .take(MAX_CAUSE_DEPTH)
+            .map { sanitizeDiagnosticLabel(it.javaClass.name, 120) }
+            .toList()
+        val frames = error.stackTrace.take(MAX_FAILURE_FRAMES).joinToString("\n") { frame ->
+            "${sanitizeDiagnosticLabel(frame.className, 120)}#${sanitizeDiagnosticLabel(frame.methodName, 80)}:${frame.lineNumber}"
+        }
+        return buildString {
+            append("exceptionTypes=")
+            append(chain.joinToString("->"))
+            if (frames.isNotBlank()) {
+                append("\nstackTop:\n")
+                append(frames)
+            }
+        }.take(MAX_THROWABLE_SUMMARY_CHARS)
     }
 
     internal fun failureFingerprint(error: Throwable): String {
@@ -257,17 +288,23 @@ object OrionCrashDiagnostics {
         error: Throwable? = null,
         traceId: String? = null
     ) {
-        val safeCategory = category.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(40)
-        val safeEvent = event.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(60)
-        val safeComponent = component.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(60)
-        val safeTrace = traceId?.filter { it.isLetterOrDigit() || it == '_' || it == '-' }?.take(80) ?: "-"
-        record(context.applicationContext, severity.take(12),
-            "event=$safeEvent category=$safeCategory component=$safeComponent trace=$safeTrace message=${message.take(240)}", error)
+        val safeSeverity = severity.takeIf { it in ALLOWED_SEVERITIES } ?: "INFO"
+        val safeCategory = sanitizeDiagnosticLabel(category, 40)
+        val safeEvent = sanitizeDiagnosticLabel(event, 60)
+        val safeComponent = sanitizeDiagnosticLabel(component, 60)
+        val safeTrace = traceId?.let { sanitizeDiagnosticLabel(it, 80) } ?: "-"
+        // The free-form message parameter remains for source compatibility but is never persisted.
+        record(
+            context.applicationContext,
+            safeSeverity,
+            "event=$safeEvent category=$safeCategory component=$safeComponent trace=$safeTrace message=omitted",
+            error
+        )
     }
 
     /** Breadcrumb labels only; never pass transcript or private user content. */
     fun recordBreadcrumb(context: Context, component: String, event: String, message: String = "") {
-        recordEvent(context, "TRACE", component, event, component, message)
+        recordEvent(context, "TRACE", component, event, component, message = "")
     }
 
     fun newTraceId(prefix: String = "TR"): String =
@@ -316,7 +353,7 @@ object OrionCrashDiagnostics {
                     val maxMb = runtime.maxMemory() / (1024L * 1024L)
                     val nativeMb = Debug.getNativeHeapAllocatedSize() / (1024L * 1024L)
                     appendLine("memory: javaUsed=${usedMb}MB javaMax=${maxMb}MB nativeHeap=${nativeMb}MB")
-                    error?.let { appendLine(it.stackTraceToString()) }
+                    error?.let { appendLine(formatThrowableWithoutMessages(it)) }
                 })
                 if (file.length() > MAX_LOG_BYTES) {
                     val tail = file.readText().takeLast((MAX_LOG_BYTES / 2).toInt())
@@ -326,6 +363,9 @@ object OrionCrashDiagnostics {
         }
     }
 
+    private val ALLOWED_SEVERITIES = setOf("TRACE", "INFO", "STARTUP", "VOICE", "VOICE_FAILURE", "PROCESS_EXIT", "MEMORY", "WARN", "ERROR", "FATAL")
+    private const val MAX_NATIVE_TRACE_LINES = 40
+    private const val MAX_THROWABLE_SUMMARY_CHARS = 8_000
     private const val PREFS_NAME = "orion_crash_diagnostics"
     private const val KEY_LAST_EXIT_TIMESTAMP = "last_recorded_exit_timestamp"
     private const val MAX_EXIT_RECORDS = 10
