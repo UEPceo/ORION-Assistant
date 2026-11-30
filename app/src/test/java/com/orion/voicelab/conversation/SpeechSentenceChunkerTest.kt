@@ -19,11 +19,17 @@ class SpeechSentenceChunkerTest {
         assertEquals("La respuesta es", chunker.flush())
     }
 
-    @Test fun splitsVeryLongSentenceAtWordBoundary() {
+    @Test fun splitsVeryLongSentenceAtWordBoundaryWithoutLosingText() {
         val chunker = SpeechSentenceChunker(maxClauseChars = 48)
-        val output = chunker.appendToken("Esta respuesta tiene bastantes palabras y debe dividirse con cuidado ")
-        assertEquals(1, output.size)
-        assertTrue(output.first().length <= 48)
-        assertTrue(chunker.flush()!!.isNotBlank())
+        val source = "Esta respuesta tiene bastantes palabras y debe dividirse con cuidado "
+        val output = chunker.appendToken(source)
+        val tail = chunker.flush()
+
+        assertTrue("Expected at least one bounded chunk", output.isNotEmpty())
+        assertTrue("Every emitted chunk must respect the configured maximum: $output",
+            output.all { it.length <= 48 })
+        assertTrue("Expected the remaining words to be retained", !tail.isNullOrBlank())
+        assertEquals(source.trim().replace(Regex("\\s+"), " "),
+            (output + listOfNotNull(tail)).joinToString(" ").replace(Regex("\\s+"), " "))
     }
 }
