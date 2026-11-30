@@ -167,7 +167,7 @@ object OrionCrashDiagnostics {
             "tts_pipeline_completed", "tts_pipeline_timeout", "listening_resumed",
             "turn_failed", "asr_empty_ignored"
         )
-        return details.replace(';', ' ').split(Regex("\s+")).mapNotNull { token ->
+        return details.replace(';', ' ').split(Regex("\\s+")).mapNotNull { token ->
             val separator = token.indexOf('=')
             if (separator <= 0 || separator == token.lastIndex) return@mapNotNull null
             val key = token.substring(0, separator)
