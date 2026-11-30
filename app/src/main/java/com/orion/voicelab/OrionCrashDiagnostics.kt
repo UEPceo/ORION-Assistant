@@ -9,8 +9,10 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * On-device crash, process-exit and memory-pressure diagnostics.
@@ -19,6 +21,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 object OrionCrashDiagnostics {
     private val installed = AtomicBoolean(false)
     private val writeLock = Any()
+    private val processSessionId = UUID.randomUUID().toString().take(8)
+    private val eventSequence = AtomicLong(0L)
 
     fun install(context: Context) {
         if (!installed.compareAndSet(false, true)) return
@@ -242,12 +246,45 @@ object OrionCrashDiagnostics {
         return digest.take(12).joinToString("") { "%02x".format(it) }
     }
 
+    /** Adds a bounded event with a stable component/category label and optional trace correlation. */
+    fun recordEvent(
+        context: Context,
+        severity: String = "INFO",
+        category: String,
+        event: String,
+        component: String = category,
+        message: String = "",
+        error: Throwable? = null,
+        traceId: String? = null
+    ) {
+        val safeCategory = category.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(40)
+        val safeEvent = event.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(60)
+        val safeComponent = component.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(60)
+        val safeTrace = traceId?.filter { it.isLetterOrDigit() || it == '_' || it == '-' }?.take(80) ?: "-"
+        record(context.applicationContext, severity.take(12),
+            "event=$safeEvent category=$safeCategory component=$safeComponent trace=$safeTrace message=${message.take(240)}", error)
+    }
+
+    /** Breadcrumb labels only; never pass transcript or private user content. */
+    fun recordBreadcrumb(context: Context, component: String, event: String, message: String = "") {
+        recordEvent(context, "TRACE", component, event, component, message)
+    }
+
+    fun newTraceId(prefix: String = "TR"): String =
+        prefix.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(12) +
+            "-" + System.currentTimeMillis().toString(36) + "-" + UUID.randomUUID().toString().take(6)
+
     /** Returns a bounded tail of the private diagnostic log for local self-diagnosis. */
     fun readRecentDiagnostics(context: Context, maxChars: Int = 6_000): String {
         if (maxChars <= 0) return ""
         return runCatching {
-            val file = File(context.applicationContext.filesDir, "orion_diagnostics.log")
-            if (!file.exists() || !file.isFile) "" else file.readText().takeLast(maxChars)
+            val dir = context.applicationContext.filesDir
+            val backup = File(dir, "orion_diagnostics.log.1")
+            val file = File(dir, "orion_diagnostics.log")
+            buildString {
+                if (backup.isFile) append(backup.readText().takeLast(maxChars / 2))
+                if (file.isFile) append(file.readText().takeLast(maxChars / 2))
+            }.takeLast(maxChars)
         }.getOrDefault("")
     }
 
@@ -263,9 +300,17 @@ object OrionCrashDiagnostics {
         synchronized(writeLock) {
             runCatching {
                 val file = File(context.filesDir, "orion_diagnostics.log")
+                if (file.length() > MAX_LOG_BYTES) {
+                    val backup = File(context.filesDir, "orion_diagnostics.log.1")
+                    backup.delete()
+                    if (!file.renameTo(backup)) {
+                        file.writeText(file.readText().takeLast((MAX_LOG_BYTES / 2).toInt()))
+                    }
+                }
                 file.appendText(buildString {
                     val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
-                    appendLine("[$timestamp] $type: $message")
+                    val eventId = "E" + eventSequence.incrementAndGet()
+                    appendLine("[$timestamp] $type id=$eventId session=$processSessionId: $message")
                     val runtime = Runtime.getRuntime()
                     val usedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024L * 1024L)
                     val maxMb = runtime.maxMemory() / (1024L * 1024L)
@@ -288,5 +333,5 @@ object OrionCrashDiagnostics {
     private const val MAX_TRACE_CHARS = 24 * 1024
     private const val MAX_CAUSE_DEPTH = 5
     private const val MAX_FAILURE_FRAMES = 8
-    private const val MAX_LOG_BYTES = 256 * 1024L
+    private const val MAX_LOG_BYTES = 512 * 1024L
 }
