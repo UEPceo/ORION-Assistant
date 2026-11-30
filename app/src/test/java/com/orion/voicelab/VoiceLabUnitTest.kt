@@ -2906,6 +2906,7 @@ class VoiceLabUnitTest {
         val vad = FakeVad()
         val listening = CountDownLatch(1)
         val speaking = CountDownLatch(1)
+        val persistenceError = CountDownLatch(1)
         val errors = CopyOnWriteArrayList<String>()
         val engine = ConversationEngine(
             speechRecognizer = FakeSpeechRecognizer(),
@@ -2930,7 +2931,10 @@ class VoiceLabUnitTest {
             override fun onStreamingText(text: String) {}
             override fun onTelemetryUpdated(telemetry: CallTelemetry) {}
             override fun onModelsInRamChanged(loaded: Boolean) {}
-            override fun onErrorRecorded(message: String) { errors.add(message) }
+            override fun onErrorRecorded(message: String) {
+                errors.add(message)
+                if (message.contains("Persistencia")) persistenceError.countDown()
+            }
             override fun onCallEnded() {}
         })
 
@@ -2940,6 +2944,7 @@ class VoiceLabUnitTest {
             vad.enqueueSegment(FloatArray(8_000) { 0.2f })
             input.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
             assertTrue("Persistence failure must not block TTS", speaking.await(4, TimeUnit.SECONDS))
+            assertTrue("Persistence failure should be diagnosed", persistenceError.await(2, TimeUnit.SECONDS))
             assertTrue(errors.any { it.contains("Persistencia") })
         } finally {
             engine.shutdown()
