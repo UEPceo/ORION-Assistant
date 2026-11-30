@@ -39,6 +39,38 @@ class WavPcmDecoderTest {
         }
     }
 
+
+    @Test
+    fun rejectsDataChunkEndingMidSample() {
+        val valid = pcm16Wave(16_000, 1, shortArrayOf(1))
+        val malformed = valid.copyOf(valid.size + 2)
+        malformed[4] = (malformed[4].toInt() + 2).toByte()
+        malformed[40] = 3
+        assertThrows(IllegalArgumentException::class.java) {
+            WavPcmDecoder.decode(malformed)
+        }
+    }
+
+    @Test
+    fun rejectsInconsistentBlockAlignment() {
+        val malformed = pcm16Wave(16_000, 1, shortArrayOf(1))
+        malformed[32] = 4
+        malformed[33] = 0
+        assertThrows(IllegalArgumentException::class.java) {
+            WavPcmDecoder.decode(malformed)
+        }
+    }
+
+    @Test
+    fun rejectsTruncatedDataChunk() {
+        val valid = pcm16Wave(16_000, 1, shortArrayOf(1))
+        val malformed = valid.copyOf(valid.size - 1)
+        malformed[4] = (malformed[4].toInt() - 1).toByte()
+        assertThrows(IllegalArgumentException::class.java) {
+            WavPcmDecoder.decode(malformed)
+        }
+    }
+
     private fun pcm16Wave(sampleRate: Int, channels: Int, samples: ShortArray): ByteArray {
         val data = ByteArrayOutputStream()
         samples.forEach { value ->
