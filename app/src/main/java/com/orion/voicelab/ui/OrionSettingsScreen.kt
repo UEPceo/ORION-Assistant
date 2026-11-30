@@ -300,6 +300,7 @@ fun OrionSettingsScreen(
             }
         }
         if (advancedSettingsExpanded) {
+            FishAudioConfigurationSection(context)
             ComfyUiConfigurationSection(context)
     
             SettingsSection(title = "Capacidades del cerebro", subtitle = "Evaluación técnica preliminar basada en funciones realmente implementadas. Objetivo: mínimo 8/10 en cada ámbito.") {
