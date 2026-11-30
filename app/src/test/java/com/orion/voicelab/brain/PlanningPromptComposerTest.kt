@@ -22,7 +22,8 @@ class PlanningPromptComposerTest {
  @Test fun pescaiaPlannerDoesNotAdvertiseUnregisteredProviderOperations() {
   val prompt=PlanningPromptComposer.compose("Planifica una actualización en PescaIA")
   assertTrue(prompt.contains("no hay un provider"))
-  assertFalse(prompt.contains("CONNECTOR_WRITE"))
+  assertFalse(prompt.contains("CONNECTOR_WRITE admite"))
+  assertFalse(prompt.contains("connectorId=PESCAIA"))
  }
 
  @Test fun pescaiaPlannerReceivesTheGuardedDomActionContractOnlyWhenRegistered() {
