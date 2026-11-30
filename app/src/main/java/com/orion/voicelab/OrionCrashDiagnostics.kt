@@ -157,7 +157,7 @@ object OrionCrashDiagnostics {
             "samples", "sample_rate", "segments", "state", "history_messages",
             "tokens", "cancelled", "synth_ms", "pcm_chunks", "completed",
             "tts_ms", "audio_ms_total", "elapsed_ms", "first_token_ms",
-            "timeout_ms", "error_type", "call_active", "session_valid", "generation_current", "playback_failed"
+            "timeout_ms", "turn_id", "llm_text_empty", "error_type", "call_active", "session_valid", "generation_current", "playback_failed"
         )
         val allowedStages = setOf(
             "turn_started", "vad_segment_ready", "asr_started", "asr_completed", "asr_failed",
@@ -192,11 +192,11 @@ object OrionCrashDiagnostics {
                 "session_id", "turn", "moonshine_ms", "silero_vad_ms", "audio_ms",
                 "decode_ms", "characters", "samples", "sample_rate", "segments",
                 "history_messages", "tokens", "synth_ms", "pcm_chunks", "tts_ms",
-                "audio_ms_total", "elapsed_ms", "first_token_ms", "timeout_ms" ->
+                "audio_ms_total", "elapsed_ms", "first_token_ms", "timeout_ms", "turn_id" ->
                     value.matches(Regex("\\d{1,12}"))
                 "error_type" -> value.matches(Regex("[A-Za-z0-9_.$]{1,60}"))
                 "aec_available", "ns_available", "aec_attached", "ns_attached",
-                "cancelled", "completed", "call_active", "session_valid", "generation_current", "playback_failed" ->
+                "cancelled", "completed", "llm_text_empty", "call_active", "session_valid", "generation_current", "playback_failed" ->
                     value == "true" || value == "false"
                 "stage" -> value in allowedStages
                 else -> false
