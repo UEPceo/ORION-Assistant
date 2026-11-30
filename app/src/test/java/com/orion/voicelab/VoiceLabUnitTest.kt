@@ -2613,6 +2613,7 @@ class VoiceLabUnitTest {
 
         val spokenChunks = CopyOnWriteArrayList<String>()
         val ttsSpoken = CompletableDeferred<Unit>()
+        val ttsChunkCount = CountDownLatch(2)
         val recordingTts = object : LocalSpeechSynthesizer {
             override val engineDisplayName: String = "RecTts"
             override val engineLicense: String = "MIT"
@@ -2633,6 +2634,7 @@ class VoiceLabUnitTest {
             ): SynthesisResult {
                 spokenChunks.add(text)
                 ttsSpoken.complete(Unit)
+                ttsChunkCount.countDown()
                 onChunk(FloatArray(2205) { 0.1f }, 22050)
                 return SynthesisResult(synthMs = 10L, audioDurationMs = 100L)
             }
@@ -2677,6 +2679,7 @@ class VoiceLabUnitTest {
         // Assistant text is committed before the asynchronous TTS pipeline starts.
         // Wait for synthesis explicitly to avoid racing the playback assertion.
         ttsSpoken.awaitWithTimeout()
+        assertTrue("Both sentence and trailing clause should be synthesized", ttsChunkCount.await(3, TimeUnit.SECONDS))
         val joinedTts = spokenChunks.joinToString(" ")
         assertTrue("Expected first sentence in TTS output, got: $spokenChunks", joinedTts.contains("Primera frase"))
         assertTrue("Expected trailing unpunctuated clause to flush to TTS, got: $spokenChunks", joinedTts.contains("Cola final sin punto"))
