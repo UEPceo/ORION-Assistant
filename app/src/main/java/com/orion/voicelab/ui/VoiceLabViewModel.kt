@@ -1007,6 +1007,18 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 }
             }
 
+            override fun onTurnFailure(turnId: Long, component: String, error: Throwable) {
+                // Keep stack processing and disk writes away from inference/audio workers.
+                viewModelScope.launch(Dispatchers.IO) {
+                    OrionCrashDiagnostics.recordVoiceFailure(
+                        context = appContext,
+                        turnId = turnId,
+                        component = component,
+                        error = error
+                    )
+                }
+            }
+
             override fun onCallEnded() {
                 stopCallTimer()
                 stopMetricsTicker()
