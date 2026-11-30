@@ -170,7 +170,9 @@ object OrionCrashDiagnostics {
             "answer_verification_started", "answer_verification_completed",
             "answer_verification_failed", "answer_verification_fallback",
             "tts_text_enqueued", "tts_text_enqueue_failed", "tts_text_empty_after_cleanup",
-            "tts_synthesis_failed", "tts_playback_write_failed", "tts_playback_finish_requested",
+            "tts_synthesis_started", "tts_synthesis_failed", "tts_playback_write_failed",
+            "tts_audio_session_started", "tts_pcm_write_rejected",
+            "tts_playback_finish_requested", "audio_playback_started", "audio_playback_stopped",
             "tts_no_playback_session", "assistant_persistence_timeout",
             "assistant_persistence_failed", "turn_cancelled"
         )
