@@ -463,6 +463,8 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
 
     private val _audioLevel = MutableStateFlow(0f)
     val audioLevel: StateFlow<Float> = _audioLevel.asStateFlow()
+    private val _playbackAudioLevel = MutableStateFlow(0f)
+    val playbackAudioLevel: StateFlow<Float> = _playbackAudioLevel.asStateFlow()
 
     private val _planExecutionRecords = MutableStateFlow<List<PlanExecutionEntity>>(emptyList())
     val planExecutionRecords: StateFlow<List<PlanExecutionEntity>> = _planExecutionRecords.asStateFlow()
@@ -860,6 +862,10 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 }
             }
 
+            override fun onPlaybackAudioLevel(level: Float) {
+                _playbackAudioLevel.value = level
+            }
+
             override fun onTurnsUpdated(turns: List<ConversationTurn>) {
                 _uiState.update { it.copy(conversationTurns = turns) }
             }
@@ -1010,6 +1016,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     null
                 }
                 _audioLevel.value = 0f
+                _playbackAudioLevel.value = 0f
                 _uiState.update { current ->
                     current.copy(
                         isCallActive = false,
