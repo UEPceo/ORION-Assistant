@@ -4,7 +4,9 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.orion.voicelab.OrionCrashDiagnostics
 import com.orion.voicelab.persistence.OrionDatabase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -82,6 +84,18 @@ class TaskReminderReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 handleIntentSuspend(appContext, intent)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // A failed database/scheduler operation must not escape this background
+                // broadcast coroutine and crash the app process. Keep logs privacy-safe.
+                OrionCrashDiagnostics.recordOperationalError(
+                    context = appContext,
+                    eventId = "TASK_REMINDER_RECEIVER_FAILED",
+                    component = "task_reminder_receiver",
+                    message = "Task reminder broadcast failed",
+                    error = error
+                )
             } finally {
                 pendingResult.finish()
             }
