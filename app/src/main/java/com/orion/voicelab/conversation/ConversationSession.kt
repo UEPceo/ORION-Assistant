@@ -52,7 +52,7 @@ class SpeechSentenceChunker(
             }
             if (i >= maxClauseChars) {
                 val safeBreak = text.lastIndexOf(' ', maxClauseChars)
-                if (safeBreak >= minClauseChars) return safeBreak
+                if (safeBreak >= minClauseChars - 1) return safeBreak
                 if (ch == ' ') return i
             }
         }
