@@ -617,8 +617,15 @@ class ConversationEngine internal constructor(
                     draftReply.isBlank() -> ""
                     !shouldVerifyDraft -> draftReply
                     responseVerifier == null -> draftReply
-                    else -> responseVerifier.invoke(userText, draftReply).trim().ifBlank {
-                        "No puedo ofrecer esa respuesta como fiable porque no he podido completar su verificación."
+                    else -> {
+                        // Verification is auxiliary: it must never prevent ORION from replying.
+                        val verification = withTimeoutOrNull(6_000L) {
+                            responseVerifier.invoke(userText, draftReply).trim().takeIf { it.isNotBlank() }
+                        }
+                        if (verification == null) {
+                            callbacks?.onErrorRecorded("Verificación: timeout tras 6 s; se entrega el borrador para evitar bloquear la conversación.")
+                            draftReply
+                        } else verification
                     }
                 }
                 if (verifiedReply.isNotBlank()) {
@@ -662,7 +669,16 @@ class ConversationEngine internal constructor(
                     )
                     val assistantTurn = session.addAssistantMessage(replyText, initialLatency)
                     callbacks?.onTurnsUpdated(session.turnsSnapshot())
-                    callbacks?.onAssistantTurnCommitted(assistantTurn)
+                    // Persistence is auxiliary; do not strand a generated answer or TTS.
+                    try {
+                        val persisted = withTimeoutOrNull(5_000L) {
+                            callbacks?.onAssistantTurnCommitted(assistantTurn)
+                            true
+                        } ?: false
+                        if (!persisted) callbacks?.onErrorRecorded("Persistencia: guardar respuesta superó 5 s; se conserva visible en la sesión.")
+                    } catch (persistError: Exception) {
+                        callbacks?.onErrorRecorded("Persistencia: fallo al guardar; respuesta conservada en sesión.")
+                    }
                 }
 
                 val ttsCompleted = withTimeoutOrNull(TTS_TURN_TIMEOUT_MS) {
