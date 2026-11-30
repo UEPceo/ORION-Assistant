@@ -46,7 +46,7 @@ class SpeechSentenceChunker(
         for (i in text.indices) {
             val ch = text[i]
             val isHardBreak = ch == '.' || ch == '!' || ch == '?' || ch == '\n'
-            val isSoftBreak = (ch == ';' || ch == ':') && i >= minClauseChars
+            val isSoftBreak = (ch == ',' || ch == ';' || ch == ':') && i >= minClauseChars
             if ((isHardBreak && i >= 6) || isSoftBreak) {
                 return i
             }

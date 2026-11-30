@@ -10,7 +10,6 @@ import android.media.audiofx.NoiseSuppressor
 import android.os.Process
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 data class AudioCaptureCapabilities(
@@ -136,34 +135,30 @@ class VoiceInputEngine(
 
                 val shortBuffer = ShortArray(windowSamples)
                 val floatBuffer = FloatArray(windowSamples)
-                var lastReportedLevel = -1f
+                val frameAccumulator = PcmShortFrameAccumulator(windowSamples)
 
                 while (running.get()) {
                     val count = audioRecord.read(shortBuffer, 0, shortBuffer.size)
                     if (count < 0) error("Error de lectura del micrófono ($count)")
                     if (count == 0) continue
 
-                    val isMicMuted = muted.get()
-                    var sumSq = 0.0
-                    for (i in 0 until count) {
-                        val sample = if (isMicMuted) 0f else shortBuffer[i] / 32768.0f
-                        floatBuffer[i] = sample
-                        sumSq += sample * sample
+                    // AudioRecord may return partial reads. Silero expects stable 512-sample
+                    // windows, and the barge-in gate measures time in those same 32 ms frames.
+                    frameAccumulator.append(shortBuffer, count) { pcmFrame ->
+                        val isMicMuted = muted.get()
+                        var sumSq = 0.0
+                        for (i in 0 until windowSamples) {
+                            val sample = if (isMicMuted) 0f else pcmFrame[i] / 32768.0f
+                            floatBuffer[i] = sample
+                            sumSq += sample * sample
+                        }
+                        val normalized = if (isMicMuted) {
+                            0f
+                        } else {
+                            (sqrt(sumSq / windowSamples).toFloat() * 4.5f).coerceIn(0f, 1f)
+                        }
+                        listener.onAudioFrame(floatBuffer, normalized)
                     }
-
-                    // Keep the VAD/barge-in signal fresh on every 32 ms frame.
-                    // Reusing a three-frame-old level delays or misses quiet interruptions.
-                    val normalized = if (isMicMuted) {
-                        0f
-                    } else {
-                        (sqrt(sumSq / count).toFloat() * 4.5f).coerceIn(0f, 1f)
-                    }
-                    if (abs(normalized - lastReportedLevel) >= 0.03f || normalized == 0f) {
-                        lastReportedLevel = normalized
-                    }
-
-                    val frame = if (count == windowSamples) floatBuffer else floatBuffer.copyOf(count)
-                    listener.onAudioFrame(frame, normalized)
                 }
             } catch (e: SecurityException) {
                 listener.onError("Permiso de micrófono requerido: ${e.message ?: "denegado"}")
@@ -186,3 +181,38 @@ class VoiceInputEngine(
     }
 }
 
+
+
+/** Reassembles partial AudioRecord reads into fixed-size PCM frames. */
+internal class PcmShortFrameAccumulator(private val frameSize: Int) {
+    private val pending = ShortArray(frameSize)
+    private var pendingCount = 0
+
+    init {
+        require(frameSize > 0)
+    }
+
+    fun append(input: ShortArray, count: Int, onFrame: (ShortArray) -> Unit) {
+        require(count in 0..input.size)
+        var sourceOffset = 0
+        while (sourceOffset < count) {
+            val copied = minOf(frameSize - pendingCount, count - sourceOffset)
+            input.copyInto(
+                destination = pending,
+                destinationOffset = pendingCount,
+                startIndex = sourceOffset,
+                endIndex = sourceOffset + copied
+            )
+            pendingCount += copied
+            sourceOffset += copied
+            if (pendingCount == frameSize) {
+                onFrame(pending.copyOf())
+                pendingCount = 0
+            }
+        }
+    }
+
+    fun reset() {
+        pendingCount = 0
+    }
+}

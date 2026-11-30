@@ -152,11 +152,11 @@ Asistente personal y conversacional de voz en español para Android (`arm64-v8a`
 
 1. **Llamada virtual (`Llamada`)**: Pulsa **Llamar a ORION** para abrir la sesión bidireccional continua sobre la conversación activa.
 2. **Captura + cancelación de eco (`VoiceInputEngine`)**: `AudioRecord` a 16 kHz mono PCM-16 (`VOICE_COMMUNICATION`).
-3. **VAD (`SileroVoiceActivityDetector`)**: `silero_vad.onnx` (MIT) en `assets/` sobre ventanas de 32 ms (512 muestras), umbral `0.5`, pausa `0.5 s`.
+3. **VAD (`SileroVoiceActivityDetector`)**: `silero_vad.onnx` (MIT) en `assets/` sobre ventanas fijas de 32 ms (512 muestras), umbral `0.42`, pausa `0.4 s` y mínimo de voz `0.25 s`.
 4. **ASR (`MoonshineSpeechRecognitionEngine`)**: `sherpa-onnx-moonshine-base-es-quantized-2026-02-27` en hilo único dedicado.
 5. **LLM local (`LocalLanguageModel` / `LlamaCppLanguageModel`)**: **Qwen2.5-1.5B-Instruct Q4_K_M** (`Apache 2.0`), `use_mmap = true`, contexto 2048 tokens y streaming token a token con contexto inyectado de identidad + memoria.
 6. **TTS en español (`LocalSpeechSynthesizer` / `SherpaOnnxSpeechSynthesizer`)**: **Piper VITS `es_ES-sharvard-medium-int8`** (`MIT / CC-BY 3.0`), 2 voces españolas, reproducción por `AudioTrack`.
-7. **Interrupción (*barge-in*) y control de RAM**: Botón **Interrumpir** o voz sostenida del usuario; **Liberar RAM** descarga modelos sin borrar archivos ni memoria persistente.
+7. **Interrupción (*barge-in*) y control de RAM**: Botón **Interrumpir** o voz del usuario sostenida durante ~192 ms mientras ORION reproduce audio; **Liberar RAM** descarga modelos sin borrar archivos ni memoria persistente.
 
 El núcleo local no requiere claves de proveedores externos ni suscripciones. Las integraciones opcionales acceden a Gmail y GitHub mediante sus APIs oficiales y requieren conexión.
 

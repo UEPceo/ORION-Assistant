@@ -148,3 +148,35 @@ data class EpisodeEvidence(
 /** Voice interruption is safe only while assistant audio is actively playing. */
 fun ConversationState.allowsVoiceBargeIn(playbackActive: Boolean): Boolean =
     this == ConversationState.SPEAKING && playbackActive
+
+
+/**
+ * Fast energy gate for natural voice interruption while assistant audio is audible.
+ * Silero still performs speech segmentation for ASR after the interruption.
+ */
+internal class VoiceBargeInGate(
+    private val minimumRms: Float = 0.025f,
+    private val requiredFrames: Int = 6
+) {
+    private var consecutiveFrames = 0
+
+    init {
+        require(minimumRms > 0f)
+        require(requiredFrames > 0)
+    }
+
+    fun observe(rmsNormalized: Float, eligible: Boolean, muted: Boolean): Boolean {
+        if (!eligible || muted || !rmsNormalized.isFinite() || rmsNormalized < minimumRms) {
+            consecutiveFrames = 0
+            return false
+        }
+        consecutiveFrames++
+        if (consecutiveFrames < requiredFrames) return false
+        consecutiveFrames = 0
+        return true
+    }
+
+    fun reset() {
+        consecutiveFrames = 0
+    }
+}

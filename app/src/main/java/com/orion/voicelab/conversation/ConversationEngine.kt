@@ -19,6 +19,7 @@ import com.orion.voicelab.data.allowsVoiceBargeIn
 import com.orion.voicelab.data.ConversationTurn
 import com.orion.voicelab.data.TurnContext
 import com.orion.voicelab.data.TurnLatencyMetrics
+import com.orion.voicelab.data.VoiceBargeInGate
 import com.orion.voicelab.llm.LocalLanguageModel
 import com.orion.voicelab.tts.LocalSpeechSynthesizer
 import kotlinx.coroutines.CancellationException
@@ -83,8 +84,6 @@ class ConversationEngine internal constructor(
 
     companion object {
         private const val MIN_SEGMENT_SAMPLES = 4_000 // 250 ms at 16 kHz
-        private const val BARGE_IN_CONSECUTIVE_WINDOWS = 8 // ~256 ms sustained speech
-        private const val BARGE_IN_MIN_RMS = 0.025f
         private const val ECHO_COOLDOWN_MS = 240L
         private const val LLM_GENERATION_TIMEOUT_MS = 35_000L
         private const val TTS_TURN_TIMEOUT_MS = 45_000L
@@ -146,8 +145,7 @@ class ConversationEngine internal constructor(
     private var audioHardware = AudioHardwareStatus(sampleRateHz = sampleRate)
     @Volatile
     private var echoSuppressUntilMs = 0L
-    @Volatile
-    private var consecutiveBargeInWindows = 0
+    private val bargeInGate = VoiceBargeInGate()
 
     init {
         playbackEngine.setPlaybackStateListener { playing ->
@@ -262,7 +260,7 @@ class ConversationEngine internal constructor(
                         false
                     } else {
                         echoSuppressUntilMs = 0L
-                        consecutiveBargeInWindows = 0
+                        bargeInGate.reset()
                         callActive.set(true)
                         true
                     }
@@ -322,31 +320,27 @@ class ConversationEngine internal constructor(
                         val currentState = _state.value
                         when (currentState) {
                             ConversationState.SPEAKING, ConversationState.PROCESSING -> {
-                                // Voice barge-in is meaningful only while ORION is audible.
-                                // During model inference, microphone/VAD activity must not cancel
-                                // the generation; otherwise a user testing the silent wait can
-                                // repeatedly invalidate every pending answer.
-                                if (currentState.allowsVoiceBargeIn(playbackEngine.isPlaying) &&
-                                    !inputEngine.isMuted && speechNow && rmsNormalized >= BARGE_IN_MIN_RMS
-                                ) {
-                                    consecutiveBargeInWindows++
-                                    if (consecutiveBargeInWindows >= BARGE_IN_CONSECUTIVE_WINDOWS) {
-                                        consecutiveBargeInWindows = 0
-                                        reportTurnDiagnostic(
-                                            turnGeneration.get(),
-                                            "voice_barge_in",
-                                            "state=speaking;playback_active=true"
-                                        )
-                                        interruptInternal(fromVoiceBargeIn = true)
-                                    }
-                                } else {
-                                    consecutiveBargeInWindows = 0
+                                // Interrupt on a short run of user energy while ORION is audible.
+                                // Silero remains responsible for segmenting the words for ASR.
+                                val accepted = bargeInGate.observe(
+                                    rmsNormalized = rmsNormalized,
+                                    eligible = currentState.allowsVoiceBargeIn(playbackEngine.isPlaying),
+                                    muted = inputEngine.isMuted
+                                )
+                                if (accepted) {
+                                    reportTurnDiagnostic(
+                                        turnGeneration.get(),
+                                        "voice_barge_in",
+                                        "state=speaking;playback_active=true;gate_frames=6"
+                                    )
+                                    interruptInternal(fromVoiceBargeIn = true)
+                                } else if (!currentState.allowsVoiceBargeIn(playbackEngine.isPlaying)) {
                                     currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
                                 }
                             }
 
                             ConversationState.LISTENING, ConversationState.INTERRUPTED -> {
-                                consecutiveBargeInWindows = 0
+                                bargeInGate.reset()
                                 val segments = currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
                                 if (segments.isNotEmpty()) {
                                     reportTurnDiagnostic(turnGeneration.get() + 1L, "vad_segment_ready", "segments=${segments.size};samples=${segments.last().size};state=${_state.value}")
@@ -473,6 +467,7 @@ class ConversationEngine internal constructor(
 
         updateState(ConversationState.INTERRUPTED, "Interrumpido · Escuchando tu voz…")
         callbacks?.onStreamingText("")
+        bargeInGate.reset()
         if (!fromVoiceBargeIn) {
             vad?.reset()
         }
@@ -932,7 +927,7 @@ class ConversationEngine internal constructor(
                         playbackFailureReported.compareAndSet(false, true)
                     ) {
                         callbacks?.onErrorRecorded(
-                            "Voz TTS: La síntesis o reproducción superó 15 segundos. La respuesta escrita se conserva; ORION volverá a escuchar."
+                            "Voz TTS: La síntesis o reproducción superó 45 segundos. La respuesta escrita se conserva; ORION volverá a escuchar."
                         )
                     }
                 }
