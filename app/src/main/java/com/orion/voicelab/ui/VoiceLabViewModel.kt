@@ -3514,6 +3514,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             it.write(buildReport())
         } ?: error("No se pudo abrir el destino de exportación")
     }.onFailure { error ->
+        OrionCrashDiagnostics.recordEvent(appContext, "ERROR", "DIAGNOSTICS", "report_export_failed", "No se pudo exportar informe", error)
         _uiState.update { current ->
             current.copy(recentErrors = (current.recentErrors + "Exportación de diagnóstico: ${error.message ?: error.javaClass.simpleName}").takeLast(MAX_RECENT_ERRORS))
         }
@@ -3551,12 +3552,12 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 "Memoria local: conversaciones=${state.conversations.size} · recuerdos=${state.memories.size} · " +
                     "memoria=${if (state.assistantIdentity.memoryEnabled) "activa" else "desactivada"}"
             )
-            val crashLog = java.io.File(appContext.filesDir, "orion_diagnostics.log")
-            if (crashLog.exists()) {
-                appendLine("Diagnóstico de cierres y presión de memoria (registro local):")
-                appendLine(crashLog.readText().takeLast(256 * 1024))
+            val diagnosticHistory = OrionCrashDiagnostics.readRecentDiagnostics(appContext, 64 * 1024)
+            if (diagnosticHistory.isNotBlank()) {
+                appendLine("TRAZA DE EVENTOS, ERRORES, EXCEPCIONES Y CIERRES (historial rotado incluido):")
+                appendLine(diagnosticHistory)
             } else {
-                appendLine("Diagnóstico de cierres: sin eventos registrados todavía")
+                appendLine("Trazabilidad: sin eventos registrados todavía")
             }
             appendLine(
                 "Descarga automática inicial: activa=${state.isAutoDownloadingInitialModels} · " +
