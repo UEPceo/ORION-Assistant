@@ -3550,6 +3550,15 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             it.write(buildReport())
         } ?: error("No se pudo abrir el destino de exportación")
     }.onFailure { error ->
+        OrionCrashDiagnostics.recordEvent(
+            context = appContext,
+            severity = "ERROR",
+            category = "DIAGNOSTICS",
+            event = "report_export_failed",
+            component = "report_export",
+            message = "No se pudo exportar informe",
+            error = error
+        )
         _uiState.update { current ->
             current.copy(recentErrors = (current.recentErrors + "Exportación de diagnóstico: ${error.message ?: error.javaClass.simpleName}").takeLast(MAX_RECENT_ERRORS))
         }
@@ -3587,18 +3596,12 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 "Memoria local: conversaciones=${state.conversations.size} · recuerdos=${state.memories.size} · " +
                     "memoria=${if (state.assistantIdentity.memoryEnabled) "activa" else "desactivada"}"
             )
-            val crashLog = java.io.File(appContext.filesDir, "orion_diagnostics.log")
-            val diagnosticEvents = if (crashLog.exists()) {
-                crashLog.readLines().filter { line ->
-                    line.contains("event=conversation_turn_stage") ||
-                        line.contains(" ERROR: ") ||
-                        line.contains(" FATAL: ") ||
-                        line.contains(" PROCESS_EXIT: ") ||
-                        line.contains(" MEMORY: ")
-                }.takeLast(160)
-            } else {
-                emptyList()
-            }
+            val diagnosticHistory = OrionCrashDiagnostics.readRecentDiagnostics(appContext, 64 * 1024)
+            val diagnosticEvents = diagnosticHistory.lineSequence().filter { line ->
+                line.contains("event=conversation_turn_stage") ||
+                    line.contains(" ERROR ") || line.contains(" FATAL ") ||
+                    line.contains(" PROCESS_EXIT ") || line.contains(" MEMORY ")
+            }.takeLast(160).toList()
             appendLine("Eventos de conversaciones ORION y errores de ejecución:")
             if (diagnosticEvents.isEmpty()) {
                 appendLine("Sin eventos de conversación registrados todavía")
