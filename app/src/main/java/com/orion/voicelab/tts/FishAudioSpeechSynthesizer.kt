@@ -40,7 +40,7 @@ class FishAudioSpeechSynthesizer(
     @Volatile private var currentVoice: VoiceProfile = local.selectedVoice()
 
     override val engineDisplayName: String
-        get() = if (currentVoice.id == RAJOY_VOICE_ID) "Fish Audio S2.1 Pro + sherpa-onnx" else local.engineDisplayName
+        get() = if (currentVoice.id == RAJOY_VOICE_ID) "Fish Audio S2.1 Pro Free + sherpa-onnx" else local.engineDisplayName
     override val engineLicense: String
         get() = if (currentVoice.id == RAJOY_VOICE_ID) "Fish Audio API (servicio externo) · fallback local " + local.engineLicense else local.engineLicense
 
