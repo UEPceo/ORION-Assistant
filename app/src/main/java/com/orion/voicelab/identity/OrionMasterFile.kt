@@ -1,6 +1,8 @@
 package com.orion.voicelab.identity
 
 import android.content.Context
+import android.net.Uri
+import java.nio.ByteBuffer
 import java.io.File
 import java.text.Normalizer
 import java.util.Locale
@@ -13,6 +15,7 @@ object OrionMasterFile {
     const val FILE_NAME = "ORION_MASTER.md"
     private const val DIRECTORY_NAME = "orion"
     private const val MAX_DOCUMENT_CHARS = 7_000
+    private const val MAX_DOCUMENT_BYTES = 128 * 1024
 
     const val PERMANENT_IDENTITY_CONTEXT = """
         IDENTIDAD ESTABLE DE ORION:
@@ -71,6 +74,43 @@ object OrionMasterFile {
             $content
             </ORION_MASTER_DOCUMENT>
         """.trimIndent()
+    }
+
+    /**
+     * Imports a user-selected text/Markdown file through Android's Storage Access Framework.
+     * ORION never receives broad storage access; the user explicitly chooses this one file.
+     */
+    fun importSelectedDocument(context: Context, uri: Uri): Result<String> = runCatching {
+        require(uri.scheme == "content") { "Selecciona un documento desde el selector de Android." }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8_192)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= MAX_DOCUMENT_BYTES) { "El Archivo Maestro supera el límite de 128 KB." }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        } ?: error("No se pudo abrir el documento seleccionado.")
+        require(bytes.isNotEmpty()) { "El documento está vacío." }
+        require(bytes.none { it == 0.toByte() }) { "El archivo no parece ser texto UTF-8." }
+        val content = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString().trim()
+        require(content.isNotBlank()) { "El documento no contiene texto." }
+        require(content.length <= MAX_DOCUMENT_CHARS * 32) { "El documento supera el límite de texto permitido." }
+
+        val directory = File(context.filesDir, DIRECTORY_NAME)
+        require(directory.exists() || directory.mkdirs()) { "No se pudo preparar el almacenamiento privado de ORION." }
+        val destination = File(directory, FILE_NAME)
+        val temporary = File(directory, "$FILE_NAME.import.tmp")
+        temporary.writeText(content, Charsets.UTF_8)
+        if (!temporary.renameTo(destination)) {
+            temporary.delete()
+            error("No se pudo guardar el Archivo Maestro importado.")
+        }
+        "Archivo Maestro importado correctamente (1 caracteres)."
     }
 
     /** Returns the app-private editable file, seeding it from the bundled asset once. */
