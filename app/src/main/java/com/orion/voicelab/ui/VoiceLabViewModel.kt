@@ -336,7 +336,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                         conversationRepository.retrieveHistoricalEpisodes(
                             query = userText,
                             excludedConversationId = activeConversationIdSnapshot,
-                            limit = 1_200
+                            limit = 24
                         )
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -499,6 +499,11 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         refreshModelState()
         refreshMetrics()
         ensureInitialModelsDownloaded()
+        // Install the bundled knowledge corpus in the background instead of
+        // making the first spoken answer wait for every pack to be ingested.
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { brainRuntime.installOfflineKnowledge() }
+        }
     }
 
     private fun observeMemoryPressure() {
