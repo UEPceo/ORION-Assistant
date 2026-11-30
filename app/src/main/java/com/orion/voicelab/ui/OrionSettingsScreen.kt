@@ -183,7 +183,7 @@ fun OrionSettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(voice.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            if (voice.id == "rajoy_style") {
+                            if (voice.id == "rajoy_style" || voice.id == "fish_mariano_rajoy") {
                                 Text(
                                     voice.description,
                                     style = MaterialTheme.typography.bodySmall,
@@ -300,6 +300,7 @@ fun OrionSettingsScreen(
             }
         }
         if (advancedSettingsExpanded) {
+            FishAudioConfigurationSection(context)
             ComfyUiConfigurationSection(context)
     
             SettingsSection(title = "Capacidades del cerebro", subtitle = "Evaluación técnica preliminar basada en funciones realmente implementadas. Objetivo: mínimo 8/10 en cada ámbito.") {

@@ -114,6 +114,7 @@ import com.orion.voicelab.tasks.SpanishDateTimeParser
 import com.orion.voicelab.tasks.TaskIntentRouter
 import com.orion.voicelab.tasks.TaskRepository
 import com.orion.voicelab.tts.SherpaOnnxSpeechSynthesizer
+import com.orion.voicelab.tts.FishAudioSpeechSynthesizer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -311,8 +312,12 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             generator = LocalModelCodePatchGenerator(languageModel)
         )
     }
-    private val speechSynthesizer = SherpaOnnxSpeechSynthesizer(
+    private val localSpeechSynthesizer = SherpaOnnxSpeechSynthesizer(
         filesDir = appContext.filesDir
+    )
+    private val speechSynthesizer = FishAudioSpeechSynthesizer(
+        context = appContext,
+        local = localSpeechSynthesizer
     )
     private val conversationEngine = ConversationEngine(
         assets = appContext.assets,
@@ -3727,7 +3732,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         conversationEngine.shutdown()
         speechRecognizer.shutdown()
         languageModel.unload()
-        speechSynthesizer.shutdown()
+        speechSynthesizer.unload()
         super.onCleared()
     }
 }
