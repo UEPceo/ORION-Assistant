@@ -83,8 +83,8 @@ class ConversationEngine internal constructor(
 
     companion object {
         private const val MIN_SEGMENT_SAMPLES = 4_000 // 250 ms at 16 kHz
-        private const val BARGE_IN_CONSECUTIVE_WINDOWS = 10 // ~320 ms sustained speech
-        private const val BARGE_IN_MIN_RMS = 0.04f
+        private const val BARGE_IN_CONSECUTIVE_WINDOWS = 8 // ~256 ms sustained speech
+        private const val BARGE_IN_MIN_RMS = 0.025f
         private const val ECHO_COOLDOWN_MS = 240L
         private const val LLM_GENERATION_TIMEOUT_MS = 35_000L
         private const val TTS_TURN_TIMEOUT_MS = 45_000L

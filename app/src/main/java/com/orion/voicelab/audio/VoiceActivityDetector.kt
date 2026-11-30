@@ -28,8 +28,8 @@ class SileroVoiceActivityDetector(
         const val SAMPLE_RATE = 16_000
         const val VAD_ASSET = "silero_vad.onnx"
         const val VAD_WINDOW = 512
-        const val VAD_THRESHOLD = 0.5f
-        const val VAD_MIN_SILENCE_S = 0.5f
+        const val VAD_THRESHOLD = 0.42f
+        const val VAD_MIN_SILENCE_S = 0.4f
         const val VAD_MIN_SPEECH_S = 0.25f
         const val VAD_MAX_SPEECH_S = 12.0f
     }
