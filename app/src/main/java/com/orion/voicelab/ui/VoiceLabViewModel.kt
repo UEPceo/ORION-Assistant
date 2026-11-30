@@ -3583,7 +3583,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             appendLine("ORION $versionName — informe de diagnóstico de conversación")
             appendLine("Generado: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())}")
             appendLine("Formato: texto UTF-8 · exportación local solicitada por el usuario")
-            appendLine("Privacidad: no se incluyen intencionadamente transcripciones, nombres ni números de contacto; los registros de errores pueden contener detalles técnicos de excepciones.")
+            appendLine("Privacidad: no se incluyen transcripciones, nombres ni números de contacto; mensajes libres y detalles de excepciones se omiten del informe.")
             appendLine(DeviceMetrics.deviceSummary())
             appendLine(
                 "Telefonía local: soporte=${state.isTelephonySupported} · permisoContactos=${state.hasContactsPermission} · " +
@@ -3615,7 +3615,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             }
             appendLine(
                 "Descarga automática inicial: activa=${state.isAutoDownloadingInitialModels} · " +
-                    "error=${state.autoDownloadError ?: "ninguno"}"
+                    "error=${if (state.autoDownloadError.isNullOrBlank()) "ninguno" else "presente (detalle omitido)"}"
             )
             appendLine(
                 "Estado módulos: ASR=${state.modelState} · LLM=${state.llmModelState} · TTS=${state.ttsModelState}"
