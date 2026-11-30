@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
@@ -1098,16 +1097,19 @@ private fun ConversationChatComposer(
             scope.launch {
                 readingAttachments = true
                 attachmentError = null
-                val result = withContext(Dispatchers.IO) {
-                    selectedUris.take(4).mapNotNull { uri ->
+                val (result, errors) = withContext(Dispatchers.IO) {
+                    val failures = mutableListOf<String>()
+                    val prepared = selectedUris.take(4).mapNotNull { uri ->
                         runCatching { ChatAttachmentReader.read(context, uri) }
                             .onFailure { error ->
-                                attachmentError = error.message ?: "No se pudo leer un archivo."
+                                failures += error.message ?: "No se pudo leer un archivo."
                             }
                             .getOrNull()
                     }
+                    prepared to failures
                 }
                 attachments = (attachments + result).take(4)
+                attachmentError = errors.firstOrNull()
                 readingAttachments = false
             }
         }
@@ -1152,7 +1154,7 @@ private fun ConversationChatComposer(
                 onValueChange = { draft = it },
                 modifier = Modifier.fillMaxWidth().testTag("conversation_chat_input"),
                 placeholder = { Text("Escribe un mensaje para ORION…") },
-                enabled = state.isCallActive && state.conversationState == ConversationState.LISTENING,
+                enabled = !state.isCallActive || state.conversationState == ConversationState.LISTENING,
                 minLines = 1,
                 maxLines = 4
             )
@@ -1166,7 +1168,7 @@ private fun ConversationChatComposer(
             ) {
                 OutlinedButton(
                     onClick = { picker.launch(arrayOf("*/*")) },
-                    enabled = state.isCallActive && !readingAttachments && attachments.size < 4,
+                    enabled = !readingAttachments && attachments.size < 4,
                     modifier = Modifier.testTag("conversation_attach_button")
                 ) {
                     Icon(Icons.Filled.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
