@@ -28,7 +28,7 @@ The log remains in app-private storage and is only exported through the user's e
 2. Run an ASR session and verify lifecycle breadcrumbs; confirm transcripts are absent from trace.
 3. Exercise an LLM turn and verify context/generation/verification stages, first-token timing, and empty-output versus streamed-fallback classification.
 4. Force a TTS synthesis/playback failure and verify the report identifies enqueue, synthesis, PCM-write, persistence, or playback boundary without recording spoken text.
-3. While ORION is processing an LLM turn, speak briefly and confirm the generation continues; while ORION is speaking, sustained speech should still interrupt playback.
-3. Export diagnostics twice, including after a simulated export failure, and verify export failure itself is logged.
-4. Generate enough log volume to rotate; verify both files are included, bounded, and readable.
-5. Force-stop/reopen after a crash or process exit and verify historical exit information is captured where Android supports it.
+5. While ORION is processing an LLM turn, speak briefly and confirm the generation continues; while ORION is speaking, sustained speech should still interrupt playback.
+6. Export diagnostics twice, including after a simulated export failure, and verify export failure itself is logged.
+7. Generate enough log volume to rotate; verify both files are included, bounded, and readable.
+8. Force-stop/reopen after a crash or process exit and verify historical exit information is captured where Android supports it.
