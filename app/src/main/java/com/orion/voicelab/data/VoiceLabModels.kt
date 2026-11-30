@@ -108,7 +108,6 @@ data class VoiceLabUiState(
     val isAutoDownloadingInitialModels: Boolean = false,
     val autoDownloadError: String? = null,
     // Voice Lab 0.6 Android Telephony integration
-    val hasContactsPermission: Boolean = false,
     val hasCallPhonePermission: Boolean = false,
     val hasPhoneStatePermission: Boolean = false,
     val isTelephonySupported: Boolean = true,

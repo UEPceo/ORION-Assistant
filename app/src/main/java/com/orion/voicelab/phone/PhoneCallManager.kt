@@ -42,12 +42,6 @@ class PhoneCallManager(private val context: Context) {
     fun isTelephonySupported(): Boolean =
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
 
-    fun hasContactsPermission(): Boolean =
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_CONTACTS
-        ) == PackageManager.PERMISSION_GRANTED
-
     fun hasCallPhonePermission(): Boolean =
         ContextCompat.checkSelfPermission(
             context,

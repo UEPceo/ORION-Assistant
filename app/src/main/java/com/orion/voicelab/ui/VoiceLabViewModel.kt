@@ -464,7 +464,6 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             availableVoices = speechSynthesizer.availableVoices(),
             selectedVoiceId = speechSynthesizer.selectedVoice().id,
             isTelephonySupported = phoneCallManager.isTelephonySupported(),
-            hasContactsPermission = phoneCallManager.hasContactsPermission(),
             hasCallPhonePermission = phoneCallManager.hasCallPhonePermission(),
             hasPhoneStatePermission = phoneCallManager.hasPhoneStatePermission(),
             hasNotificationsPermission = AndroidTaskReminderScheduler.hasNotificationPermission(appContext)
@@ -1852,7 +1851,6 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     // =========================================================================
 
     fun refreshPhonePermissions() {
-        val contactsOk = phoneCallManager.hasContactsPermission()
         val callOk = phoneCallManager.hasCallPhonePermission()
         val stateOk = phoneCallManager.hasPhoneStatePermission()
         val notificationsOk = AndroidTaskReminderScheduler.hasNotificationPermission(appContext)
@@ -1860,7 +1858,6 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
 
         _uiState.update { current ->
             current.copy(
-                hasContactsPermission = contactsOk,
                 hasCallPhonePermission = callOk,
                 hasPhoneStatePermission = stateOk,
                 hasNotificationsPermission = notificationsOk,
@@ -1968,19 +1965,13 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     private fun refreshNativeContactSearch(query: String = _uiState.value.phoneSearchQuery) {
         contactSearchJob?.cancel()
         contactSearchJob = viewModelScope.launch(Dispatchers.IO) {
-            val favKeys = latestFavoriteContacts.map { it.contactKey }.toSet()
-            val matches = if (phoneCallManager.hasContactsPermission()) {
-                phoneRepository.queryNativeContacts(
-                    query = query,
-                    favoriteKeys = favKeys,
-                    limit = 40
-                )
+            // Privacy-first: do not enumerate the user's full address book.
+            // New contacts are selected explicitly through Android ACTION_PICK;
+            // voice search is limited to contacts the user has already favorited in ORION.
+            val matches = if (query.isBlank()) {
+                latestFavoriteContacts
             } else {
-                if (query.isBlank()) {
-                    latestFavoriteContacts
-                } else {
-                    PhoneContactMatcher.findMatches(query, latestFavoriteContacts, maxCandidates = 20)
-                }
+                PhoneContactMatcher.findMatches(query, latestFavoriteContacts, maxCandidates = 20)
             }
             _uiState.update { it.copy(phoneContactMatches = matches) }
         }
@@ -2630,11 +2621,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun missingContactReply(target: String): String =
-        if (!phoneCallManager.hasContactsPermission()) {
-            "No tengo permiso para consultar tu agenda todavía. Concede el permiso en la pestaña Teléfono o elige el contacto manualmente."
-        } else {
-            "No encuentro a $target en tu agenda ni en tus favoritos. Revisa el nombre o el número en la pestaña Teléfono."
-        }
+        "No encuentro a $target entre tus contactos favoritos de ORION. Para proteger tu privacidad no consulto toda la agenda en segundo plano: selecciona el contacto con el selector de Android en la pestaña Teléfono o introduce el número manualmente."
 
     private fun formatSpokenNumber(raw: String): String =
         raw.trim().ifBlank { "desconocido" }
@@ -3600,7 +3587,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             appendLine("Privacidad: no se incluyen transcripciones, nombres ni números de contacto; mensajes libres y detalles de excepciones se omiten del informe.")
             appendLine(DeviceMetrics.deviceSummary())
             appendLine(
-                "Telefonía local: soporte=${state.isTelephonySupported} · permisoContactos=${state.hasContactsPermission} · " +
+                "Telefonía local: soporte=${state.isTelephonySupported} · agendaGlobal=deshabilitada · selectorPuntual=ACTION_PICK · " +
                     "permisoLlamar=${state.hasCallPhonePermission} · permisoEstado=${state.hasPhoneStatePermission} · " +
                     "favoritos=${state.favoritePhoneContacts.size} · llamadas=${state.phoneCallRecords.size} · estado=${state.systemTelephonyState.displayLabel}"
             )
