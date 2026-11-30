@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -350,6 +351,18 @@ fun OrionVoiceLabScreen(
     val onCopyReportClicked: () -> Unit = {
         createReportDocument.launch("ORION-informe-diagnostico.txt")
     }
+    val onShareReportClicked: () -> Unit = {
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "ORION — Informe de diagnóstico")
+            putExtra(Intent.EXTRA_TEXT, viewModel.buildReport())
+        }
+        try {
+            context.startActivity(Intent.createChooser(shareIntent, "Compartir diagnóstico con ChatGPT"))
+        } catch (_: Exception) {
+            showToast("No hay aplicaciones disponibles para compartir el diagnóstico.")
+        }
+    }
 
     val bgColor = MaterialTheme.colorScheme.background
     Box(
@@ -559,7 +572,8 @@ fun OrionVoiceLabScreen(
                         OrionTab.LAB -> {
                             OrionConversationDiagnosticsScreen(
                                 state = state,
-                                onCopyReport = onCopyReportClicked
+                                onCopyReport = onCopyReportClicked,
+                                onShareReport = onShareReportClicked
                             )
                         }
 
@@ -2188,7 +2202,8 @@ private fun TranscriptCard(entry: TranscriptEntry) {
 @Composable
 private fun OrionConversationDiagnosticsScreen(
     state: VoiceLabUiState,
-    onCopyReport: () -> Unit
+    onCopyReport: () -> Unit,
+    onShareReport: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -2209,6 +2224,18 @@ private fun OrionConversationDiagnosticsScreen(
         )
         OrionTelemetryPanel(state = state)
         OrionDiagnosticsPanel(state = state)
+        Button(
+            onClick = onShareReport,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Share,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Compartir con ChatGPT")
+        }
         OutlinedButton(
             onClick = onCopyReport,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -2219,7 +2246,7 @@ private fun OrionConversationDiagnosticsScreen(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Exportar informe de diagnóstico")
+            Text("Exportar informe como archivo")
         }
     }
 }
