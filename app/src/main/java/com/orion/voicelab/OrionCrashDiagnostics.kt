@@ -167,7 +167,7 @@ object OrionCrashDiagnostics {
             "tts_pipeline_completed", "tts_pipeline_timeout", "listening_resumed",
             "turn_failed", "asr_empty_ignored"
         )
-        return details.replace(';', ' ').split(Regex("\\s+")).mapNotNull { token ->
+        return details.replace(';', ' ').split(Regex("\s+")).mapNotNull { token ->
             val separator = token.indexOf('=')
             if (separator <= 0 || separator == token.lastIndex) return@mapNotNull null
             val key = token.substring(0, separator)
@@ -242,8 +242,8 @@ object OrionCrashDiagnostics {
     internal fun sanitizeNativeTrace(trace: String): String =
         trace.lineSequence()
             .filter { line ->
-                line.matches(Regex("""\s*#\d+\\s+pc\\s+[0-9a-fA-F]+\\s+[^\r\n]{1,240}""")) ||
-                    line.matches(Regex("""\s*at\\s+[A-Za-z0-9_.$]+\([^\r\n]{1,160}:\d+\)\s*"""))
+                line.matches(Regex("""\s*#\d+\s+pc\s+[0-9a-fA-F]+\s+[^\r\n]{1,240}""")) ||
+                    line.matches(Regex("""\s*at\s+[A-Za-z0-9_.$]+\([^\r\n]{1,160}:\d+\)\s*"""))
             }
             .take(MAX_NATIVE_TRACE_LINES)
             .joinToString("\\n") { it.trim().take(240) }
