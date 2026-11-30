@@ -192,8 +192,13 @@ object OrionCrashDiagnostics {
     fun readRecentDiagnostics(context: Context, maxChars: Int = 6_000): String {
         if (maxChars <= 0) return ""
         return runCatching {
-            val file = File(context.applicationContext.filesDir, "orion_diagnostics.log")
-            if (!file.exists() || !file.isFile) "" else file.readText().takeLast(maxChars)
+            val dir = context.applicationContext.filesDir
+            val backup = File(dir, "orion_diagnostics.log.1")
+            val file = File(dir, "orion_diagnostics.log")
+            buildString {
+                if (backup.exists()) append(backup.readText().takeLast(maxChars / 2))
+                if (file.exists()) append(file.readText().takeLast(maxChars / 2))
+            }.takeLast(maxChars)
         }.getOrDefault("")
     }
 
@@ -209,9 +214,15 @@ object OrionCrashDiagnostics {
         synchronized(writeLock) {
             runCatching {
                 val file = File(context.filesDir, "orion_diagnostics.log")
+                if (file.length() > MAX_LOG_BYTES) {
+                    val backup = File(context.filesDir, "orion_diagnostics.log.1")
+                    backup.delete()
+                    if (!file.renameTo(backup)) file.writeText(file.readText().takeLast((MAX_LOG_BYTES / 2).toInt()))
+                }
                 file.appendText(buildString {
                     val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
-                    appendLine("[$timestamp] $type: $message")
+                    val eventId = "E" + eventSequence.incrementAndGet().toString()
+                    appendLine("[$timestamp] $type id=$eventId session=$processSessionId: $message")
                     val runtime = Runtime.getRuntime()
                     val usedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024L * 1024L)
                     val maxMb = runtime.maxMemory() / (1024L * 1024L)
@@ -232,5 +243,5 @@ object OrionCrashDiagnostics {
     private const val MAX_EXIT_RECORDS = 10
     private const val MAX_TRACE_BYTES = 32 * 1024
     private const val MAX_TRACE_CHARS = 24 * 1024
-    private const val MAX_LOG_BYTES = 256 * 1024L
+    private const val MAX_LOG_BYTES = 512 * 1024L
 }
