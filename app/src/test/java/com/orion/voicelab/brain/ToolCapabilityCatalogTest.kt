@@ -3,6 +3,12 @@ package com.orion.voicelab.brain
 import com.orion.voicelab.connectors.ConnectorCatalog
 import com.orion.voicelab.connectors.ConnectorCapability
 import com.orion.voicelab.connectors.ConnectorId
+import com.orion.voicelab.connectors.ConnectorRegistry
+import com.orion.voicelab.connectors.ConnectorDescriptor
+import com.orion.voicelab.connectors.ConnectorConnectionState
+import com.orion.voicelab.connectors.ConnectorAction
+import com.orion.voicelab.connectors.ConnectorResult
+import com.orion.voicelab.connectors.OrionConnector
 import org.junit.Assert.*
 import org.junit.Test
 class ToolCapabilityCatalogTest {
@@ -46,6 +52,34 @@ class ToolCapabilityCatalogTest {
   val calendar=ConnectorCatalog.planned.single { it.id == ConnectorId.ANDROID_CALENDAR }
   assertTrue(calendar.capabilities.containsAll(setOf(ConnectorCapability.READ,ConnectorCapability.CREATE)))
  }
+
+ @Test fun liveToolCatalogUsesOnlyRegisteredProviderOperations() {
+  val gmail = object : OrionConnector {
+   override val descriptor = ConnectorDescriptor(
+    id = ConnectorId.GMAIL,
+    displayName = "Gmail",
+    description = "Lectura limitada",
+    capabilities = setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ),
+    isImplemented = true,
+    operations = setOf("search_messages", "get_message", "read_latest_message", "create_draft")
+   )
+   override suspend fun connectionState() = ConnectorConnectionState.CONNECTED
+   override suspend fun execute(action: ConnectorAction) = ConnectorResult.Failure("test", false)
+  }
+  val synchronized = ToolCapabilityCatalog.synchronizedWith(ConnectorRegistry(listOf(gmail)))
+  val liveGmail = synchronized.single { it.id == "gmail" }
+  assertEquals(setOf("search_messages", "get_message", "read_latest_message"), liveGmail.operations)
+  assertFalse(liveGmail.operations.contains("create_draft"))
+  assertEquals(ToolAvailability.PARTIAL, liveGmail.availability)
+ }
+
+ @Test fun missingProviderCannotLeavePlannerOperationsAvailable() {
+  val synchronized = ToolCapabilityCatalog.synchronizedWith(ConnectorRegistry())
+  val gmail = synchronized.single { it.id == "gmail" }
+  assertTrue(gmail.operations.isEmpty())
+  assertEquals(ToolAvailability.NOT_IMPLEMENTED, gmail.availability)
+ }
+
  @Test fun multimediaIsNotReportedOperationalWithoutAValidatedProvider() {
   val media=ToolCapabilityCatalog.find("media-generation")!!
   assertEquals(ToolAvailability.REQUIRES_CONFIGURATION,media.availability)
