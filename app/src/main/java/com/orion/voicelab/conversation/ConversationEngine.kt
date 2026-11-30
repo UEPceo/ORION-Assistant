@@ -15,6 +15,7 @@ import com.orion.voicelab.data.AudioHardwareStatus
 import com.orion.voicelab.data.CallTelemetry
 import com.orion.voicelab.data.ChatMessage
 import com.orion.voicelab.data.ConversationState
+import com.orion.voicelab.data.allowsVoiceBargeIn
 import com.orion.voicelab.data.ConversationTurn
 import com.orion.voicelab.data.TurnContext
 import com.orion.voicelab.data.TurnLatencyMetrics
