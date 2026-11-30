@@ -234,16 +234,16 @@ object OrionCrashDiagnostics {
 
     /** Labels are identifiers, never free-form diagnostic text. */
     internal fun sanitizeDiagnosticLabel(value: String, maxLength: Int = 60): String =
-        value.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '_' || it == '-' }
-            .take(maxLength.coerceIn(1, 120))
-            .ifBlank { "unknown" }
+        value.takeIf { it.matches(Regex("[A-Za-z0-9_.-]{1,120}")) }
+            ?.take(maxLength.coerceIn(1, 120))
+            ?: "unknown"
 
     /** Keeps only native/managed stack-frame-shaped lines from OS-provided traces. */
     internal fun sanitizeNativeTrace(trace: String): String =
         trace.lineSequence()
             .filter { line ->
-                line.matches(Regex("""\\s*#\\d+\\s+pc\\s+[0-9a-fA-F]+\\s+[^\\r\\n]{1,240}""")) ||
-                    line.matches(Regex("""\\s*at\\s+[A-Za-z0-9_.$]+\\([^\\r\\n]{1,160}:\\d+\\)\\s*"""))
+                line.matches(Regex("""\s*#\d+\\s+pc\\s+[0-9a-fA-F]+\\s+[^\r\n]{1,240}""")) ||
+                    line.matches(Regex("""\s*at\\s+[A-Za-z0-9_.$]+\([^\r\n]{1,160}:\d+\)\s*"""))
             }
             .take(MAX_NATIVE_TRACE_LINES)
             .joinToString("\\n") { it.trim().take(240) }
