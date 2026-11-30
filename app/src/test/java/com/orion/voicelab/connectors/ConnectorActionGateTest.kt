@@ -179,7 +179,7 @@ class ConnectorActionGateTest {
     }
 
     @Test
-    fun externalSideEffectsAlwaysRequireConfirmation() {
+    fun unimplementedGmailSendIsDeniedRatherThanAdvertisedAsConfirmable() {
         val action = ConnectorAction(
             connectorId = ConnectorId.GMAIL,
             operation = "send_message",
@@ -187,9 +187,31 @@ class ConnectorActionGateTest {
         )
 
         assertEquals(
-            ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION,
+            ConnectorAuthorizationDecision.DENY,
             ConnectorActionGate.evaluate(action, userRequestedExactAction = true, connectorConnected = true)
         )
+    }
+
+
+    @Test
+    fun providerOperationManifestsMustBeCoveredByTheCentralAuthorizationAllowlist() {
+        val manifests = mapOf(
+            ConnectorId.GMAIL to setOf("search_messages", "get_message", "read_latest_message"),
+            ConnectorId.GITHUB to setOf(
+                "get_file", "create_branch", "commit_changes", "create_pull_request",
+                "list_repositories", "get_issue", "list_commits", "list_workflow_runs",
+                "list_files", "list_issues"
+            ),
+            ConnectorId.GOOGLE_MAPS to setOf("search_place", "navigate"),
+            ConnectorId.PESCAIA to setOf("search_public", "inspect", "click", "fill", "select", "submit", "scroll"),
+            ConnectorId.INSTAGRAM to setOf(
+                "list_accounts", "create_publish_preview", "approve_publish", "publish",
+                "get_publish_status", "disconnect_account"
+            )
+        )
+        manifests.forEach { (connector, operations) ->
+            assertEquals(emptySet<String>(), operations - ConnectorActionGate.knownOperations(connector))
+        }
     }
 
     @Test
