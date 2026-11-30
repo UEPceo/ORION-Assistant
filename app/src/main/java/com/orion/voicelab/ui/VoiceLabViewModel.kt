@@ -3602,7 +3602,9 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                     "memoria=${if (state.assistantIdentity.memoryEnabled) "activa" else "desactivada"}"
             )
             val diagnosticHistory = OrionCrashDiagnostics.readRecentDiagnostics(appContext, 64 * 1024)
-            val diagnosticEvents = diagnosticHistory.lineSequence().filter { line ->
+            val diagnosticEvents = diagnosticHistory.lineSequence()
+                .map(OrionCrashDiagnostics::sanitizeDiagnosticExportText)
+                .filter { line ->
                 line.contains("event=conversation_turn_stage") ||
                     line.contains(" ERROR ") || line.contains(" FATAL ") ||
                     line.contains(" PROCESS_EXIT ") || line.contains(" MEMORY ")
@@ -3678,7 +3680,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             )
             if (state.recentErrors.isNotEmpty()) {
                 appendLine("Últimos errores:")
-                state.recentErrors.forEach { appendLine("  $it") }
+                state.recentErrors.forEach { appendLine("  ${OrionCrashDiagnostics.sanitizeDiagnosticExportText(it)}") }
             }
         }
     }
