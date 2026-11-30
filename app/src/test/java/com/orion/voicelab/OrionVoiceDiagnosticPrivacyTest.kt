@@ -107,7 +107,7 @@ class OrionVoiceDiagnosticPrivacyTest {
         val safe = OrionCrashDiagnostics.sanitizeNativeTrace(trace)
 
         assertTrue(safe.contains("#00 pc"))
-        org.junit.AssertTrue(safe.contains("Audio.writePcm"))
+        assertTrue(safe.contains("Audio.writePcm"))
         assertFalse(safe.contains("user transcript"))
     }
 
