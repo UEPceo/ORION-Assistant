@@ -244,7 +244,6 @@ object OrionCrashDiagnostics {
         )
     }
 
-    /** Labels are identifiers, never free-form diagnostic text. */
     /**
      * Defense-in-depth redaction for human-readable exports and supervised proposals.
      * Structured event fields are already allowlisted; this also scrubs secrets accidentally
@@ -274,6 +273,7 @@ object OrionCrashDiagnostics {
         return safe
     }
 
+    /** Labels are identifiers, never free-form diagnostic text. */
     internal fun sanitizeDiagnosticLabel(value: String, maxLength: Int = 60): String =
         value.takeIf { it.matches(Regex("[A-Za-z0-9_.$<>-]{1,120}")) }
             ?.take(maxLength.coerceIn(1, 120))
