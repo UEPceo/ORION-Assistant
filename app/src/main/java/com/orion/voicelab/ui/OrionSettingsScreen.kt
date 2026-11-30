@@ -193,7 +193,7 @@ fun OrionSettingsScreen(
                 onClick = { masterFilePicker.launch(arrayOf("text/markdown", "text/plain", "application/octet-stream")) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Importar Archivo Maestro (.md / .txt)")
+                Text("Importar Archivo Maestro (.md / .txt · máximo 7.000 caracteres)")
             }
             Text(
                 masterFileStatus,
