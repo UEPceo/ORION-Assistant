@@ -140,12 +140,31 @@ object ChatAttachmentReader {
         ChatAttachment(displayName = name, mimeType = mime, sizeBytes = size, note = note)
 
     private fun extractImageText(context: Context, uri: Uri): String {
-        val image = InputImage.fromFilePath(context, uri)
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        return try {
-            Tasks.await(recognizer.process(image)).text.take(MAX_EXTRACTED_CHARS)
+        val temporary = File.createTempFile("orion-image-", ".img", context.cacheDir)
+        try {
+            val input = context.contentResolver.openInputStream(uri) ?: error("No se pudo abrir la imagen.")
+            input.use { source ->
+                temporary.outputStream().use { target ->
+                    val buffer = ByteArray(8 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_FILE_BYTES) { "La imagen supera el límite de 8 MB." }
+                        target.write(buffer, 0, count)
+                    }
+                }
+            }
+            val image = InputImage.fromFilePath(context, Uri.fromFile(temporary))
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            return try {
+                Tasks.await(recognizer.process(image)).text.take(MAX_EXTRACTED_CHARS)
+            } finally {
+                recognizer.close()
+            }
         } finally {
-            recognizer.close()
+            temporary.delete()
         }
     }
 
