@@ -155,7 +155,7 @@ object OrionCrashDiagnostics {
             "samples", "sample_rate", "segments", "state", "history_messages",
             "tokens", "cancelled", "synth_ms", "pcm_chunks", "completed",
             "tts_ms", "audio_ms_total", "elapsed_ms", "first_token_ms",
-            "timeout_ms", "error_type"
+            "timeout_ms", "error_type", "call_active", "session_valid", "generation_current"
         )
         val allowedStages = setOf(
             "turn_started", "vad_segment_ready", "asr_started", "asr_completed",
