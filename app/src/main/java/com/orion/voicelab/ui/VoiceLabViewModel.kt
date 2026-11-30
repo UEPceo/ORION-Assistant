@@ -3603,7 +3603,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             )
             val diagnosticHistory = OrionCrashDiagnostics.readRecentDiagnostics(appContext, 64 * 1024)
             val diagnosticEvents = diagnosticHistory.lineSequence()
-                .map(OrionCrashDiagnostics::sanitizeDiagnosticExportText)
+                .map { OrionCrashDiagnostics.sanitizeDiagnosticExportText(it) }
                 .filter { line ->
                 line.contains("event=conversation_turn_stage") ||
                     line.contains(" ERROR ") || line.contains(" FATAL ") ||
