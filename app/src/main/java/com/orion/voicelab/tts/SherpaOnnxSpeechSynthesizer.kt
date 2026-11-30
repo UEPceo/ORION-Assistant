@@ -24,7 +24,7 @@ class SherpaOnnxSpeechSynthesizer(
     companion object {
         private const val PCM_CALLBACK_CHUNK_SAMPLES = 4_096
 
-        val SPANISH_VOICES = listOf
+        val SPANISH_VOICES = listOf(
             VoiceProfile(
                 id = "sharvard_f",
                 displayName = "Sharvard · Femenina",
