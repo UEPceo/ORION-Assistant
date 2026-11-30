@@ -62,7 +62,7 @@ class PlanningContractsTest {
         assertTrue(PlanValidator.validate(missing).errors.any { it.contains("inexistente") })
     }
     @Test fun requiresFreshApprovalForExternalWrites() {
-        val plan = OrionPlan("p", "send email", listOf(PlannedStep("send", PlanStepKind.CONNECTOR_WRITE, "Crear borrador", "", PlanRisk.HIGH, connectorId = ConnectorId.GMAIL, connectorOperation = "create_draft")))
+        val plan = OrionPlan("p", "crear rama", listOf(PlannedStep("branch", PlanStepKind.CONNECTOR_WRITE, "Crear rama", "", PlanRisk.HIGH, connectorId = ConnectorId.GITHUB, connectorOperation = "create_branch")))
         val result = runBlocking { PlanExecutionCoordinator().execute(plan, emptySet()) { _, _ -> StepExecution(StepStatus.SUCCEEDED, "sent") } }
         assertEquals(PlanStatus.AWAITING_APPROVAL, result.status)
     }
@@ -104,11 +104,11 @@ class PlanningContractsTest {
     @Test fun idempotencyKeyAloneNeverEnablesAutomaticWriteRetry() {
         val attempts = AtomicInteger(0)
         val writePlan = OrionPlan(
-            "write-idempotent", "send once",
+            "write-idempotent", "publish once",
             listOf(PlannedStep(
                 "send", PlanStepKind.CONNECTOR_WRITE, "Send", "", PlanRisk.HIGH,
-                connectorId = ConnectorId.GMAIL,
-                connectorOperation = "send_message",
+                connectorId = ConnectorId.INSTAGRAM,
+                connectorOperation = "publish",
                 idempotencyKey = "provider-key-123"
             )),
             ExecutionBudget(maxRetriesPerStep = 3)
