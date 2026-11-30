@@ -393,7 +393,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             val modelGuidance = ModelProfilePromptComposer.compose(
                 LanguageModelProfileCatalog.byId(languageModel.profileId) ?: LanguageModelProfileCatalog.profiles.first()
             )
-            val planningGuidance = PlanningPromptComposer.compose(userText)
+            val planningGuidance = PlanningPromptComposer.compose(userText, connectorRuntime.registry)
             val criticalReviewGuidance = CriticalReasoningPromptComposer.compose(userText)
             val fixedPromptChars = baseContext.systemPrompt.length + modelGuidance.length +
                 planningGuidance.length + criticalReviewGuidance.length + creativeContext.length + selfKnowledgeContext.length + masterFileContext.length + 120
