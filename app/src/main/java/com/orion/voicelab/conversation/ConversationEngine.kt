@@ -86,6 +86,8 @@ class ConversationEngine internal constructor(
         private const val BARGE_IN_MIN_RMS = 0.04f
         private const val ECHO_COOLDOWN_MS = 240L
         private const val TTS_TURN_TIMEOUT_MS = 15_000L
+        private const val VERIFICATION_TIMEOUT_MS = 6_000L
+        private const val ASSISTANT_PERSISTENCE_TIMEOUT_MS = 5_000L
     }
 
     interface Callbacks {
@@ -649,8 +651,23 @@ class ConversationEngine internal constructor(
                     draftReply.isBlank() -> ""
                     !shouldVerifyDraft -> draftReply
                     responseVerifier == null -> draftReply
-                    else -> responseVerifier.invoke(userText, draftReply).trim().ifBlank {
-                        "No puedo ofrecer esa respuesta como fiable porque no he podido completar su verificación."
+                    else -> {
+                        // La verificación es auxiliar: nunca debe dejar el turno sin respuesta.
+                        val verification = try {
+                            withTimeoutOrNull(VERIFICATION_TIMEOUT_MS) {
+                                responseVerifier.invoke(userText, draftReply).trim().takeIf { it.isNotBlank() }
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (verification == null) {
+                            callbacks?.onErrorRecorded(
+                                "Verificación: no completada o fallida; se entrega el borrador para evitar bloquear la conversación."
+                            )
+                            draftReply
+                        } else verification
                     }
                 }
                 if (verifiedReply.isNotBlank()) {
@@ -696,7 +713,24 @@ class ConversationEngine internal constructor(
                     )
                     val assistantTurn = session.addAssistantMessage(replyText, initialLatency)
                     callbacks?.onTurnsUpdated(session.turnsSnapshot())
-                    callbacks?.onAssistantTurnCommitted(assistantTurn)
+                    // La persistencia es auxiliar; no debe impedir la respuesta hablada.
+                    try {
+                        val persisted = withTimeoutOrNull(ASSISTANT_PERSISTENCE_TIMEOUT_MS) {
+                            callbacks?.onAssistantTurnCommitted(assistantTurn)
+                            true
+                        } ?: false
+                        if (!persisted) {
+                            callbacks?.onErrorRecorded(
+                                "Persistencia: guardar respuesta superó 5 s; se conserva visible en la sesión."
+                            )
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        callbacks?.onErrorRecorded(
+                            "Persistencia: fallo al guardar; respuesta conservada en sesión."
+                        )
+                    }
                     reportTurnDiagnostic(myGeneration, "assistant_commit_completed", "turn_id=${assistantTurn.id}")
                 } else {
                     reportTurnDiagnostic(myGeneration, "assistant_reply_empty", "llm_text_empty=true")
