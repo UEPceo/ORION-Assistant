@@ -80,6 +80,7 @@ import com.orion.voicelab.llm.ModelMemorySnapshot
 import com.orion.voicelab.llm.LanguageModelProfileCatalog
 import com.orion.voicelab.knowledge.OrionBrainRuntime
 import com.orion.voicelab.knowledge.BrainContext
+import com.orion.voicelab.knowledge.KnowledgeRetrievalPolicy
 import com.orion.voicelab.knowledge.verifyGeneratedAnswer
 import com.orion.voicelab.brain.PlanningPromptComposer
 import com.orion.voicelab.brain.CriticalReasoningPromptComposer
@@ -357,14 +358,20 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 episodicEvidence = episodicEvidence
             )
             latestTurnBrainContext = null
-            val turnBrainContext = withContext(Dispatchers.IO) {
-                try {
-                    brainRuntime.retrieve(userText)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
+            val turnBrainContext = if (KnowledgeRetrievalPolicy.shouldRetrieve(userText)) {
+                withContext(Dispatchers.IO) {
+                    try {
+                        brainRuntime.retrieve(userText)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
                 }
+            } else {
+                // Greetings and exact conversational acknowledgements don't need
+                // knowledge lookup; preserve all other context channels.
+                null
             }
             val creativeSkill = CreativeSkillRouter.route(userText)
             val mediaStatus = when (creativeSkill) {
@@ -408,7 +415,11 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             }
             latestTurnBrainContext = promptBundle?.evidenceContext
             val budgetedBrainPrompt = promptBundle?.prompt
-                ?: "CONOCIMIENTO LOCAL NO DISPONIBLE EN ESTE TURNO: continúa la conversación con el contexto disponible, no afirmes haber consultado fuentes y comunica la limitación solo si afecta a la respuesta."
+                ?: if (KnowledgeRetrievalPolicy.shouldRetrieve(userText)) {
+                    "CONOCIMIENTO LOCAL NO DISPONIBLE EN ESTE TURNO: continúa la conversación con el contexto disponible, no afirmes haber consultado fuentes y comunica la limitación solo si afecta a la respuesta."
+                } else {
+                    ""
+                }
             baseContext.copy(
                 systemPrompt = BrainTurnContextComposer.compose(
                     basePrompt = baseContext.systemPrompt,
