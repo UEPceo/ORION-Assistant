@@ -39,7 +39,7 @@ internal fun FishAudioConfigurationSection(context: Context) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            "La clave se cifra con Android Keystore y no se incluye en informes ni registros. El proveedor usa la voz comunitaria de Mariano Rajoy; el consumo de API puede generar costes según las tarifas de Fish Audio.",
+            "La clave se cifra con Android Keystore y no se incluye en informes ni registros. El proveedor usa la voz comunitaria de Mariano Rajoy y el modelo S2.1 Pro Free, sujeto a las cuotas y límites gratuitos de Fish Audio.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
