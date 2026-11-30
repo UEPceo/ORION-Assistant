@@ -154,7 +154,8 @@ object OrionCrashDiagnostics {
             "audio_ms", "decode_ms", "characters", "turn", "stage",
             "samples", "sample_rate", "segments", "state", "history_messages",
             "tokens", "cancelled", "synth_ms", "pcm_chunks", "completed",
-            "tts_ms", "audio_ms_total"
+            "tts_ms", "audio_ms_total", "elapsed_ms", "first_token_ms",
+            "timeout_ms", "error_type"
         )
         val allowedStages = setOf(
             "turn_started", "vad_segment_ready", "asr_started", "asr_completed",
@@ -163,7 +164,15 @@ object OrionCrashDiagnostics {
             "assistant_text_ready", "assistant_commit_started", "assistant_commit_completed",
             "assistant_reply_empty", "tts_sentence_started", "tts_first_pcm_written",
             "tts_sentence_completed", "tts_no_pcm_output", "tts_pipeline_completed",
-            "tts_pipeline_timeout", "listening_resumed", "turn_failed", "asr_empty_ignored"
+            "tts_pipeline_timeout", "listening_resumed", "turn_failed", "asr_empty_ignored",
+            "llm_context_started", "llm_context_completed", "llm_context_failed",
+            "llm_generation_started", "llm_generation_completed", "llm_stream_fallback_used",
+            "answer_verification_started", "answer_verification_completed",
+            "answer_verification_failed", "answer_verification_fallback",
+            "tts_text_enqueued", "tts_text_enqueue_failed", "tts_text_empty_after_cleanup",
+            "tts_synthesis_failed", "tts_playback_write_failed", "tts_playback_finish_requested",
+            "tts_no_playback_session", "assistant_persistence_timeout",
+            "assistant_persistence_failed", "turn_cancelled"
         )
         return details.replace(';', ' ').split(Regex("\\s+")).mapNotNull { token ->
             val separator = token.indexOf('=')
@@ -176,8 +185,11 @@ object OrionCrashDiagnostics {
                 "session_id", "turn", "moonshine_ms", "silero_vad_ms", "audio_ms",
                 "decode_ms", "characters", "samples", "sample_rate", "segments",
                 "history_messages", "tokens", "synth_ms", "pcm_chunks", "tts_ms",
-                "audio_ms_total" -> value.matches(Regex("\\d{1,12}"))
-                "aec_available", "ns_available", "aec_attached", "ns_attached", "cancelled", "completed", "call_active", "session_valid", "generation_current" ->
+                "audio_ms_total", "elapsed_ms", "first_token_ms", "timeout_ms" ->
+                    value.matches(Regex("\\d{1,12}"))
+                "error_type" -> value.matches(Regex("[A-Za-z0-9_.$]{1,60}"))
+                "aec_available", "ns_available", "aec_attached", "ns_attached",
+                "cancelled", "completed", "call_active", "session_valid", "generation_current" ->
                     value == "true" || value == "false"
                 "stage" -> value in allowedStages
                 else -> false
