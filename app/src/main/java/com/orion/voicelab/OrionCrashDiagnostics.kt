@@ -214,27 +214,21 @@ object OrionCrashDiagnostics {
         component: String,
         error: Throwable
     ) {
-        val safeComponent = component.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
-            .take(40).ifBlank { "voice" }
+        val safeComponent = sanitizeDiagnosticLabel(component, 40)
         val fingerprint = failureFingerprint(error)
-        val causeTypes = generateSequence(error as Throwable?) { it.cause }
-            .take(MAX_CAUSE_DEPTH)
-            .joinToString("->") { it.javaClass.simpleName.ifBlank { "Throwable" }.take(60) }
-        val frames = error.stackTrace.take(MAX_FAILURE_FRAMES).joinToString("\n") { frame ->
-            "${frame.className.take(120)}#${frame.methodName.take(80)}:${frame.lineNumber}"
-        }
+        val safeErrorType = sanitizeDiagnosticLabel(error.javaClass.name, 120)
+        val safeSummary = formatThrowableWithoutMessages(error)
         record(
             context.applicationContext,
             "VOICE_FAILURE",
             "eventId=VF-T${turnId}-${fingerprint.take(10)} turn=$turnId component=$safeComponent " +
-                "errorType=${error.javaClass.name.take(120)} fingerprint=$fingerprint causes=$causeTypes\n" +
-                "stackTop:\n$frames"
+                "errorType=$safeErrorType fingerprint=$fingerprint\n$safeSummary"
         )
     }
 
     /** Labels are identifiers, never free-form diagnostic text. */
     internal fun sanitizeDiagnosticLabel(value: String, maxLength: Int = 60): String =
-        value.takeIf { it.matches(Regex("[A-Za-z0-9_.-]{1,120}")) }
+        value.takeIf { it.matches(Regex("[A-Za-z0-9_.$<>-]{1,120}")) }
             ?.take(maxLength.coerceIn(1, 120))
             ?: "unknown"
 
