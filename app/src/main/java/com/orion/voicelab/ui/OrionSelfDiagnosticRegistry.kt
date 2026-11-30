@@ -244,6 +244,7 @@ object OrionSelfDiagnosticRegistry {
             add("micrófono" to Manifest.permission.RECORD_AUDIO)
             add("llamada directa" to Manifest.permission.CALL_PHONE)
             add("estado telefónico" to Manifest.permission.READ_PHONE_STATE)
+            add("calendario" to Manifest.permission.READ_CALENDAR)
             if (Build.VERSION.SDK_INT >= 33) {
                 add("notificaciones" to Manifest.permission.POST_NOTIFICATIONS)
             }
