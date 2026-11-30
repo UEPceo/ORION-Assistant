@@ -99,16 +99,17 @@ object OrionMasterFile {
         require(bytes.none { it == 0.toByte() }) { "El archivo no parece ser texto UTF-8." }
         val content = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString().trim()
         require(content.isNotBlank()) { "El documento no contiene texto." }
-        require(content.length <= MAX_DOCUMENT_CHARS * 32) { "El documento supera el límite de texto permitido." }
+        require(content.length <= MAX_DOCUMENT_CHARS) { "El Archivo Maestro no puede superar los 7.000 caracteres útiles." }
 
         val directory = File(context.filesDir, DIRECTORY_NAME)
         require(directory.exists() || directory.mkdirs()) { "No se pudo preparar el almacenamiento privado de ORION." }
         val destination = File(directory, FILE_NAME)
         val temporary = File(directory, "$FILE_NAME.import.tmp")
         temporary.writeText(content, Charsets.UTF_8)
-        if (!temporary.renameTo(destination)) {
+        try {
+            temporary.copyTo(destination, overwrite = true)
+        } finally {
             temporary.delete()
-            error("No se pudo guardar el Archivo Maestro importado.")
         }
         "Archivo Maestro importado correctamente (1 caracteres)."
     }
