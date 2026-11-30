@@ -74,6 +74,29 @@ class SupervisedImprovementPlannerTest {
         assertEquals("capability:regression-suite", result.single().id)
     }
 
+
+    @Test
+    fun plannerRedactsCredentialPatternsFromDiagnosticEvidenceAndTasks() {
+        val secret = "social_session_token_abcdefghijklmnopqrstuvwxyz012345"
+        val finding = DiagnosticFinding(
+            id = "secret-event",
+            module = "SOCIAL",
+            summary = "Provider failed sessionToken=$secret",
+            evidence = "eventId=OR-1 sessionToken=$secret",
+            severity = ImprovementPriority.HIGH,
+            confirmedByLog = true
+        )
+        val proposal = SupervisedImprovementPlanner.propose(
+            evaluation = CapabilityEvaluator.evaluate(emptyMap()),
+            diagnosticFindings = listOf(finding)
+        ).single { it.id == "diagnostic:secret-event" }
+
+        assertFalse(proposal.title.contains(secret))
+        assertFalse(proposal.evidence.contains(secret))
+        assertFalse(proposal.recommendedTask.contains(secret))
+        assertTrue(proposal.evidence.contains("[REDACTED]"))
+    }
+
     @Test
     fun plannerDoesNotInventFindingsWithoutEvidence() {
         val result = SupervisedImprovementPlanner.propose(
