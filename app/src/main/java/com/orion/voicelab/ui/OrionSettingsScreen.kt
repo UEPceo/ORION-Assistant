@@ -96,7 +96,6 @@ import com.orion.voicelab.creative.ComfyUiWorkflowTemplate
 import com.orion.voicelab.creative.MediaGenerationRequest
 import com.orion.voicelab.knowledge.NeuralEmbeddingModelManager
 import com.orion.voicelab.knowledge.OnnxMultilingualEmbeddingEncoder
-import com.orion.voicelab.identity.OrionMasterFile
 
 @Composable
 fun OrionSettingsScreen(
@@ -159,22 +158,6 @@ fun OrionSettingsScreen(
     var tone by remember(identity.tone) { mutableStateOf(identity.tone) }
     var formality by remember(identity.formality) { mutableStateOf(identity.formality) }
     var advancedSettingsExpanded by remember { mutableStateOf(false) }
-    var masterFileStatus by remember { mutableStateOf("ORION consulta el Archivo Maestro interno. También puedes importar tu propio documento Markdown o TXT.") }
-    val masterFilePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    OrionMasterFile.importSelectedDocument(context, uri)
-                }
-                masterFileStatus = result.fold(
-                    onSuccess = { it },
-                    onFailure = { "No se pudo importar el Archivo Maestro: ${it.message ?: it.javaClass.simpleName}" }
-                )
-            }
-        }
-    }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -183,23 +166,6 @@ fun OrionSettingsScreen(
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
             Text("Ajustes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        }
-
-        SettingsSection(
-            title = "Archivo Maestro",
-            subtitle = "Permite que ORION consulte el documento que selecciones. Android no concede acceso global al almacenamiento."
-        ) {
-            Button(
-                onClick = { masterFilePicker.launch(arrayOf("text/markdown", "text/plain", "application/octet-stream")) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Importar Archivo Maestro (.md / .txt · máximo 7.000 caracteres)")
-            }
-            Text(
-                masterFileStatus,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
 
         SettingsSection(title = "Voz", subtitle = "") {
