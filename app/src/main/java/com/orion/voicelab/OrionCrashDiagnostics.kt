@@ -189,7 +189,7 @@ object OrionCrashDiagnostics {
     fun recordBreadcrumb(context: Context, component: String, event: String, message: String = "") { record(context.applicationContext, "TRACE", "component=$component event=$event message=$message") }
     fun newTraceId(prefix: String = "TR"): String = prefix + "-" + System.currentTimeMillis().toString(36) + "-" + UUID.randomUUID().toString().take(6)
     /** Returns a bounded tail of the private diagnostic log for local self-diagnosis. */
-    fun readRecentDiagnostics(context: Context, maxChars: Int = 6_000): String {
+    fun readRecentDiagnostics(context: Context, maxChars: Int = 24_000): String {
         if (maxChars <= 0) return ""
         return runCatching {
             val dir = context.applicationContext.filesDir
@@ -228,7 +228,7 @@ object OrionCrashDiagnostics {
                     val maxMb = runtime.maxMemory() / (1024L * 1024L)
                     val nativeMb = Debug.getNativeHeapAllocatedSize() / (1024L * 1024L)
                     appendLine("memory: javaUsed=${usedMb}MB javaMax=${maxMb}MB nativeHeap=${nativeMb}MB")
-                    error?.let { appendLine(it.stackTraceToString()) }
+                    error?.let { appendLine(it.stackTraceToString().take(16_000)) }
                 })
                 if (file.length() > MAX_LOG_BYTES) {
                     val tail = file.readText().takeLast((MAX_LOG_BYTES / 2).toInt())
