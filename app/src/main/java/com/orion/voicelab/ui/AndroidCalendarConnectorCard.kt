@@ -103,6 +103,11 @@ fun AndroidCalendarConnectorCard() {
         ) {
             Text("Calendario", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
+                "LECTURA CON PERMISO · ALTA: PREPARACIÓN UI",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
                 "Consulta los próximos 14 días solo después de conceder permiso de lectura. Para crear eventos, ORION abre tu calendario y tú revisas y guardas; no modifica ni elimina eventos existentes.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
