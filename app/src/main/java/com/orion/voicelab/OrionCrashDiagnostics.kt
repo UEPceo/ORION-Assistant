@@ -158,7 +158,9 @@ object OrionCrashDiagnostics {
             "timeout_ms", "error_type", "call_active", "session_valid", "generation_current"
         )
         val allowedStages = setOf(
-            "turn_started", "vad_segment_ready", "asr_started", "asr_completed",
+            "turn_started", "vad_segment_ready", "asr_started", "asr_completed", "asr_failed",
+            "audio_capture_started", "audio_capture_failed", "audio_capture_stopped",
+            "audio_capture_start_rejected",
             "user_turn_commit_started", "user_turn_commit_completed", "llm_started",
             "llm_completed", "llm_generation_cancelled", "llm_output_empty", "voice_barge_in",
             "assistant_text_ready", "assistant_commit_started", "assistant_commit_completed",
@@ -166,7 +168,8 @@ object OrionCrashDiagnostics {
             "tts_sentence_completed", "tts_no_pcm_output", "tts_pipeline_completed",
             "tts_pipeline_timeout", "listening_resumed", "turn_failed", "asr_empty_ignored",
             "llm_context_started", "llm_context_completed", "llm_context_failed",
-            "llm_generation_started", "llm_generation_completed", "llm_stream_fallback_used",
+            "llm_generation_started", "llm_generation_completed", "llm_generation_failed",
+            "llm_stream_fallback_used",
             "answer_verification_started", "answer_verification_completed",
             "answer_verification_failed", "answer_verification_fallback",
             "tts_text_enqueued", "tts_text_enqueue_failed", "tts_text_empty_after_cleanup",
