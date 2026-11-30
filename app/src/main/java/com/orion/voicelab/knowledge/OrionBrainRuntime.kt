@@ -20,7 +20,8 @@ class OrionBrainRuntime(
     val offlinePackInstaller = BundledKnowledgePackInstaller(context, ingestion, localCorpus)
 
     suspend fun retrieve(queryText: String, jurisdiction: String? = null): BrainContext {
-        offlinePackInstaller.installIfNeeded()
+        // Corpus installation is warmed in the background when the app starts.
+        // Never install all bundled packs on the latency-critical conversation path.
         val query = BrainQueryRouter.route(queryText, jurisdiction)
         return retrieval.retrieve(query)
     }
