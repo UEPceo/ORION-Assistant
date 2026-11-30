@@ -128,6 +128,7 @@ class ConversationEngine internal constructor(
     private val turnGeneration = AtomicLong(0L)
     private val _state = MutableStateFlow(ConversationState.IDLE)
     val state: StateFlow<ConversationState> = _state.asStateFlow()
+    private val playbackWasActive = AtomicBoolean(false)
 
     @Volatile
     private var vad: VoiceActivityDetector? = null
@@ -149,6 +150,10 @@ class ConversationEngine internal constructor(
     init {
         playbackEngine.setPlaybackStateListener { playing ->
             updateAudioHardware { it.copy(isPlaying = playing) }
+            if (playbackWasActive.getAndSet(playing) != playing) {
+                val stage = if (playing) "audio_playback_started" else "audio_playback_stopped"
+                reportTurnDiagnostic(turnGeneration.get(), stage)
+            }
         }
         playbackEngine.setPlaybackLevelListener { level ->
             callbacks?.onPlaybackAudioLevel(level)
@@ -521,6 +526,7 @@ class ConversationEngine internal constructor(
                     var pcmChunksWritten = 0
                     for (sentence in sentenceChannel) {
                         reportTurnDiagnostic(myGeneration, "tts_sentence_started", "characters=${sentence.length}")
+                        reportTurnDiagnostic(myGeneration, "tts_synthesis_started")
                         if (!callActive.get() ||
                             callSessionEpoch.get() != sessionEpoch ||
                             turnGeneration.get() != myGeneration ||
@@ -541,8 +547,12 @@ class ConversationEngine internal constructor(
                                         if (!sessionBegun) {
                                             playbackEngine.beginSession(sr)
                                             sessionBegun = true
+                                            reportTurnDiagnostic(myGeneration, "tts_audio_session_started", "sample_rate=$sr")
                                         }
                                         val wrote = playbackEngine.writeSamples(pcmChunk, sr)
+                                        if (!wrote) {
+                                            reportTurnDiagnostic(myGeneration, "tts_pcm_write_rejected", "sample_rate=$sr")
+                                        }
                                         if (wrote) pcmChunksWritten++
                                         if (wrote && firstAudioStartMs < 0L) {
                                             reportTurnDiagnostic(myGeneration, "tts_first_pcm_written", "sample_rate=$sr;chunks=$pcmChunksWritten")
