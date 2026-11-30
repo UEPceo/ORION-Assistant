@@ -3,6 +3,7 @@ package com.orion.voicelab.conversation
 import android.content.res.AssetManager
 import android.os.SystemClock
 import com.orion.voicelab.asr.SpeechRecognitionEngine
+import com.orion.voicelab.asr.AsrRecognitionResult
 import com.orion.voicelab.audio.AudioCaptureCapabilities
 import com.orion.voicelab.audio.AudioOutputSink
 import com.orion.voicelab.audio.AudioPlaybackEngine
@@ -441,6 +442,20 @@ class ConversationEngine internal constructor(
         }
     }
 
+    /** Sends typed text through the same memory, reasoning, persistence and speech pipeline. */
+    fun submitTextTurn(text: String): Boolean {
+        val clean = text.trim()
+        if (clean.isBlank() || !callActive.get()) return false
+        if (_state.value != ConversationState.LISTENING && _state.value != ConversationState.INTERRUPTED) return false
+        startTurnPipeline(
+            samples = FloatArray(0),
+            speechEndedMs = clockMs(),
+            sessionEpoch = callSessionEpoch.get(),
+            presetText = clean
+        )
+        return turnInFlight.get()
+    }
+
     fun interruptSpeaking() {
         if (!callActive.get()) return
         interruptInternal(fromVoiceBargeIn = false)
@@ -487,24 +502,29 @@ class ConversationEngine internal constructor(
     private fun startTurnPipeline(
         samples: FloatArray,
         speechEndedMs: Long,
-        sessionEpoch: Long
+        sessionEpoch: Long,
+        presetText: String? = null
     ) {
         if (!turnInFlight.compareAndSet(false, true)) return
         val myGeneration = turnGeneration.incrementAndGet()
         reportTurnDiagnostic(myGeneration, "turn_started", "samples=${samples.size};sample_rate=$sampleRate")
         activeTurnJob?.cancel()
-        updateState(ConversationState.PROCESSING, "Transcribiendo tu voz…")
+        updateState(ConversationState.PROCESSING, if (presetText == null) "Transcribiendo tu voz…" else "Procesando tu mensaje…")
 
         activeTurnJob = scope.launch {
             try {
-                reportTurnDiagnostic(myGeneration, "asr_started", "samples=${samples.size}")
-                val asrResult = try {
-                    speechRecognizer.transcribe(samples, sampleRate)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    reportTurnDiagnostic(myGeneration, "asr_failed", "error_type=${error.javaClass.simpleName.take(60)}")
-                    throw error
+                val asrResult = if (presetText != null) {
+                    AsrRecognitionResult(text = presetText, audioMs = 0L, decodeMs = 0L)
+                } else {
+                    reportTurnDiagnostic(myGeneration, "asr_started", "samples=${samples.size}")
+                    try {
+                        speechRecognizer.transcribe(samples, sampleRate)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        reportTurnDiagnostic(myGeneration, "asr_failed", "error_type=${error.javaClass.simpleName.take(60)}")
+                        throw error
+                    }
                 }
                 reportTurnDiagnostic(myGeneration, "asr_completed", "characters=${asrResult.text.length};audio_ms=${asrResult.audioMs};decode_ms=${asrResult.decodeMs}")
                 if (!callActive.get() ||
