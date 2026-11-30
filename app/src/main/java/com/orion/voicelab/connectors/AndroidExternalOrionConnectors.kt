@@ -19,7 +19,8 @@ class GoogleMapsOrionConnector(private val context: Context) : OrionConnector {
         "Google Maps",
         "Buscar lugares y abrir navegación mediante intents de Android.",
         setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ),
-        true
+        true,
+        operations = setOf("search_place", "navigate")
     )
 
     override suspend fun connectionState() = ConnectorConnectionState.CONNECTED
@@ -50,7 +51,8 @@ class PescaIAOrionConnector : OrionConnector {
         "PescaIA Surfcasting",
         "Consulta contenido público e interactúa con controles de la sesión web activa de PescaIA.",
         setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ, ConnectorCapability.CREATE, ConnectorCapability.UPDATE),
-        true
+        true,
+        operations = setOf("search_public", "inspect", "click", "fill", "select", "submit", "scroll")
     )
 
     override suspend fun connectionState() = ConnectorConnectionState.CONNECTED
