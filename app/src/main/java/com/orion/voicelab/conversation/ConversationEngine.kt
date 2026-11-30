@@ -894,14 +894,18 @@ class ConversationEngine internal constructor(
             } catch (e: CancellationException) {
                 reportTurnDiagnostic(myGeneration, "turn_cancelled", "call_active=${callActive.get()};session_valid=${callSessionEpoch.get() == sessionEpoch};generation_current=${turnGeneration.get() == myGeneration}")
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Preserve process-level handling for VM exhaustion/death; capture other
+                // runtime Errors (including native linkage failures) at the turn boundary.
+                if (e is VirtualMachineError || e is ThreadDeath) throw e
                 if (callActive.get() &&
                     callSessionEpoch.get() == sessionEpoch &&
                     turnGeneration.get() == myGeneration
                 ) {
                     callbacks?.onStreamingText("")
-                    val msg = "Error en turno de conversación: ${e.message ?: "error desconocido"}"
-                    reportTurnDiagnostic(myGeneration, "turn_failed", "error_type=${e.javaClass.simpleName.take(80)}")
+                    val errorType = e.javaClass.simpleName.take(60).ifBlank { "RuntimeFailure" }
+                    val msg = "Error en turno de conversación ($errorType)"
+                    reportTurnDiagnostic(myGeneration, "turn_failed", "error_type=$errorType")
                     callbacks?.onTurnFailure(myGeneration, "conversation", e)
                     callbacks?.onErrorRecorded(msg)
                     updateState(ConversationState.ERROR, msg)
