@@ -189,7 +189,15 @@ object SupervisedImprovementPlanner {
             ImprovementEvidenceKind.CAPABILITY_GAP to 2,
             ImprovementEvidenceKind.HEURISTIC_DIAGNOSTIC to 3
         )
+        val physicalAndCiCriteria = listOf(
+            "CI: prueba unitaria/Robolectric para el caso nominal y al menos un fallo/límite; Unit/Robolectric, R8/JNI y APK debug verdes en el SHA exacto.",
+            "Dispositivo: Galaxy A17 (SM-A176B) u otro objetivo identificado; registrar modelo, Android, versión de ORION, SHA, pasos y resultado. Si no aplica hardware, justificarlo expresamente y no etiquetar como verificado en dispositivo.",
+            "Evidencia: separar implementación/código, resultado CI, verificación física y señales heurísticas; no convertir una hipótesis en un hecho."
+        )
         return proposals.distinctBy { it.id }
+            .map { proposal ->
+                proposal.copy(acceptanceCriteria = (proposal.acceptanceCriteria + physicalAndCiCriteria).distinct())
+            }
             .sortedWith(
                 compareBy<SupervisedImprovementProposal> { it.priority.ordinal }
                     .thenBy { evidenceRank[it.evidenceKind] ?: Int.MAX_VALUE }
