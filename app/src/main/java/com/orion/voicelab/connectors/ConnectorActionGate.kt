@@ -36,6 +36,27 @@ object ConnectorActionGate {
         ConnectorId.VERCEL to setOf("list_projects", "get_project_metadata", "list_deployments", "get_deployment_metadata")
     )
 
+    private val externalSideEffectOperationsByConnector = mapOf(
+        ConnectorId.INSTAGRAM to setOf("publish"),
+        ConnectorId.TIKTOK to setOf("publish"),
+        ConnectorId.YOUTUBE to setOf("publish"),
+        ConnectorId.FACEBOOK to setOf("publish")
+    )
+
+    private val destructiveOperationsByConnector = mapOf(
+        ConnectorId.INSTAGRAM to setOf("disconnect_account"),
+        ConnectorId.TIKTOK to setOf("disconnect_account"),
+        ConnectorId.YOUTUBE to setOf("disconnect_account"),
+        ConnectorId.FACEBOOK to setOf("disconnect_account")
+    )
+
+    /** Exact operation allowlist used by providers and capability-catalog CI checks. */
+    fun knownOperations(connectorId: ConnectorId): Set<String> =
+        readOnlyOperationsByConnector[connectorId].orEmpty() +
+            writeOperationsByConnector[connectorId].orEmpty() +
+            externalSideEffectOperationsByConnector[connectorId].orEmpty() +
+            destructiveOperationsByConnector[connectorId].orEmpty()
+
     fun evaluate(
         action: ConnectorAction,
         userRequestedExactAction: Boolean,
@@ -76,12 +97,17 @@ object ConnectorActionGate {
                     ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
                 } else ConnectorAuthorizationDecision.DENY
             }
-            ConnectorRisk.EXTERNAL_SIDE_EFFECT,
+            ConnectorRisk.EXTERNAL_SIDE_EFFECT -> {
+                val operation = action.operation.trim().lowercase()
+                val isAllowed = operation in externalSideEffectOperationsByConnector[action.connectorId].orEmpty() ||
+                    (action.connectorId == ConnectorId.PESCAIA && operation in writeOperationsByConnector[ConnectorId.PESCAIA].orEmpty())
+                if (isAllowed) ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
+                else ConnectorAuthorizationDecision.DENY
+            }
             ConnectorRisk.DESTRUCTIVE -> {
-                if (action.connectorId == ConnectorId.PESCAIA &&
-                    action.operation.trim().lowercase() !in writeOperationsByConnector[ConnectorId.PESCAIA].orEmpty()
-                ) ConnectorAuthorizationDecision.DENY
-                else ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
+                if (action.operation.trim().lowercase() in destructiveOperationsByConnector[action.connectorId].orEmpty()) {
+                    ConnectorAuthorizationDecision.REQUIRE_CONFIRMATION
+                } else ConnectorAuthorizationDecision.DENY
             }
         }
     }
