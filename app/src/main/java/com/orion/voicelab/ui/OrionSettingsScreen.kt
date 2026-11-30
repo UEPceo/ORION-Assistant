@@ -183,7 +183,7 @@ fun OrionSettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(voice.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            if (voice.id == "rajoy_style") {
+                            if (voice.id == "rajoy_style" || voice.id == "fish_mariano_rajoy") {
                                 Text(
                                     voice.description,
                                     style = MaterialTheme.typography.bodySmall,
