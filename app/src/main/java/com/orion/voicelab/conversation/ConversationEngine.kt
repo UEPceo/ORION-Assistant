@@ -475,6 +475,7 @@ class ConversationEngine internal constructor(
 
                 val userText = asrResult.text.trim()
                 if (userText.isBlank() || userText.none { it.isLetterOrDigit() }) {
+                    reportTurnDiagnostic(myGeneration, "asr_empty_ignored", "characters=0")
                     updateState(ConversationState.LISTENING, "En llamada · Escuchando en español…")
                     return@launch
                 }

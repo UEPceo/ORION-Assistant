@@ -158,7 +158,7 @@ object OrionCrashDiagnostics {
             "assistant_commit_completed", "assistant_reply_empty", "tts_sentence_started",
             "tts_first_pcm_written", "tts_sentence_completed", "tts_no_pcm_output",
             "tts_pipeline_completed", "tts_pipeline_timeout", "listening_resumed",
-            "turn_failed"
+            "turn_failed", "asr_empty_ignored"
         )
         return details.replace(';', ' ').split(Regex("\\s+")).mapNotNull { token ->
             val separator = token.indexOf('=')

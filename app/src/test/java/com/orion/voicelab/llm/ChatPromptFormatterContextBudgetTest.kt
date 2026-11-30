@@ -23,11 +23,28 @@ class ChatPromptFormatterContextBudgetTest {
         assertFalse(prompt.contains("OLD_MARKER"))
     }
 
-    @Test fun refusesToSilentlyTruncateAnOversizedSystemPrompt() {
-        val oversized = "system ".repeat(2_000)
-        assertTrue(runCatching {
-            ChatPromptFormatter.formatChatMl(oversized, emptyList(), maxContextTokens = 512)
-        }.isFailure)
+    @Test fun trimsOversizedSystemPromptButKeepsItsBeginningAndCurrentUserTurn() {
+        val oversized = "CORE_IDENTITY " + "system instructions ".repeat(2_000)
+        val latest = ChatMessage(ChatRole.USER, "LATEST_REQUEST_INTACT")
+        val prompt = ChatPromptFormatter.formatChatMl(oversized, listOf(latest), maxContextTokens = 512)
+        assertTrue(prompt.length <= ContextWindowBudgetPolicy.promptChars(512))
+        assertTrue(prompt.contains("CORE_IDENTITY"))
+        assertTrue(prompt.contains("LATEST_REQUEST_INTACT"))
+        assertTrue(prompt.contains("Se ha reducido el contexto complementario"))
+    }
+
+    @Test fun dropsOldHistoryBeforeReducingTheLatestUserMessageWhenSystemPromptIsLarge() {
+        val system = "CORE " + "guidance ".repeat(800)
+        val history = listOf(
+            ChatMessage(ChatRole.USER, "OLD_HISTORY_MARKER " + "x".repeat(900)),
+            ChatMessage(ChatRole.ASSISTANT, "OLD_ASSISTANT_MARKER " + "y".repeat(900)),
+            ChatMessage(ChatRole.USER, "CURRENT_REQUEST_INTACT")
+        )
+        val prompt = ChatPromptFormatter.formatChatMl(system, history, maxContextTokens = 1024)
+        assertTrue(prompt.length <= ContextWindowBudgetPolicy.promptChars(1024))
+        assertTrue(prompt.contains("CURRENT_REQUEST_INTACT"))
+        assertFalse(prompt.contains("OLD_HISTORY_MARKER"))
+        assertFalse(prompt.contains("OLD_ASSISTANT_MARKER"))
     }
 
     @Test fun refusesToTruncateAnOversizedCurrentUserMessage() {
