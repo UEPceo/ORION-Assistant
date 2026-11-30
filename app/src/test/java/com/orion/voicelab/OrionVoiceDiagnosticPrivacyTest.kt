@@ -47,6 +47,31 @@ class OrionVoiceDiagnosticPrivacyTest {
         assertEquals("source=VOICE_RECOGNITION decode_ms=12 audio_ms=250", safe)
     }
     @Test
+    fun allowsDetailedPipelineStagesAndOnlySafeMetadata() {
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn=4 stage=llm_generation_completed elapsed_ms=1200 first_token_ms=340 " +
+                "tokens=28 characters=96 error_type=IllegalStateException transcript=private"
+        )
+        assertEquals(
+            "turn=4 stage=llm_generation_completed elapsed_ms=1200 first_token_ms=340 " +
+                "tokens=28 characters=96 error_type=IllegalStateException",
+            safe
+        )
+    }
+
+    @Test
+    fun rejectsUnsafeDiagnosticFailureLabelsAndUnknownStages() {
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn=4 stage=turn_cancelled call_active=false session_valid=true " +
+                "generation_current=false error_type=private_user_text"
+        )
+        assertEquals(
+            "turn=4 stage=turn_cancelled call_active=false session_valid=true generation_current=false",
+            safe
+        )
+    }
+
+    @Test
     fun allowsCorrelatedConversationStagesWithoutPersistingTranscriptOrErrorText() {
         assertEquals(
             "conversation_turn_stage",
