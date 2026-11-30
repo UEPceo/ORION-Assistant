@@ -129,6 +129,7 @@ class ConversationEngine internal constructor(
     private val _state = MutableStateFlow(ConversationState.IDLE)
     val state: StateFlow<ConversationState> = _state.asStateFlow()
     private val playbackWasActive = AtomicBoolean(false)
+    private val playbackTurnId = AtomicLong(0L)
 
     @Volatile
     private var vad: VoiceActivityDetector? = null
@@ -152,7 +153,9 @@ class ConversationEngine internal constructor(
             updateAudioHardware { it.copy(isPlaying = playing) }
             if (playbackWasActive.getAndSet(playing) != playing) {
                 val stage = if (playing) "audio_playback_started" else "audio_playback_stopped"
-                reportTurnDiagnostic(turnGeneration.get(), stage)
+                val diagnosticTurnId = playbackTurnId.get().takeIf { it > 0L } ?: turnGeneration.get()
+                reportTurnDiagnostic(diagnosticTurnId, stage)
+                if (!playing) playbackTurnId.set(0L)
             }
         }
         playbackEngine.setPlaybackLevelListener { level ->
@@ -556,6 +559,7 @@ class ConversationEngine internal constructor(
                                 } else {
                                     try {
                                         if (!sessionBegun) {
+                                            playbackTurnId.set(myGeneration)
                                             playbackEngine.beginSession(sr)
                                             sessionBegun = true
                                             reportTurnDiagnostic(myGeneration, "tts_audio_session_started", "sample_rate=$sr")
