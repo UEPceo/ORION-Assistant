@@ -105,6 +105,7 @@ class ConnectorVoiceIntentRouterTest {
         val routed = ConnectorVoiceIntentRouter.route("Navega a Google Maps hacia Zahara de los Atunes a pie")
         assertEquals(ConnectorId.GOOGLE_MAPS, routed?.action?.connectorId)
         assertEquals("navigate", routed?.action?.operation)
+        assertEquals(ConnectorRisk.EXTERNAL_SIDE_EFFECT, routed?.action?.risk)
         assertEquals("walking", routed?.action?.arguments?.get("mode"))
         assertEquals("Zahara de los Atunes", routed?.action?.arguments?.get("destination"))
     }
