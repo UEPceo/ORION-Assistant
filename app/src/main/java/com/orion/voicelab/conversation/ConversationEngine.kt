@@ -825,6 +825,9 @@ class ConversationEngine internal constructor(
                     ttsConsumer.await()
                     true
                 } ?: false
+                // If playback never entered the active state, do not let a failed or
+                // empty audio session retain this turn's correlation ID for later callbacks.
+                if (!playbackWasActive.get()) playbackTurnId.compareAndSet(myGeneration, 0L)
                 val ttsPipelineStage = when {
                     !ttsCompleted -> "tts_pipeline_timeout"
                     playbackFailureReported.get() -> "tts_pipeline_degraded"
