@@ -459,7 +459,7 @@ class ConversationEngine internal constructor(
         reportTurnDiagnostic(
             turnGeneration.get(),
             "interrupt_requested",
-            "source=" + if (fromVoiceBargeIn) "voice" else "manual"
+            "interrupt_source=" + if (fromVoiceBargeIn) "voice" else "manual"
         )
         turnGeneration.incrementAndGet()
         turnInFlight.set(false)
