@@ -8,6 +8,7 @@ object ToolCapabilityCatalog {
   ToolCapability("github","GitHub",emptySet(),ToolRisk.EXTERNAL_SIDE_EFFECT,ToolAvailability.NOT_IMPLEMENTED,"No se anuncian operaciones hasta sincronizar con el provider GitHub registrado."),
   ToolCapability("google-maps","Google Maps",emptySet(),ToolRisk.EXTERNAL_SIDE_EFFECT,ToolAvailability.NOT_IMPLEMENTED,"No se anuncian operaciones hasta sincronizar con el provider Maps registrado."),
   ToolCapability("pescaia","PescaIA Surfcasting",emptySet(),ToolRisk.EXTERNAL_SIDE_EFFECT,ToolAvailability.NOT_IMPLEMENTED,"No se anuncian operaciones hasta sincronizar con el provider PescaIA registrado."),
+  ToolCapability("social-publishing","Publicación en redes",emptySet(),ToolRisk.EXTERNAL_SIDE_EFFECT,ToolAvailability.NOT_IMPLEMENTED,"No se anuncian operaciones hasta sincronizar con los providers sociales registrados."),
   ToolCapability("calendar","Calendario Android",setOf("read_events"),ToolRisk.READ_ONLY,ToolAvailability.PARTIAL,"La agenda se consulta con permiso explícito. El alta solo se prepara desde la UI mediante ACTION_INSERT para revisión del usuario; no existe create_event invocable por el planificador."),
   ToolCapability("local-files","Archivos locales",setOf("read","create_draft"),ToolRisk.REVERSIBLE_WRITE,ToolAvailability.REQUIRES_CONFIGURATION,"Falta flujo general de documentos con selector y permisos."),
   ToolCapability("code-sandbox","Entorno de programación aislado",setOf("inspect","edit","build","test"),ToolRisk.REVERSIBLE_WRITE,ToolAvailability.NOT_IMPLEMENTED,"No hay sandbox de ejecución integrado en Android."),
@@ -20,34 +21,43 @@ object ToolCapabilityCatalog {
  /** Reconciles connector-facing tools with the live provider registry. Missing providers expose no operations. */
  fun synchronizedWith(registry: com.orion.voicelab.connectors.ConnectorRegistry): List<ToolCapability> =
   tools.map { capability ->
-   val connectorId = when (capability.id) {
-    "gmail" -> com.orion.voicelab.connectors.ConnectorId.GMAIL
-    "github" -> com.orion.voicelab.connectors.ConnectorId.GITHUB
-    "google-maps" -> com.orion.voicelab.connectors.ConnectorId.GOOGLE_MAPS
-    "pescaia" -> com.orion.voicelab.connectors.ConnectorId.PESCAIA
-    else -> null
+   val connectorIds = when (capability.id) {
+    "gmail" -> listOf(com.orion.voicelab.connectors.ConnectorId.GMAIL)
+    "github" -> listOf(com.orion.voicelab.connectors.ConnectorId.GITHUB)
+    "google-maps" -> listOf(com.orion.voicelab.connectors.ConnectorId.GOOGLE_MAPS)
+    "pescaia" -> listOf(com.orion.voicelab.connectors.ConnectorId.PESCAIA)
+    "social-publishing" -> listOf(
+     com.orion.voicelab.connectors.ConnectorId.INSTAGRAM,
+     com.orion.voicelab.connectors.ConnectorId.TIKTOK,
+     com.orion.voicelab.connectors.ConnectorId.YOUTUBE,
+     com.orion.voicelab.connectors.ConnectorId.FACEBOOK
+    )
+    else -> emptyList()
    }
-   if (connectorId == null) capability
+   if (connectorIds.isEmpty()) capability
    else {
-    val provider = registry.get(connectorId)?.descriptor
-    if (provider == null || !provider.isImplemented) {
-     capability.copy(
-      operations = emptySet(),
-      availability = ToolAvailability.NOT_IMPLEMENTED,
-      limitation = "No hay un proveedor registrado y ejecutable en esta sesión."
-     )
-    } else {
-     val registeredOperations = provider.operations.intersect(
-      com.orion.voicelab.connectors.ConnectorActionGate.knownOperations(connectorId)
-     )
-     capability.copy(
-      operations = registeredOperations,
-      availability = if (registeredOperations.isEmpty()) ToolAvailability.NOT_IMPLEMENTED else ToolAvailability.PARTIAL,
-      limitation = provider.description + " Operaciones registradas: " +
-       registeredOperations.sorted().joinToString(", ").ifBlank { "ninguna" } +
-       if (registeredOperations.size != provider.operations.size) " (se han excluido operaciones sin autorización explícita)." else ""
-     )
-    }
+    val providers = connectorIds.mapNotNull { id -> registry.get(id)?.descriptor }
+     .filter { it.isImplemented }
+    val providerOperations = providers.flatMap { descriptor ->
+     val id = descriptor.id
+     descriptor.operations.intersect(com.orion.voicelab.connectors.ConnectorActionGate.knownOperations(id))
+    }.toSet()
+    val missingProviders = connectorIds.size - providers.size
+    val allDeclaredOperations = providers.flatMap { it.operations }.toSet()
+    capability.copy(
+     operations = providerOperations,
+     availability = when {
+      providers.isEmpty() || providerOperations.isEmpty() -> ToolAvailability.NOT_IMPLEMENTED
+      missingProviders > 0 || providerOperations.size != allDeclaredOperations.size -> ToolAvailability.PARTIAL
+      else -> ToolAvailability.PARTIAL
+     },
+     limitation = providers.joinToString(" · ") { it.description } +
+      " Operaciones registradas y autorizadas: " +
+      providerOperations.sorted().joinToString(", ").ifBlank { "ninguna" } +
+      if (missingProviders > 0 || providerOperations.size != allDeclaredOperations.size) {
+       " (algunos providers u operaciones no están registrados/autorizados)."
+      } else ""
+    )
    }
   }
 
