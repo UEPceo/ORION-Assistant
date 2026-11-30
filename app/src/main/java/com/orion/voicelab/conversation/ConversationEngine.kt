@@ -92,6 +92,7 @@ class ConversationEngine internal constructor(
         fun onStateChanged(state: ConversationState, statusText: String)
         fun onSpeechDetectedChanged(detected: Boolean)
         fun onAudioLevel(level: Float)
+        fun onPlaybackAudioLevel(level: Float) {}
         fun onTurnsUpdated(turns: List<ConversationTurn>)
         suspend fun onUserTurnCommitted(turn: ConversationTurn) {}
         suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {}
@@ -143,6 +144,9 @@ class ConversationEngine internal constructor(
     init {
         playbackEngine.setPlaybackStateListener { playing ->
             updateAudioHardware { it.copy(isPlaying = playing) }
+        }
+        playbackEngine.setPlaybackLevelListener { level ->
+            callbacks?.onPlaybackAudioLevel(level)
         }
     }
 
