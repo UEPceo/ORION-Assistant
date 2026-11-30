@@ -31,7 +31,7 @@ class ChatAttachmentReaderTest {
         val context = attachment.toPromptContext()
         assertTrue(context.contains("photo.jpg"))
         assertTrue(context.contains("no tiene visión"))
-        assertFalse(context.contains("Contenido extraído"))
+        assertFalse(context.contains("lectura/OCR"))
     }
 
     @Test
