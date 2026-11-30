@@ -27,7 +27,7 @@ object ConnectorActionGate {
             "list_repositories", "list_issues", "get_issue",
             "list_commits", "list_workflow_runs", "list_files", "get_file"
         ),
-        ConnectorId.GOOGLE_MAPS to setOf("search_place", "navigate"),
+        ConnectorId.GOOGLE_MAPS to setOf("search_place"),
         ConnectorId.PESCAIA to setOf("search_public", "inspect", "scroll"),
         ConnectorId.INSTAGRAM to setOf("list_accounts", "get_publish_status"),
         ConnectorId.TIKTOK to setOf("list_accounts", "get_publish_status"),
@@ -37,6 +37,7 @@ object ConnectorActionGate {
     )
 
     private val externalSideEffectOperationsByConnector = mapOf(
+        ConnectorId.GOOGLE_MAPS to setOf("navigate"),
         ConnectorId.INSTAGRAM to setOf("publish"),
         ConnectorId.TIKTOK to setOf("publish"),
         ConnectorId.YOUTUBE to setOf("publish"),
