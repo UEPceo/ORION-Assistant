@@ -10,6 +10,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.UUID
 
 /**
  * On-device crash, process-exit and memory-pressure diagnostics.
@@ -18,6 +19,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 object OrionCrashDiagnostics {
     private val installed = AtomicBoolean(false)
     private val writeLock = Any()
+    private val processSessionId = UUID.randomUUID().toString().take(8)
+    private val eventSequence = java.util.concurrent.atomic.AtomicLong(0L)
 
     fun install(context: Context) {
         if (!installed.compareAndSet(false, true)) return
@@ -27,7 +30,7 @@ object OrionCrashDiagnostics {
             record(appContext, "FATAL", "Uncaught exception on thread ${thread.name}", error)
             previous?.uncaughtException(thread, error)
         }
-        record(appContext, "INFO", "Crash diagnostics installed")
+        record(appContext, "INFO", "SYSTEM", "diagnostics_installed", "Crash diagnostics installed")
     }
 
     /**
@@ -74,7 +77,7 @@ object OrionCrashDiagnostics {
                             append(" nativeTrace=unavailable")
                         }
                     }
-                    record(appContext, "PROCESS_EXIT", details)
+                    record(appContext, "FATAL", "PROCESS", "historical_exit", details)
                     newestTimestamp = maxOf(newestTimestamp, exit.timestamp)
                 }
 
@@ -123,7 +126,7 @@ object OrionCrashDiagnostics {
 
     /** Records a bounded startup-stage breadcrumb so abrupt native exits can be localized. */
     fun recordStartupStage(context: Context, component: String, stage: String) {
-        record(context.applicationContext, "STARTUP", "component=$component stage=$stage")
+        recordBreadcrumb(context, component, "startup_stage", stage)
     }
 
     /** Records allowlisted voice metrics only; transcript text and audio samples are never stored. */
