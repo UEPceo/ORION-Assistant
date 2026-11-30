@@ -518,21 +518,24 @@ Hasta superar esta puerta, clasificar la estabilidad de voz como **corrección d
 
 ## 21. Estado de la última auditoría (30-11-2026)
 
-### 21.1 Integración reciente
+### 21.1 Integración y CI
 
-- PR #121 integrada en `main` mediante squash, commit `babac6d12872992f31b01a949f800b7a9ede0ff6`. Recupera la trazabilidad completa del pipeline de conversación y restringe el barge-in por voz a `SPEAKING`; durante `PROCESSING` la actividad VAD no cancela la generación.
-- El SHA exacto de PR #121 superó Build APK debug, Unit/Robolectric, R8/JNI y checks aislados. Esto es **CI verificado**, no validación física.
-- La auditoría de catálogo está en desarrollo en la rama `audit/orion-capability-truth-validation-ci-2026-11-30`. Aún no integrada ni validada por CI.
+- PR #121 está integrada en `main`; recupera la trazabilidad del pipeline de conversación y restringe el barge-in por voz a `SPEAKING`. Durante `PROCESSING`, VAD no cancela la generación LLM.
+- PR #124 está integrada en `main`, commit `bf6f512c4a11d11a01b8713eea52f60e87c7e390`. Head validado: `8a62c27ecc1743e41ecaf68dc7f134c74383f143`.
+- CI del SHA exacto: Build APK debug (run `46434412837`) **success**; ORION quality checks —Unit/Robolectric y R8/JNI— (run `46434412742`) **success**; checks aislados (run `46434412826`) **success**.
+- APK debug generado: 84.768.275 bytes; SHA-256 `d6bafdacbcc3c0693d8fe32c39658c02ff2889f106f676696d1a50a892b575a0`. La compilación/CI no sustituye la prueba física.
 
-### 21.2 Catálogo y conectores — prioridad alta
+### 21.2 Catálogo y conectores — cambio integrado
 
-- Riesgo encontrado: `ConnectorCatalog.synchronizedWith` ya copiaba capacidades del registro, pero `ToolCapabilityCatalog` mantenía una lista de operaciones independiente.
-- Cambio en curso: cada `ConnectorDescriptor` declara nombres exactos de operaciones; el catálogo de planificación se hidrata desde los providers registrados y filtra contra `ConnectorActionGate.knownOperations`. Si el provider falta o está marcado como stub, el catálogo no anuncia operaciones y el dispatcher rechaza la ejecución.
-- Gmail permanece **solo lectura**: `search_messages`, `get_message` y `read_latest_message`. No se implementan ni anuncian borradores ni envío. No confundir borradores de pull request de GitHub con borradores de Gmail.
+- `ConnectorDescriptor.operations` declara los nombres exactos que acepta cada provider.
+- `ConnectorCatalog.synchronizedWith` copia operaciones y capacidades del provider activo; providers ausentes o marcados como stub no se promueven a implementados.
+- `ToolCapabilityCatalog.synchronizedWith` construye la vista de planificación desde `ConnectorRegistry` y la cruza con `ConnectorActionGate.knownOperations`. Los conectores estáticos no anuncian operaciones antes de registrarse; el prompt del planificador recibe el registro activo.
+- `ConnectorDispatcher` rechaza providers no implementados y operaciones no declaradas en su descriptor.
+- Gmail permanece **solo lectura**: `search_messages`, `get_message` y `read_latest_message`. No se anuncia ni ejecuta creación de borradores o envío.
 - Calendario: consulta con permiso desde UI y alta mediante `ACTION_INSERT` como **preparación UI**; no hay operación de calendario ejecutable desde el planificador.
-- Maps: búsqueda de lugares es lectura; navegación abre una intención externa y **requiere acción/confirmación explícita**.
-- GitHub y Social Broker: las escrituras/publicaciones requieren confirmación contextual y operaciones exactas allowlisted.
-- Los descriptores no demuestran conexión autenticada. «Registrado» significa adaptador en runtime; disponibilidad efectiva depende también de configuración, permisos y sesión.
+- Maps: búsqueda de lugares es lectura; navegación abre una intención externa y **requiere confirmación/acción explícita**.
+- GitHub y Social Broker: las escrituras/publicaciones requieren confirmación contextual y operaciones exactas allowlisted. Un provider registrado no implica cuenta conectada.
+- La UI distingue **solo lectura**, **preparación UI**, **requiere confirmación** y **no implementado**.
 
 ### 21.3 Evidencia y baseline
 
@@ -543,34 +546,32 @@ Usar siempre etiquetas diferenciadas:
 - **Heurístico:** indicio no confirmado.
 - **Preparación UI / Requiere confirmación / No implementado:** describen el grado real de ejecución y autoridad.
 
-`SupervisedImprovementPlanner` debe incluir criterios concretos de CI (unit/Robolectric y workflows verdes en SHA exacto) y prueba física (modelo, Android, build, pasos y resultado); cuando no aplique hardware, debe justificarse y no marcarse como verificado en dispositivo.
+`SupervisedImprovementPlanner` añade a cada propuesta criterios concretos de CI (unit/Robolectric y workflows verdes en SHA exacto) y prueba física (modelo, Android, build, pasos y resultado). Cuando no aplique hardware, debe justificarse y no marcarse como verificado en dispositivo.
 
 ### 21.4 Coste de integridad SHA-256 del LLM
 
 - El GGUF Lite actual tiene tamaño fijado de **1.117.320.736 bytes** (~1,04 GiB). `ModelIntegrityManifest.verifySingleLargeFile` calcula SHA-256 leyendo secuencialmente el archivo completo con buffer de 128 KiB.
 - La huella se comprueba contra el digest fijado. El resultado se cachea solo en memoria de proceso mediante ruta canónica, longitud, `lastModified` y SHA. Por tanto, el coste completo puede repetirse al iniciar un proceso nuevo; las comprobaciones posteriores dentro del mismo proceso pueden reutilizar el snapshot si longitud y fecha de modificación no cambian.
-- Este coste es principalmente E/S de almacenamiento, además de CPU para SHA-256; puede añadir demora al primer chequeo en almacenamiento lento y generar lectura de ~1 GiB. No se ha medido aún su duración real en Galaxy A17.
+- El coste es principalmente E/S de almacenamiento, además de CPU para SHA-256; puede añadir demora al primer chequeo en almacenamiento lento y generar lectura de ~1 GiB. Su duración real en Galaxy A17 sigue sin medirse.
 - El perfil **Ligero/Lite** usa actualmente Qwen2.5-1.5B-Instruct Q4_K_M, contexto de 2.048 tokens y descarga aproximada de 1.300 MB. Elegir Lite limita modelo/contexto/RAM frente a perfiles superiores, pero **no elimina** la verificación SHA-256 del mismo artefacto.
-- Opciones futuras a evaluar, no implementadas: mover el hash a una fase de verificación en segundo plano manteniendo el LLM bloqueado hasta completarla; medir y exponer progreso/tiempo; estudiar una atestación persistente respaldada por el sistema de archivos solo si Android/device la soportan. No omitir el hash ni confiar únicamente en tamaño/mtime como sustituto criptográfico.
+- Opciones futuras, no implementadas: mover el hash a una fase de verificación en segundo plano manteniendo el LLM bloqueado hasta completarla; medir y exponer progreso/tiempo; estudiar atestación persistente respaldada por el sistema de archivos solo si Android/device la soportan. No omitir el hash ni confiar solo en tamaño/mtime como sustituto criptográfico.
 
 ### 21.5 Privacidad y secretos
 
-- Los eventos estructurados continúan usando allowlists y omiten mensajes libres de excepciones.
-- En la rama de auditoría se añade una segunda redacción al exportar diagnóstico y al generar propuestas supervisadas, para patrones de API keys, bearer/access/session tokens, JWT y credenciales conocidas.
+- Los eventos estructurados usan allowlists y omiten mensajes libres de excepciones.
+- Los informes exportables y las propuestas supervisadas reciben una segunda pasada de redacción para patrones de API keys, credenciales Fish Audio/Social Broker, bearer/access/session tokens y JWT.
 - La redacción es defensa adicional **heurística**, no garantía de detección de cualquier secreto arbitrario. No introducir secretos en nombres, argumentos, logs, propuestas ni datos de prueba.
-- Añadir regresiones específicas para Fish Audio y Social Broker; la comprobación definitiva exige inspeccionar un informe real de dispositivo tras errores provocados de forma controlada.
+- Las pruebas de regresión cubren etiquetas de credenciales Fish Audio y Social Broker. La comprobación física definitiva exige inspeccionar un informe real tras errores de autenticación provocados de forma controlada.
 
 ### 21.6 Validación física pendiente
 
-- Protocolo completo en `docs/ORION_DEVICE_VALIDATION.md`: instalación limpia, descargas y reanudación, pérdida de red, diez turnos ASR/LLM/TTS, permisos de micrófono/notificaciones/calendario/teléfono, recordatorios en Doze y revisión de privacidad de exportación.
+- Protocolo en `docs/ORION_DEVICE_VALIDATION.md`: instalación limpia, descargas/reanudación, pérdida de red, diez turnos ASR/LLM/TTS, permisos de micrófono/notificaciones/calendario/teléfono, recordatorios en Doze y revisión de privacidad de exportación.
 - Dispositivo primario propuesto: Samsung Galaxy A17 5G (SM-A176B). Si se usa otro, registrar modelo, SoC, RAM, Android, versión ORION, SHA del APK y evidencias.
-- Estado actual: **NO EJECUTADO**. Ninguna capacidad nueva debe etiquetarse como «verificado en dispositivo» hasta recibir resultados físicos reproducibles.
+- Estado: **NO EJECUTADO**. Ninguna capacidad nueva debe etiquetarse como «verificado en dispositivo» hasta recibir resultados físicos reproducibles.
 
 ### 21.7 Puntos abiertos de auditoría
 
-1. Cerrar CI de la rama de sincronización catálogo/provider y resolver cualquier regresión.
-2. Confirmar que todas las operaciones anunciadas coinciden con provider registrado, gate y pruebas.
-3. Revisar todas las pantallas y documentos para separar solo lectura, preparación UI, requiere confirmación y no implementado.
-4. Mantener Gmail sin borradores/envío hasta implementar scopes, provider y tests de extremo a extremo.
-5. Ejecutar validación física completa y registrar resultados; CI no sustituye este paso.
-6. Medir latencia ASR/LLM/TTS y presión de memoria en el dispositivo objetivo; no inferir rendimiento a partir de emulador.
+1. Ejecutar la validación física completa y registrar resultados; CI no sustituye este paso.
+2. Medir latencia ASR/LLM/TTS, primera muestra de audio, PSS/RAM pico y comportamiento térmico en el dispositivo objetivo.
+3. Medir el tiempo real de la verificación SHA-256 en almacenamiento del dispositivo y decidir si hace falta una fase de verificación en segundo plano.
+4. Probar Fish Audio y Social Broker en dispositivo con credenciales de prueba y revisar el informe exportado tras errores controlados.
