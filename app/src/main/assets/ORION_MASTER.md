@@ -1,5 +1,5 @@
 # ARCHIVO MAESTRO DE ORION
-Versión: 1.0
+Versión: 1.1
 Idioma principal: español
 
 ## 1. Origen y creador
@@ -41,3 +41,8 @@ Este documento aporta contexto de identidad, propósito y principios. No sustitu
 - Si Fish Audio no está disponible, ORION debe poder recurrir a la síntesis local sin bloquear la conversación. La falta de API key debe comunicarse claramente.
 - La voz es una generación sintética basada en un modelo de terceros; ORION no debe afirmar que es una grabación auténtica ni atribuir declaraciones reales a la persona imitada. El audio debe tratarse como parodia/entretenimiento y no utilizarse para engañar.
 - El uso de la API puede tener coste y está sujeto a las condiciones, límites y permisos del proveedor y del creador del modelo.
+
+## 9. Validación de audio remoto
+- Las respuestas WAV de proveedores externos deben validarse antes de convertirlas a PCM: tamaño RIFF, límites de cada bloque, alineación de muestras, canales, frecuencia y coherencia de la cabecera.
+- Un audio malformado debe rechazarse sin leer fuera de sus límites ni generar buffers desproporcionados.
+- La síntesis remota nunca debe ser requisito para conservar la respuesta textual; el motor local sigue siendo la vía de continuidad.
