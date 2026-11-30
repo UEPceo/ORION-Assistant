@@ -46,7 +46,7 @@ internal object EpisodicMemorySelector {
      */
     private fun isLowInformationBridge(text: String): Boolean {
         val words = normalize(text).split(' ')
-            .filter { it.isNotBlank() && it !in stopWords }
+            .filter { it.isNotBlank() && (it !in stopWords || it in bridgeWords) }
         return words.isNotEmpty() && words.size <= 5 && words.all { it in bridgeWords }
     }
 
