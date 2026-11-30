@@ -927,7 +927,7 @@ class ConversationEngine internal constructor(
                         playbackFailureReported.compareAndSet(false, true)
                     ) {
                         callbacks?.onErrorRecorded(
-                            "Voz TTS: La síntesis o reproducción superó 15 segundos. La respuesta escrita se conserva; ORION volverá a escuchar."
+                            "Voz TTS: La síntesis o reproducción superó 45 segundos. La respuesta escrita se conserva; ORION volverá a escuchar."
                         )
                     }
                 }
