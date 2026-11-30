@@ -705,6 +705,7 @@ class ConversationEngine internal constructor(
                                             val spokenChunk = cleanTextForSpeech(chunk)
                                             if (spokenChunk.isNotBlank()) {
                                                 sentenceChannel.trySend(spokenChunk)
+                                                callbacks?.onStreamingText(streamedDisplay.toString())
                                             }
                                         }
                                     }
@@ -730,7 +731,10 @@ class ConversationEngine internal constructor(
                         if (liveTtsStreaming && !generated.cancelled) {
                             chunker.flush()?.let { tail ->
                                 val spokenTail = cleanTextForSpeech(tail)
-                                if (spokenTail.isNotBlank()) sentenceChannel.trySend(spokenTail)
+                                if (spokenTail.isNotBlank()) {
+                                    sentenceChannel.trySend(spokenTail)
+                                    callbacks?.onStreamingText(streamedDisplay.toString())
+                                }
                             }
                         }
                         reportTurnDiagnostic(myGeneration, "llm_generation_completed", "elapsed_ms=${(clockMs() - generationStartedAtMs).coerceAtLeast(0L)};first_token_ms=${generated.firstTokenMs};tokens=${generated.tokensGenerated};characters=${generated.text.length}")
