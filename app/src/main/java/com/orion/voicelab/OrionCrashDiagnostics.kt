@@ -170,7 +170,7 @@ object OrionCrashDiagnostics {
             "tts_sentence_completed", "tts_no_pcm_output", "tts_pipeline_completed",
             "tts_pipeline_timeout", "listening_resumed", "turn_failed", "asr_empty_ignored",
             "llm_pipeline_started", "llm_context_started", "llm_context_completed", "llm_context_failed",
-            "llm_generation_started", "llm_generation_completed", "llm_generation_failed", "llm_generation_timeout", "interrupt_requested",
+            "llm_generation_started", "llm_first_token", "llm_generation_completed", "llm_generation_failed", "llm_generation_timeout", "interrupt_requested",
             "llm_stream_fallback_used",
             "answer_verification_started", "answer_verification_completed",
             "answer_verification_failed", "answer_verification_fallback",
