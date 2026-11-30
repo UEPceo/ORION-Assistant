@@ -152,7 +152,7 @@ object OrionCrashDiagnostics {
             "moonshine_ms", "silero_vad_ms", "source", "session_id",
             "aec_available", "ns_available", "aec_attached", "ns_attached",
             "audio_ms", "decode_ms", "characters", "turn", "stage",
-            "samples", "sample_rate", "segments", "history_messages",
+            "samples", "sample_rate", "segments", "state", "history_messages",
             "tokens", "cancelled", "synth_ms", "pcm_chunks", "completed",
             "tts_ms", "audio_ms_total"
         )
@@ -172,6 +172,7 @@ object OrionCrashDiagnostics {
             val value = token.substring(separator + 1)
             val validValue = when (key) {
                 "source" -> value == "VOICE_RECOGNITION"
+                "state" -> value == "speaking" || value == "processing"
                 "session_id", "turn", "moonshine_ms", "silero_vad_ms", "audio_ms",
                 "decode_ms", "characters", "samples", "sample_rate", "segments",
                 "history_messages", "tokens", "synth_ms", "pcm_chunks", "tts_ms",
