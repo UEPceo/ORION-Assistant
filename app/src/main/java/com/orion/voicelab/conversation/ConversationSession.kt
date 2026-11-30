@@ -51,9 +51,10 @@ class SpeechSentenceChunker(
                 return i
             }
             if (i >= maxClauseChars) {
+                // Prefer a word boundary that keeps the emitted chunk within the limit.
+                // If no earlier boundary exists, hard-split instead of emitting an oversized chunk.
                 val safeBreak = text.lastIndexOf(' ', maxClauseChars - 1)
-                if (safeBreak >= minClauseChars - 1) return safeBreak
-                if (ch == ' ') return i
+                return if (safeBreak > 0) safeBreak else maxClauseChars - 1
             }
         }
         return -1
