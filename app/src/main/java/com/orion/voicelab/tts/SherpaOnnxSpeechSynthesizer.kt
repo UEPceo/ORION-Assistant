@@ -22,7 +22,9 @@ class SherpaOnnxSpeechSynthesizer(
 ) : LocalSpeechSynthesizer {
 
     companion object {
-        val SPANISH_VOICES = listOf(
+        private const val PCM_CALLBACK_CHUNK_SAMPLES = 4_096
+
+        val SPANISH_VOICES = listOf
             VoiceProfile(
                 id = "sharvard_f",
                 displayName = "Sharvard · Femenina",
@@ -192,23 +194,32 @@ class SherpaOnnxSpeechSynthesizer(
                 val t0 = SystemClock.elapsedRealtime()
                 val sr = activeTts.sampleRate()
                 val speakerId = currentVoice.speakerId.coerceIn(0, maxOf(0, activeTts.numSpeakers() - 1))
-                var totalSamples = 0L
-
-                activeTts.generateWithCallback(
+                // Generate through sherpa's non-callback JNI entry point. The callback
+                // variant re-enters Kotlin from native inference while the caller may
+                // block in AudioTrack.write(); keeping playback outside JNI avoids that
+                // cross-boundary audio path, which is unsafe on some Android vendor stacks.
+                val generated = activeTts.generate(
                     text = cleanText,
                     sid = speakerId,
                     speed = currentVoice.speed.coerceIn(0.75f, 1.25f)
-                ) { chunk ->
-                    if (cancellationEpoch.get() != synthesisEpoch || destroyed.get()) {
-                        0
-                    } else {
-                        totalSamples += chunk.size.toLong()
-                        val keepGoing = onChunk(chunk, sr)
-                        if (keepGoing && cancellationEpoch.get() == synthesisEpoch && !destroyed.get()) 1 else 0
-                    }
+                )
+                val generatedRate = generated.sampleRate.takeIf { it in 8_000..96_000 } ?: sr
+                require(generatedRate in 8_000..96_000) { "El motor TTS devolvió una frecuencia de muestreo no válida." }
+                require(generated.samples.isNotEmpty()) { "El motor TTS no generó muestras de audio." }
+
+                var deliveredSamples = 0L
+                var offset = 0
+                while (offset < generated.samples.size) {
+                    coroutineContext.ensureActive()
+                    if (cancellationEpoch.get() != synthesisEpoch || destroyed.get()) break
+                    val end = minOf(offset + PCM_CALLBACK_CHUNK_SAMPLES, generated.samples.size)
+                    val chunk = generated.samples.copyOfRange(offset, end)
+                    if (!onChunk(chunk, generatedRate)) break
+                    deliveredSamples += end - offset
+                    offset = end
                 }
                 val synthMs = SystemClock.elapsedRealtime() - t0
-                val audioMs = if (sr > 0) (totalSamples * 1000L) / sr else 0L
+                val audioMs = if (generatedRate > 0) (deliveredSamples * 1000L) / generatedRate else 0L
                 SynthesisResult(synthMs = synthMs, audioDurationMs = audioMs)
             }
         } catch (_: RejectedExecutionException) {
