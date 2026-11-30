@@ -11,7 +11,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.UUID
-import java.util.UUID
 
 /**
  * On-device crash, process-exit and memory-pressure diagnostics.
@@ -20,8 +19,6 @@ import java.util.UUID
 object OrionCrashDiagnostics {
     private val installed = AtomicBoolean(false)
     private val writeLock = Any()
-    private val processSessionId = UUID.randomUUID().toString().take(8)
-    private val eventSequence = java.util.concurrent.atomic.AtomicLong(0L)
     private val processSessionId = UUID.randomUUID().toString().take(8)
     private val eventSequence = java.util.concurrent.atomic.AtomicLong(0L)
 
