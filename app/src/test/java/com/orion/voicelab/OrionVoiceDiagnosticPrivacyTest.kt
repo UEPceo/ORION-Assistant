@@ -148,7 +148,7 @@ class OrionVoiceDiagnosticPrivacyTest {
         val fishKey = "fish_audio_key_0123456789ABCDEF"
         val socialToken = "social_session_token_abcdefghijklmnopqrstuvwxyz012345"
         val jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.signaturepayload0123456789"
-        val input = "api_key=$fishKey sessionToken=$socialToken Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345 $jwt"
+        val input = "fish_audio_api_key=$fishKey social_broker_token=$socialToken sessionToken=$socialToken Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345 $jwt"
         val safe = OrionCrashDiagnostics.sanitizeDiagnosticExportText(input)
 
         assertFalse(safe.contains(fishKey))
