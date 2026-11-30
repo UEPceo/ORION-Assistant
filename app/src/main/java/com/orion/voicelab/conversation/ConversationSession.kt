@@ -51,7 +51,7 @@ class SpeechSentenceChunker(
                 return i
             }
             if (i >= maxClauseChars) {
-                val safeBreak = text.lastIndexOf(' ', maxClauseChars)
+                val safeBreak = text.lastIndexOf(' ', maxClauseChars - 1)
                 if (safeBreak >= minClauseChars - 1) return safeBreak
                 if (ch == ' ') return i
             }
