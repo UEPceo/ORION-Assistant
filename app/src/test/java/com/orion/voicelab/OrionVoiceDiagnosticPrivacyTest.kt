@@ -166,4 +166,12 @@ class OrionVoiceDiagnosticPrivacyTest {
         assertEquals("turn=3 stage=llm_pipeline_started call_active=true", safe)
     }
 
+    @Test
+    fun allowsTurnCorrelationIdAndEmptyOutputFlag() {
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn_id=42 stage=assistant_reply_empty llm_text_empty=true"
+        )
+        assertEquals("turn_id=42 stage=assistant_reply_empty llm_text_empty=true", safe)
+    }
+
 }
