@@ -43,8 +43,8 @@ class WavPcmDecoderTest {
     @Test
     fun rejectsDataChunkEndingMidSample() {
         val valid = pcm16Wave(16_000, 1, shortArrayOf(1))
-        val malformed = valid.copyOf(valid.size + 1)
-        malformed[4] = (malformed[4].toInt() + 1).toByte()
+        val malformed = valid.copyOf(valid.size + 2)
+        malformed[4] = (malformed[4].toInt() + 2).toByte()
         malformed[40] = 3
         assertThrows(IllegalArgumentException::class.java) {
             WavPcmDecoder.decode(malformed)
@@ -62,7 +62,7 @@ class WavPcmDecoderTest {
     }
 
     @Test
-    fun rejectsTruncatedOddSizedChunkPadding() {
+    fun rejectsTruncatedDataChunk() {
         val valid = pcm16Wave(16_000, 1, shortArrayOf(1))
         val malformed = valid.copyOf(valid.size - 1)
         malformed[4] = (malformed[4].toInt() - 1).toByte()
