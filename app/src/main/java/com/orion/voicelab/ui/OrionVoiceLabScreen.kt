@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
@@ -54,6 +55,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.CloudDownload
@@ -90,6 +94,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -130,6 +135,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orion.voicelab.R
+import com.orion.voicelab.attachments.ChatAttachment
+import com.orion.voicelab.attachments.ChatAttachmentReader
 import com.orion.voicelab.data.ConversationState
 import com.orion.voicelab.data.DeviceMetrics
 import com.orion.voicelab.data.ListeningState
@@ -140,7 +147,9 @@ import com.orion.voicelab.data.TaskItem
 import com.orion.voicelab.data.TranscriptEntry
 import com.orion.voicelab.data.VoiceLabUiState
 import com.orion.voicelab.ui.theme.OrionNavyGlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.sin
@@ -449,7 +458,8 @@ fun OrionVoiceLabScreen(
                                     onSelectTaskCandidate = viewModel::selectTaskDisambiguationCandidate,
                                     onResolveTaskTemporalChoice = viewModel::resolveTemporalChoice,
                                     onDismissTaskPrompt = viewModel::dismissPendingTaskPrompt,
-                                    onCopyReport = onCopyReportClicked
+                                    onCopyReport = onCopyReportClicked,
+                                    onSendTextMessage = viewModel::sendTextMessage
                                 )
                             } else {
                                 ContactsAgendaScreen(
@@ -787,7 +797,8 @@ private fun VirtualCallScreen(
     onSelectTaskCandidate: (TaskItem) -> Unit,
     onResolveTaskTemporalChoice: (Int) -> Unit,
     onDismissTaskPrompt: () -> Unit,
-    onCopyReport: () -> Unit
+    onCopyReport: () -> Unit,
+    onSendTextMessage: (String) -> Boolean
 ) {
     val listState = rememberLazyListState()
     LaunchedEffect(
@@ -922,6 +933,11 @@ private fun VirtualCallScreen(
                         }
                     }
                 }
+                ConversationChatComposer(
+                    state = state,
+                    onSendTextMessage = onSendTextMessage,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     } else {
@@ -1035,6 +1051,12 @@ private fun VirtualCallScreen(
                 }
             }
 
+            ConversationChatComposer(
+                state = state,
+                onSendTextMessage = onSendTextMessage,
+                modifier = Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1051,6 +1073,127 @@ private fun VirtualCallScreen(
                     onInterrupt = onInterrupt,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun ConversationChatComposer(
+    state: VoiceLabUiState,
+    onSendTextMessage: (String) -> Boolean,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var draft by rememberSaveable { mutableStateOf("") }
+    var attachments by remember { mutableStateOf<List<ChatAttachment>>(emptyList()) }
+    var readingAttachments by remember { mutableStateOf(false) }
+    var attachmentError by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { selectedUris ->
+        if (selectedUris.isNotEmpty()) {
+            scope.launch {
+                readingAttachments = true
+                attachmentError = null
+                val result = withContext(Dispatchers.IO) {
+                    selectedUris.take(4).mapNotNull { uri ->
+                        runCatching { ChatAttachmentReader.read(context, uri) }
+                            .onFailure { error ->
+                                attachmentError = error.message ?: "No se pudo leer un archivo."
+                            }
+                            .getOrNull()
+                    }
+                }
+                attachments = (attachments + result).take(4)
+                readingAttachments = false
+            }
+        }
+    }
+    val canSend = state.isCallActive &&
+        state.conversationState == ConversationState.LISTENING &&
+        !readingAttachments &&
+        (draft.isNotBlank() || attachments.isNotEmpty())
+
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (attachments.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    attachments.forEach { attachment ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(attachment.displayName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (attachment.note != null) {
+                                    Text(attachment.note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                } else {
+                                    Text("Contenido de texto listo para enviar", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            IconButton(onClick = { attachments = attachments.filterNot { it.id == attachment.id } }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Quitar ${attachment.displayName}")
+                            }
+                        }
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.fillMaxWidth().testTag("conversation_chat_input"),
+                placeholder = { Text("Escribe un mensaje para ORION…") },
+                enabled = state.isCallActive && state.conversationState == ConversationState.LISTENING,
+                minLines = 1,
+                maxLines = 4
+            )
+            if (attachmentError != null) {
+                Text(attachmentError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = { picker.launch(arrayOf("*/*")) },
+                    enabled = state.isCallActive && !readingAttachments && attachments.size < 4,
+                    modifier = Modifier.testTag("conversation_attach_button")
+                ) {
+                    Icon(Icons.Filled.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (readingAttachments) "Leyendo…" else "Adjuntar")
+                }
+                Button(
+                    onClick = {
+                        val payload = ChatAttachmentReader.buildMessage(draft, attachments)
+                        if (onSendTextMessage(payload)) {
+                            draft = ""
+                            attachments = emptyList()
+                            attachmentError = null
+                        }
+                    },
+                    enabled = canSend,
+                    modifier = Modifier.testTag("conversation_send_button")
+                ) {
+                    Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Enviar")
+                }
+            }
+            if (!state.isCallActive) {
+                Text("Inicia la conversación para enviar mensajes y archivos.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (state.conversationState != ConversationState.LISTENING) {
+                Text("Espera a que ORION termine de responder para enviar otro mensaje.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
