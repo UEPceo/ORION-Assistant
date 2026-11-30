@@ -1,6 +1,8 @@
 package com.orion.voicelab
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class OrionVoiceDiagnosticPrivacyTest {
@@ -87,10 +89,10 @@ class OrionVoiceDiagnosticPrivacyTest {
 
         val summary = OrionCrashDiagnostics.formatThrowableWithoutMessages(error)
 
-        org.junit.Assert.assertTrue(summary.contains("IllegalStateException"))
-        org.junit.Assert.assertTrue(summary.contains("ConversationEngine#runTurn:91"))
-        org.junit.Assert.assertFalse(summary.contains("private transcript"))
-        org.junit.Assert.assertFalse(summary.contains("ghp_"))
+        assertTrue(summary.contains("IllegalStateException"))
+        assertTrue(summary.contains("ConversationEngine#runTurn:91"))
+        assertFalse(summary.contains("private transcript"))
+        assertFalse(summary.contains("ghp_"))
     }
 
     @Test
@@ -104,9 +106,9 @@ class OrionVoiceDiagnosticPrivacyTest {
 
         val safe = OrionCrashDiagnostics.sanitizeNativeTrace(trace)
 
-        org.junit.Assert.assertTrue(safe.contains("#00 pc"))
+        assertTrue(safe.contains("#00 pc"))
         org.junit.AssertTrue(safe.contains("Audio.writePcm"))
-        org.junit.Assert.assertFalse(safe.contains("user transcript"))
+        assertFalse(safe.contains("user transcript"))
     }
 
 }
