@@ -192,7 +192,9 @@ fun ConnectorsSectionScreen(
             SocialPublishingSecurityCard()
         }
         items(viewModel.connectorDescriptors, key = { it.id.name }) { connector ->
-            if (connector.id.name == "GMAIL") {
+            if (!connector.isImplemented) {
+                ConnectorProviderCard(connector)
+            } else if (connector.id.name == "GMAIL") {
                 GmailConnectorCard(
                     connector = connector,
                     connected = gmailConnected,
