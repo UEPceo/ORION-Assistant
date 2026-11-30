@@ -66,6 +66,32 @@ class ConversationSummaryHierarchyTest {
         assertTrue(summary.contains("[secret omitted]"))
     }
 
+    @Test fun promptCompactionPreservesLongTermSessionAndRecentLayers() {
+        val summary = listOf(
+            "Long-term (explicit user decisions/preferences): " + "older durable fact ".repeat(20) + "latest long-term decision",
+            "Session (older context): " + "older session detail ".repeat(20) + "latest session decision",
+            "Recent context (before detailed history): " + "older recent detail ".repeat(20) + "latest recent detail"
+        ).joinToString("\n")
+
+        val compacted = ConversationSummaryHierarchy.compactForPrompt(summary, maxChars = 480)
+
+        assertTrue(compacted.length <= 480)
+        assertTrue(compacted.contains("Long-term:"))
+        assertTrue(compacted.contains("Session:"))
+        assertTrue(compacted.contains("Recent:"))
+        assertTrue(compacted.contains("latest long-term decision"))
+        assertTrue(compacted.contains("latest session decision"))
+        assertTrue(compacted.contains("latest recent detail"))
+    }
+
+    @Test fun promptCompactionRespectsVerySmallBudgets() {
+        val summary = "Long-term (explicit user decisions/preferences): " + "durable fact ".repeat(40) +
+            "\nSession (older context): " + "session fact ".repeat(40) +
+            "\nRecent context (before detailed history): " + "recent fact ".repeat(40)
+
+        assertTrue(ConversationSummaryHierarchy.compactForPrompt(summary, maxChars = 120).length <= 120)
+    }
+
     private fun message(id: Int, role: String, text: String) = ConversationMessageEntity(
         id = id.toLong(),
         conversationId = 1L,

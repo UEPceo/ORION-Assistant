@@ -255,4 +255,24 @@ class AudioPlaybackEngineTest {
     }
 
 
+    @Test
+    fun playbackEnvelopeMeasuresOnlyAcceptedPcmRange() {
+        val samples = floatArrayOf(0f, 0.1f, 0.1f, 0.1f, 0f)
+        assertEquals(0.45f, normalizedPcmRms(samples, offset = 1, count = 3), 0.0001f)
+    }
+
+    @Test
+    fun playbackEnvelopeIsSilentForZeroSamplesAndClampedForLoudAudio() {
+        assertEquals(0f, normalizedPcmRms(floatArrayOf(0f, 0f)), 0f)
+        assertEquals(1f, normalizedPcmRms(floatArrayOf(1f, -1f)), 0f)
+    }
+
+    @Test
+    fun playbackEnvelopeRejectsInvalidRanges() {
+        val samples = floatArrayOf(0.2f, 0.4f)
+        assertEquals(0f, normalizedPcmRms(samples, offset = -1, count = 1), 0f)
+        assertEquals(0f, normalizedPcmRms(samples, offset = 1, count = 2), 0f)
+        assertEquals(0f, normalizedPcmRms(samples, offset = 0, count = 0), 0f)
+    }
+
 }

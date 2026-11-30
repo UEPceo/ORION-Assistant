@@ -9,6 +9,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -137,7 +138,8 @@ object OrionCrashDiagnostics {
         event.takeIf {
             it in setOf(
                 "model_load", "audio_effect_capabilities", "capture_started",
-                "transcript_ready", "capture_stopped", "asr_error"
+                "transcript_ready", "capture_stopped", "asr_error",
+                "conversation_turn_stage"
             )
         } ?: "other"
 
@@ -145,19 +147,35 @@ object OrionCrashDiagnostics {
         val allowedKeys = setOf(
             "moonshine_ms", "silero_vad_ms", "source", "session_id",
             "aec_available", "ns_available", "aec_attached", "ns_attached",
-            "audio_ms", "decode_ms", "characters"
+            "audio_ms", "decode_ms", "characters", "turn", "stage",
+            "samples", "sample_rate", "segments", "history_messages",
+            "tokens", "cancelled", "synth_ms", "pcm_chunks", "completed",
+            "tts_ms", "audio_ms_total"
         )
-        return details.split(Regex("\\s+")).mapNotNull { token ->
+        val allowedStages = setOf(
+            "turn_started", "vad_segment_ready", "asr_started", "asr_completed",
+            "user_turn_commit_started", "user_turn_commit_completed", "llm_started",
+            "llm_completed", "assistant_text_ready", "assistant_commit_started",
+            "assistant_commit_completed", "assistant_reply_empty", "tts_sentence_started",
+            "tts_first_pcm_written", "tts_sentence_completed", "tts_no_pcm_output",
+            "tts_pipeline_completed", "tts_pipeline_timeout", "listening_resumed",
+            "turn_failed", "asr_empty_ignored"
+        )
+        return details.replace(';', ' ').split(Regex("\\s+")).mapNotNull { token ->
             val separator = token.indexOf('=')
             if (separator <= 0 || separator == token.lastIndex) return@mapNotNull null
             val key = token.substring(0, separator)
             val value = token.substring(separator + 1)
             val validValue = when (key) {
                 "source" -> value == "VOICE_RECOGNITION"
-                "session_id" -> value.matches(Regex("\\d{1,12}"))
-                "aec_available", "ns_available", "aec_attached", "ns_attached" ->
+                "session_id", "turn", "moonshine_ms", "silero_vad_ms", "audio_ms",
+                "decode_ms", "characters", "samples", "sample_rate", "segments",
+                "history_messages", "tokens", "synth_ms", "pcm_chunks", "tts_ms",
+                "audio_ms_total" -> value.matches(Regex("\\d{1,12}"))
+                "aec_available", "ns_available", "aec_attached", "ns_attached", "cancelled", "completed" ->
                     value == "true" || value == "false"
-                else -> value.matches(Regex("\\d{1,12}"))
+                "stage" -> value in allowedStages
+                else -> false
             }
             if (key !in allowedKeys || !validValue) null else "$key=$value"
         }.joinToString(" ").take(500)
@@ -177,6 +195,51 @@ object OrionCrashDiagnostics {
             "eventId=$eventId component=$component cause=$message",
             error
         )
+    }
+
+    /**
+     * Persists a privacy-safe failure trace linked to its conversation turn.
+     * The fingerprint is stable for the same exception origin; exception messages and
+     * user content are deliberately excluded because native/library errors can echo input.
+     */
+    fun recordVoiceFailure(
+        context: Context,
+        turnId: Long,
+        component: String,
+        error: Throwable
+    ) {
+        val safeComponent = component.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
+            .take(40).ifBlank { "voice" }
+        val fingerprint = failureFingerprint(error)
+        val causeTypes = generateSequence(error as Throwable?) { it.cause }
+            .take(MAX_CAUSE_DEPTH)
+            .joinToString("->") { it.javaClass.simpleName.ifBlank { "Throwable" }.take(60) }
+        val frames = error.stackTrace.take(MAX_FAILURE_FRAMES).joinToString("\n") { frame ->
+            "${frame.className.take(120)}#${frame.methodName.take(80)}:${frame.lineNumber}"
+        }
+        record(
+            context.applicationContext,
+            "VOICE_FAILURE",
+            "eventId=VF-T${turnId}-${fingerprint.take(10)} turn=$turnId component=$safeComponent " +
+                "errorType=${error.javaClass.name.take(120)} fingerprint=$fingerprint causes=$causeTypes\n" +
+                "stackTop:\n$frames"
+        )
+    }
+
+    internal fun failureFingerprint(error: Throwable): String {
+        val origin = error.stackTrace.firstOrNull()
+        val signature = buildString {
+            append(error.javaClass.name)
+            append('|')
+            append(origin?.className.orEmpty())
+            append('#')
+            append(origin?.methodName.orEmpty())
+            append('|')
+            append(error.cause?.javaClass?.name.orEmpty())
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(signature.toByteArray(Charsets.UTF_8))
+        return digest.take(12).joinToString("") { "%02x".format(it) }
     }
 
     /** Returns a bounded tail of the private diagnostic log for local self-diagnosis. */
@@ -223,5 +286,7 @@ object OrionCrashDiagnostics {
     private const val MAX_EXIT_RECORDS = 10
     private const val MAX_TRACE_BYTES = 32 * 1024
     private const val MAX_TRACE_CHARS = 24 * 1024
+    private const val MAX_CAUSE_DEPTH = 5
+    private const val MAX_FAILURE_FRAMES = 8
     private const val MAX_LOG_BYTES = 256 * 1024L
 }

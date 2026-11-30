@@ -2509,15 +2509,20 @@ class VoiceLabUnitTest {
         val listeningLatch = CountDownLatch(1)
         val listeningStateCount = AtomicInteger(0)
         val secondListening = CompletableDeferred<Unit>()
+        val thirdListening = CompletableDeferred<Unit>()
         val firstCommitted = CompletableDeferred<String>()
         val secondCommitted = CompletableDeferred<String>()
         val committedCount = AtomicInteger(0)
+        val diagnosticStages = CopyOnWriteArrayList<String>()
 
         engine.attachCallbacks(object : ConversationEngine.Callbacks {
             override fun onStateChanged(state: ConversationState, statusText: String) {
                 if (state == ConversationState.LISTENING) {
-                    if (listeningStateCount.incrementAndGet() == 1) listeningLatch.countDown()
-                    else secondListening.complete(Unit)
+                    when (listeningStateCount.incrementAndGet()) {
+                        1 -> listeningLatch.countDown()
+                        2 -> secondListening.complete(Unit)
+                        3 -> thirdListening.complete(Unit)
+                    }
                 }
             }
             override fun onSpeechDetectedChanged(detected: Boolean) {}
@@ -2533,6 +2538,9 @@ class VoiceLabUnitTest {
             override fun onStreamingText(text: String) {}
             override fun onTelemetryUpdated(telemetry: CallTelemetry) {}
             override fun onModelsInRamChanged(loaded: Boolean) {}
+            override fun onTurnDiagnostic(turnId: Long, stage: String, detail: String) {
+                diagnosticStages.add(stage)
+            }
             override fun onCallEnded() {}
         })
 
@@ -2552,7 +2560,13 @@ class VoiceLabUnitTest {
         fakeVad.enqueueSegment(FloatArray(8_000) { 0.2f })
         fakeInput.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
         assertTrue(secondCommitted.awaitWithTimeout(15_000L).contains("listo para ayudarte"))
+        thirdListening.awaitWithTimeout(15_000L)
         assertEquals(1, fakeLlm.generateCount.get())
+        // Both consecutive turns must traverse the complete pipeline and return to listening.
+        assertTrue(diagnosticStages.count { it == "turn_started" } >= 2)
+        assertTrue(diagnosticStages.count { it == "asr_completed" } >= 2)
+        assertTrue(diagnosticStages.count { it == "assistant_commit_completed" } >= 2)
+        assertTrue(diagnosticStages.count { it == "listening_resumed" } >= 2)
 
         engine.shutdown()
     }
@@ -2593,6 +2607,7 @@ class VoiceLabUnitTest {
         }
 
         val spokenChunks = CopyOnWriteArrayList<String>()
+        val ttsSpoken = CompletableDeferred<Unit>()
         val recordingTts = object : LocalSpeechSynthesizer {
             override val engineDisplayName: String = "RecTts"
             override val engineLicense: String = "MIT"
@@ -2612,6 +2627,7 @@ class VoiceLabUnitTest {
                 onChunk: (samples: FloatArray, sampleRate: Int) -> Boolean
             ): SynthesisResult {
                 spokenChunks.add(text)
+                ttsSpoken.complete(Unit)
                 onChunk(FloatArray(2205) { 0.1f }, 22050)
                 return SynthesisResult(synthMs = 10L, audioDurationMs = 100L)
             }
@@ -2653,6 +2669,9 @@ class VoiceLabUnitTest {
         fakeInput.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
 
         assertEquals("Primera frase. Cola final sin punto", assistantCommitted.awaitWithTimeout())
+        // Assistant text is committed before the asynchronous TTS pipeline starts.
+        // Wait for synthesis explicitly to avoid racing the playback assertion.
+        ttsSpoken.awaitWithTimeout()
         val joinedTts = spokenChunks.joinToString(" ")
         assertTrue("Expected first sentence in TTS output, got: $spokenChunks", joinedTts.contains("Primera frase"))
         assertTrue("Expected trailing unpunctuated clause to flush to TTS, got: $spokenChunks", joinedTts.contains("Cola final sin punto"))

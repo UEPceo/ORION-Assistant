@@ -58,7 +58,7 @@ fun OrionMoreScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
                 MoreDestinationRow("Teléfono y llamadas", Icons.Outlined.PhoneInTalk, onOpenPhoneTools, "more_phone_tools")
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
-                MoreDestinationRow("Laboratorio y diagnóstico", Icons.Outlined.Science, onOpenLab, "tab_lab")
+                MoreDestinationRow("Diagnóstico de conversación", Icons.Outlined.Science, onOpenLab, "tab_diagnostics")
             }
         }
     }

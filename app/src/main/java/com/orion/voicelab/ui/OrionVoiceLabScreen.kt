@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -112,6 +113,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -141,6 +143,7 @@ import com.orion.voicelab.ui.theme.OrionNavyGlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.sin
 
 private enum class OrionTab {
     CALL,
@@ -155,8 +158,7 @@ private enum class OrionTab {
 }
 
 private enum class MicPermissionTarget {
-    CALL,
-    LAB
+    CALL
 }
 
 @Composable
@@ -234,7 +236,6 @@ fun OrionVoiceLabScreen(
         if (granted) {
             when (pendingPermissionTarget) {
                 MicPermissionTarget.CALL -> viewModel.startCall()
-                MicPermissionTarget.LAB -> viewModel.startListening()
             }
         } else {
             viewModel.onPermissionDenied()
@@ -325,10 +326,6 @@ fun OrionVoiceLabScreen(
         }
     }
 
-    val onStartLabClicked: () -> Unit = {
-        requestMicAndRun(MicPermissionTarget.LAB) { viewModel.startListening() }
-    }
-
     val onStartCallClicked: () -> Unit = {
         requestMicAndRun(MicPermissionTarget.CALL) { viewModel.startCall() }
     }
@@ -353,6 +350,23 @@ fun OrionVoiceLabScreen(
 
     val onCopyReportClicked: () -> Unit = {
         createReportDocument.launch("ORION-informe-diagnostico.txt")
+    }
+    val onShareReportClicked: () -> Unit = {
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "ORION — Informe de diagnóstico")
+            putExtra(Intent.EXTRA_TEXT, viewModel.buildReport())
+        }
+        try {
+            // Prefer ChatGPT directly; fall back to Android's share sheet if it is unavailable.
+            context.startActivity(shareIntent.setPackage("com.openai.chatgpt"))
+        } catch (_: Exception) {
+            try {
+                context.startActivity(Intent.createChooser(shareIntent, "Compartir diagnóstico"))
+            } catch (_: Exception) {
+                showToast("No hay aplicaciones disponibles para compartir el diagnóstico.")
+            }
+        }
     }
 
     val bgColor = MaterialTheme.colorScheme.background
@@ -410,6 +424,7 @@ fun OrionVoiceLabScreen(
                                 VirtualCallScreen(
                                     state = state,
                                     audioLevelFlow = viewModel.audioLevel,
+                                    playbackAudioLevelFlow = viewModel.playbackAudioLevel,
                                     isWide = isWide,
                                     onBackToAgenda = viewModel::returnToAgenda,
                                     onStartCall = onStartCallClicked,
@@ -560,29 +575,11 @@ fun OrionVoiceLabScreen(
                         }
 
                         OrionTab.LAB -> {
-                            if (isWide) {
-                                WideVoiceLabLayout(
-                                    state = state,
-                                    audioLevelFlow = viewModel.audioLevel,
-                                    onDownloadClick = viewModel::downloadModel,
-                                    onStartClick = onStartLabClicked,
-                                    onStopClick = viewModel::stopListening,
-                                    onMeasureClick = viewModel::refreshMetrics,
-                                    onCopyReportClick = onCopyReportClicked,
-                                    onClearClick = viewModel::resetMeasurements
-                                )
-                            } else {
-                                CompactVoiceLabLayout(
-                                    state = state,
-                                    audioLevelFlow = viewModel.audioLevel,
-                                    onDownloadClick = viewModel::downloadModel,
-                                    onStartClick = onStartLabClicked,
-                                    onStopClick = viewModel::stopListening,
-                                    onMeasureClick = viewModel::refreshMetrics,
-                                    onCopyReportClick = onCopyReportClicked,
-                                    onClearClick = viewModel::resetMeasurements
-                                )
-                            }
+                            OrionConversationDiagnosticsScreen(
+                                state = state,
+                                onCopyReport = onCopyReportClicked,
+                                onShareReport = onShareReportClicked
+                            )
                         }
 
                         OrionTab.MORE -> {
@@ -768,6 +765,7 @@ private fun TabSegmentButton(
 private fun VirtualCallScreen(
     state: VoiceLabUiState,
     audioLevelFlow: StateFlow<Float>,
+    playbackAudioLevelFlow: StateFlow<Float>,
     isWide: Boolean,
     onBackToAgenda: () -> Unit,
     onStartCall: () -> Unit,
@@ -836,7 +834,7 @@ private fun VirtualCallScreen(
                         canGoBack = !state.isCallActive,
                         onBackToAgenda = onBackToAgenda
                     )
-                    OrionPresenceStage(state = state, audioLevelFlow = audioLevelFlow)
+                    OrionPresenceStage(state = state, audioLevelFlow = audioLevelFlow, playbackAudioLevelFlow = playbackAudioLevelFlow)
                     CallVoiceAndRamControls(
                         state = state,
                         onSelectVoice = onSelectVoice,
@@ -951,7 +949,7 @@ private fun VirtualCallScreen(
                     )
                 }
                 item(key = "presence") {
-                    OrionPresenceStage(state = state, audioLevelFlow = audioLevelFlow)
+                    OrionPresenceStage(state = state, audioLevelFlow = audioLevelFlow, playbackAudioLevelFlow = playbackAudioLevelFlow)
                 }
                 if (state.availableVoices.isNotEmpty() || state.areLoadedModelsInRam) {
                     item(key = "voice_ram_controls") {
@@ -1129,9 +1127,16 @@ private fun ActiveContactCallHeaderBar(
 fun OrionPresenceStage(
     state: VoiceLabUiState,
     audioLevelFlow: StateFlow<Float>,
+    playbackAudioLevelFlow: StateFlow<Float>,
     modifier: Modifier = Modifier
 ) {
     val audioLevel by audioLevelFlow.collectAsStateWithLifecycle()
+    val playbackAudioLevel by playbackAudioLevelFlow.collectAsStateWithLifecycle()
+    val animatedPlaybackLevel by animateFloatAsState(
+        targetValue = if (state.isCallActive && state.conversationState == ConversationState.SPEAKING) playbackAudioLevel else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "callPlaybackPcmLevel"
+    )
     val animatedLevel by animateFloatAsState(
         targetValue = if (state.isCallActive) audioLevel else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -1237,44 +1242,56 @@ fun OrionPresenceStage(
             }
 
             Box(
-                modifier = Modifier.size(136.dp),
+                modifier = Modifier.size(148.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val center = Offset(size.width / 2f, size.height / 2f)
-                    val baseRadius = size.minDimension * 0.28f
+                    val baseRadius = size.minDimension * 0.25f
+                    val inputLevel = animatedLevel.coerceIn(0f, 1f)
                     val dynamicBoost = when (state.conversationState) {
-                        ConversationState.SPEAKING -> 14f + 12f * pulse
-                        ConversationState.PROCESSING -> 8f + 10f * pulse
-                        ConversationState.LISTENING -> 6f + animatedLevel * 28f
-                        else -> 4f * pulse
+                        ConversationState.SPEAKING -> 17f + 17f * pulse
+                        ConversationState.PROCESSING -> 10f + 13f * pulse
+                        ConversationState.LISTENING -> 5f + inputLevel * 34f
+                        else -> 3f * pulse
                     }
+                    val outerRadius = baseRadius + dynamicBoost + 30f
 
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(stageColor.copy(alpha = 0.30f), Color.Transparent),
+                            colors = listOf(stageColor.copy(alpha = 0.34f), Color.Transparent),
                             center = center,
-                            radius = baseRadius + dynamicBoost + 28f
+                            radius = outerRadius
                         ),
                         center = center,
-                        radius = baseRadius + dynamicBoost + 28f
+                        radius = outerRadius
                     )
+                    // Outer breathing ring: expands while ORION speaks or thinks.
                     drawCircle(
-                        color = stageColor.copy(alpha = 0.35f),
+                        color = stageColor.copy(
+                            alpha = if (state.conversationState == ConversationState.LISTENING) 0.22f else 0.42f
+                        ),
                         center = center,
-                        radius = baseRadius + dynamicBoost + 14f,
+                        radius = baseRadius + dynamicBoost + 18f,
                         style = Stroke(width = 2.dp.toPx())
                     )
+                    // Input-reactive ring: its radius follows the microphone level while listening.
                     drawCircle(
                         color = stageColor.copy(alpha = 0.72f),
                         center = center,
-                        radius = baseRadius + dynamicBoost * 0.55f,
-                        style = Stroke(width = 2.5.dp.toPx())
+                        radius = baseRadius + dynamicBoost * 0.58f,
+                        style = Stroke(width = 2.8.dp.toPx())
                     )
                     drawCircle(
-                        color = stageColor.copy(alpha = 0.22f),
+                        color = stageColor.copy(alpha = 0.18f + 0.10f * pulse),
                         center = center,
                         radius = baseRadius
+                    )
+                    drawCircle(
+                        color = stageColor.copy(alpha = 0.20f),
+                        center = center,
+                        radius = baseRadius * 0.70f,
+                        style = Stroke(width = 1.dp.toPx())
                     )
                 }
 
@@ -1287,8 +1304,43 @@ fun OrionPresenceStage(
                     },
                     contentDescription = stringResource(R.string.cd_voice_status),
                     tint = stageColor,
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(38.dp)
                 )
+            }
+
+            // Compact waveform below the orb: microphone amplitude when listening,
+            // a breathing voice animation while TTS is active, and a slower pulse while processing.
+            Canvas(
+                modifier = Modifier
+                    .size(width = 148.dp, height = 28.dp)
+                    .testTag("call_voice_waveform")
+            ) {
+                val centerY = size.height / 2f
+                val barCount =  9
+                val gap = 5.dp.toPx()
+                val barWidth = 3.dp.toPx()
+                val totalWidth = barCount * barWidth + (barCount - 1) * gap
+                val startX = (size.width - totalWidth) / 2f
+                for (index in 0 until barCount) {
+                    val phase = pulse * (if (state.conversationState == ConversationState.SPEAKING) 6.28f else 3.14f)
+                    val wave = (0.25 + 0.75 * kotlin.math.abs(sin((phase + index * 0.72f).toDouble()))).toFloat()
+                    val levelFactor = when (state.conversationState) {
+                        ConversationState.LISTENING -> 0.18f + animatedLevel.coerceIn(0f, 1f) * 2.6f
+                        ConversationState.SPEAKING -> 0.15f + animatedPlaybackLevel * (0.8f + wave * 1.6f)
+                        ConversationState.PROCESSING -> 0.30f + wave * 0.9f
+                        else -> 0.22f
+                    }
+                    val barHeight = (4.dp.toPx() + 7.dp.toPx() * wave * levelFactor)
+                        .coerceAtMost(size.height * 0.92f)
+                    val x = startX + index * (barWidth + gap)
+                    drawLine(
+                        color = stageColor.copy(alpha = if (state.isCallActive) 0.9f else 0.3f),
+                        start = Offset(x, centerY - barHeight / 2f),
+                        end = Offset(x, centerY + barHeight / 2f),
+                        strokeWidth = barWidth,
+                        cap = StrokeCap.Round
+                    )
+                }
             }
 
             Text(
@@ -2150,3 +2202,56 @@ private fun TranscriptCard(entry: TranscriptEntry) {
     }
 }
 
+
+
+@Composable
+private fun OrionConversationDiagnosticsScreen(
+    state: VoiceLabUiState,
+    onCopyReport: () -> Unit,
+    onShareReport: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "Diagnóstico de conversación",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Text(
+            text = "Este informe se alimenta automáticamente de las conversaciones reales con ORION. No inicia el micrófono ni crea sesiones de prueba.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OrionTelemetryPanel(state = state)
+        OrionDiagnosticsPanel(state = state)
+        Button(
+            onClick = onShareReport,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Share,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Compartir con ChatGPT")
+        }
+        OutlinedButton(
+            onClick = onCopyReport,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.ContentCopy,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Exportar informe como archivo")
+        }
+    }
+}

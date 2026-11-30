@@ -92,6 +92,7 @@ class ConversationEngine internal constructor(
         fun onStateChanged(state: ConversationState, statusText: String)
         fun onSpeechDetectedChanged(detected: Boolean)
         fun onAudioLevel(level: Float)
+        fun onPlaybackAudioLevel(level: Float) {}
         fun onTurnsUpdated(turns: List<ConversationTurn>)
         suspend fun onUserTurnCommitted(turn: ConversationTurn) {}
         suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {}
@@ -101,6 +102,10 @@ class ConversationEngine internal constructor(
         fun onModelLoadStatesChanged(asrLoaded: Boolean, llmLoaded: Boolean, ttsLoaded: Boolean) {}
         fun onAudioHardwareChanged(status: AudioHardwareStatus) {}
         fun onErrorRecorded(message: String) {}
+        /** Low-volume, per-turn diagnostics; implementations should persist without blocking audio callbacks. */
+        fun onTurnDiagnostic(turnId: Long, stage: String, detail: String = "") {}
+        /** Structured exception callback; implementations must persist it off the inference/audio thread. */
+        fun onTurnFailure(turnId: Long, component: String, error: Throwable) {}
         fun onCallEnded()
     }
 
@@ -141,6 +146,9 @@ class ConversationEngine internal constructor(
     init {
         playbackEngine.setPlaybackStateListener { playing ->
             updateAudioHardware { it.copy(isPlaying = playing) }
+        }
+        playbackEngine.setPlaybackLevelListener { level ->
+            callbacks?.onPlaybackAudioLevel(level)
         }
     }
 
@@ -319,6 +327,9 @@ class ConversationEngine internal constructor(
                             ConversationState.LISTENING, ConversationState.INTERRUPTED -> {
                                 consecutiveBargeInWindows = 0
                                 val segments = currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
+                                if (segments.isNotEmpty()) {
+                                    reportTurnDiagnostic(turnGeneration.get() + 1L, "vad_segment_ready", "segments=${segments.size};samples=${segments.last().size};state=${_state.value}")
+                                }
                                 if (segments.isNotEmpty() &&
                                     _state.value != ConversationState.PROCESSING &&
                                     !turnInFlight.get()
@@ -448,12 +459,15 @@ class ConversationEngine internal constructor(
     ) {
         if (!turnInFlight.compareAndSet(false, true)) return
         val myGeneration = turnGeneration.incrementAndGet()
+        reportTurnDiagnostic(myGeneration, "turn_started", "samples=${samples.size};sample_rate=$sampleRate")
         activeTurnJob?.cancel()
         updateState(ConversationState.PROCESSING, "Transcribiendo tu voz…")
 
         activeTurnJob = scope.launch {
             try {
+                reportTurnDiagnostic(myGeneration, "asr_started", "samples=${samples.size}")
                 val asrResult = speechRecognizer.transcribe(samples, sampleRate)
+                reportTurnDiagnostic(myGeneration, "asr_completed", "characters=${asrResult.text.length};audio_ms=${asrResult.audioMs};decode_ms=${asrResult.decodeMs}")
                 if (!callActive.get() ||
                     callSessionEpoch.get() != sessionEpoch ||
                     turnGeneration.get() != myGeneration
@@ -463,10 +477,12 @@ class ConversationEngine internal constructor(
 
                 val userText = asrResult.text.trim()
                 if (userText.isBlank() || userText.none { it.isLetterOrDigit() }) {
+                    reportTurnDiagnostic(myGeneration, "asr_empty_ignored", "characters=0")
                     updateState(ConversationState.LISTENING, "En llamada · Escuchando en español…")
                     return@launch
                 }
 
+                reportTurnDiagnostic(myGeneration, "user_turn_commit_started", "characters=${userText.length}")
                 val userTurn = session.addUserMessage(
                     text = userText,
                     audioMs = asrResult.audioMs,
@@ -474,7 +490,9 @@ class ConversationEngine internal constructor(
                 )
                 callbacks?.onTurnsUpdated(session.turnsSnapshot())
                 callbacks?.onUserTurnCommitted(userTurn)
+                reportTurnDiagnostic(myGeneration, "user_turn_commit_completed", "turn_id=${userTurn.id}")
                 updateState(ConversationState.PROCESSING, "ORION está pensando…")
+                reportTurnDiagnostic(myGeneration, "llm_started", "history_messages=${session.historySnapshot().size}")
 
                 val sentenceChannel = Channel<String>(Channel.UNLIMITED)
                 val chunker = SpeechSentenceChunker()
@@ -488,7 +506,9 @@ class ConversationEngine internal constructor(
                 val playbackFailureReported = AtomicBoolean(false)
                 val ttsConsumer = async(ioDispatcher) {
                     var sessionBegun = false
+                    var pcmChunksWritten = 0
                     for (sentence in sentenceChannel) {
+                        reportTurnDiagnostic(myGeneration, "tts_sentence_started", "characters=${sentence.length}")
                         if (!callActive.get() ||
                             callSessionEpoch.get() != sessionEpoch ||
                             turnGeneration.get() != myGeneration ||
@@ -511,7 +531,9 @@ class ConversationEngine internal constructor(
                                             sessionBegun = true
                                         }
                                         val wrote = playbackEngine.writeSamples(pcmChunk, sr)
+                                        if (wrote) pcmChunksWritten++
                                         if (wrote && firstAudioStartMs < 0L) {
+                                            reportTurnDiagnostic(myGeneration, "tts_first_pcm_written", "sample_rate=$sr;chunks=$pcmChunksWritten")
                                             val now = clockMs()
                                             firstAudioClockMs = now
                                             firstAudioStartMs = now - speechEndedMs
@@ -533,6 +555,7 @@ class ConversationEngine internal constructor(
                                             turnGeneration.get() == myGeneration &&
                                             playbackFailureReported.compareAndSet(false, true)
                                         ) {
+                                            callbacks?.onTurnFailure(myGeneration, "tts_playback", error)
                                             callbacks?.onErrorRecorded(
                                                 "Voz TTS: No se pudo iniciar/reproducir audio: ${error.message ?: error.javaClass.simpleName}. La respuesta escrita se conserva."
                                             )
@@ -547,6 +570,7 @@ class ConversationEngine internal constructor(
                                 turnGeneration.get() == myGeneration &&
                                 playbackFailureReported.compareAndSet(false, true)
                             ) {
+                                callbacks?.onTurnFailure(myGeneration, "tts_synthesis", error)
                                 callbacks?.onErrorRecorded(
                                     "Voz TTS: Falló la síntesis: ${error.message ?: error.javaClass.simpleName}. La respuesta escrita se conserva."
                                 )
@@ -556,6 +580,13 @@ class ConversationEngine internal constructor(
                         }
                         totalTtsMs += synthResult.synthMs
                         totalSynthAudioMs += synthResult.audioDurationMs
+                        reportTurnDiagnostic(myGeneration, "tts_sentence_completed", "synth_ms=${synthResult.synthMs};audio_ms=${synthResult.audioDurationMs};pcm_chunks=$pcmChunksWritten")
+                        if (pcmChunksWritten == 0 && !playbackFailureReported.get()) {
+                            playbackFailureReported.set(true)
+                            callbacks?.onErrorRecorded("Voz TTS: el sintetizador terminó sin entregar muestras PCM reproducibles.")
+                            reportTurnDiagnostic(myGeneration, "tts_no_pcm_output", "synth_ms=${synthResult.synthMs};audio_ms=${synthResult.audioDurationMs}")
+                            break
+                        }
                     }
                     if (callActive.get() &&
                         callSessionEpoch.get() == sessionEpoch &&
@@ -612,6 +643,7 @@ class ConversationEngine internal constructor(
                     return@launch
                 }
 
+                reportTurnDiagnostic(myGeneration, "llm_completed", "characters=${llmResult.text.length};cancelled=${llmResult.cancelled};tokens=${llmResult.tokensGenerated}")
                 val draftReply = llmResult.text.ifBlank { streamedDisplay.toString().trim() }
                 val verifiedReply = when {
                     draftReply.isBlank() -> ""
@@ -622,6 +654,7 @@ class ConversationEngine internal constructor(
                     }
                 }
                 if (verifiedReply.isNotBlank()) {
+                    reportTurnDiagnostic(myGeneration, "assistant_text_ready", "characters=${verifiedReply.length}")
                     callbacks?.onStreamingText(verifiedReply)
                     // Keep source markers and the bibliography visible in the transcript,
                     // but do not make the speech synthesizer read citation numbers or URLs.
@@ -648,6 +681,7 @@ class ConversationEngine internal constructor(
                 // A broken AudioTrack or synthesizer must never erase the model's answer.
                 val replyText = verifiedReply
                 if (replyText.isNotBlank()) {
+                    reportTurnDiagnostic(myGeneration, "assistant_commit_started", "characters=${replyText.length}")
                     val initialLatency = TurnLatencyMetrics(
                         asrMs = asrResult.decodeMs,
                         llmFirstTokenMs = llmResult.firstTokenMs,
@@ -663,12 +697,16 @@ class ConversationEngine internal constructor(
                     val assistantTurn = session.addAssistantMessage(replyText, initialLatency)
                     callbacks?.onTurnsUpdated(session.turnsSnapshot())
                     callbacks?.onAssistantTurnCommitted(assistantTurn)
+                    reportTurnDiagnostic(myGeneration, "assistant_commit_completed", "turn_id=${assistantTurn.id}")
+                } else {
+                    reportTurnDiagnostic(myGeneration, "assistant_reply_empty", "llm_text_empty=true")
                 }
 
                 val ttsCompleted = withTimeoutOrNull(TTS_TURN_TIMEOUT_MS) {
                     ttsConsumer.await()
                     true
                 } ?: false
+                reportTurnDiagnostic(myGeneration, if (ttsCompleted) "tts_pipeline_completed" else "tts_pipeline_timeout", "completed=$ttsCompleted;tts_ms=$totalTtsMs;audio_ms=$totalSynthAudioMs")
                 if (!ttsCompleted) {
                     ttsConsumer.cancel()
                     playbackEngine.stopImmediately()
@@ -723,6 +761,7 @@ class ConversationEngine internal constructor(
                     turnGeneration.get() == myGeneration
                 ) {
                     updateState(ConversationState.LISTENING, "En llamada · Escuchando en español…")
+                    reportTurnDiagnostic(myGeneration, "listening_resumed", "call_active=true")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -733,6 +772,8 @@ class ConversationEngine internal constructor(
                 ) {
                     callbacks?.onStreamingText("")
                     val msg = "Error en turno de conversación: ${e.message ?: "error desconocido"}"
+                    reportTurnDiagnostic(myGeneration, "turn_failed", "error_type=${e.javaClass.simpleName.take(80)}")
+                    callbacks?.onTurnFailure(myGeneration, "conversation", e)
                     callbacks?.onErrorRecorded(msg)
                     updateState(ConversationState.ERROR, msg)
                     delay(1200L)
@@ -812,6 +853,12 @@ class ConversationEngine internal constructor(
         val tts = speechSynthesizer.isLoaded()
         callbacks?.onModelLoadStatesChanged(asrLoaded = asr, llmLoaded = llm, ttsLoaded = tts)
         callbacks?.onModelsInRamChanged(asr || llm || tts)
+    }
+
+    private fun reportTurnDiagnostic(turnId: Long, stage: String, detail: String = "") {
+        // Only numeric/boolean allowlisted metadata is persisted; never include transcript text.
+        val safeDetail = detail.replace(Regex("[^A-Za-z0-9_=;.-]"), "_").take(200)
+        callbacks?.onTurnDiagnostic(turnId, stage, safeDetail)
     }
 
     private fun updateAudioHardware(transform: (AudioHardwareStatus) -> AudioHardwareStatus) {

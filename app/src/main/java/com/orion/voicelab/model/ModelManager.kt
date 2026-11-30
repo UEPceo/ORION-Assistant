@@ -9,6 +9,7 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -44,6 +45,8 @@ internal data class ParsedContentRange(
 internal object ResumableHttpDownloader {
 
     private const val MAX_REDIRECTS = 5
+    private const val MAX_NETWORK_ATTEMPTS = 3
+    private const val RETRY_BASE_DELAY_MS = 900L
     private val contentRangeStrictPattern = Regex("""^bytes\s+(\d+)-(\d+)/(\d+)$""", RegexOption.IGNORE_CASE)
     private val unsatRangePattern = Regex("""^bytes\s+\*/(\d+)$""", RegexOption.IGNORE_CASE)
 
@@ -67,7 +70,7 @@ internal object ResumableHttpDownloader {
         var lastStatus = 0
         var resumedFrom = 0L
 
-        while (attempt < 2) {
+        while (attempt < MAX_NETWORK_ATTEMPTS) {
             checkCancelled(spec)
             attempt++
             val existingBytes = if (partFile.isFile) partFile.length() else 0L
@@ -170,6 +173,8 @@ internal object ResumableHttpDownloader {
                     effectiveExisting = 0L
                     totalBytes = if (contentLen > 0L) contentLen else (spec.expectedExactBytes ?: -1L)
                     expectedSliceBytes = if (contentLen > 0L) contentLen else -1L
+                } else if (code == 408 || code == 429 || code in 500..599) {
+                    throw IOException("Servidor temporalmente no disponible (HTTP $code)")
                 } else {
                     error("Descarga HTTP $code")
                 }
@@ -230,6 +235,16 @@ internal object ResumableHttpDownloader {
                     )
                 }
                 break
+            } catch (error: IOException) {
+                if (attempt >= MAX_NETWORK_ATTEMPTS) throw error
+                checkCancelled(spec)
+                val backoffMs = RETRY_BASE_DELAY_MS * (1L shl (attempt - 1))
+                try {
+                    Thread.sleep(backoffMs)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw CancellationException("Descarga cancelada durante la espera de reintento")
+                }
             } finally {
                 connection?.disconnect()
                 if (shouldDeletePartOnRetry && partFile.exists()) {

@@ -12,7 +12,8 @@ object BrainTurnContextComposer {
         planningGuidance: String = "",
         criticalReviewGuidance: String = "",
         creativeContext: String = "",
-        selfKnowledgeContext: String = ""
+        selfKnowledgeContext: String = "",
+        masterFileContext: String = ""
     ): String = listOf(
         basePrompt,
         knowledgePrompt,
@@ -20,7 +21,8 @@ object BrainTurnContextComposer {
         planningGuidance,
         criticalReviewGuidance,
         creativeContext,
-        selfKnowledgeContext
+        selfKnowledgeContext,
+        masterFileContext
     ).map(String::trim)
         .filter(String::isNotBlank)
         .joinToString("\n\n")

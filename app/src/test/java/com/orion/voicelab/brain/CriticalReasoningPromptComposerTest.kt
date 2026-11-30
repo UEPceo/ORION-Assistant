@@ -36,6 +36,14 @@ class CriticalReasoningPromptComposerTest {
     }
 
     @Test
+    fun naturalMultiConstraintDecisionRequestsReceiveCriticalReview() {
+        val request = "Tengo dos opciones con distinto presupuesto y varias restricciones. " +
+            "Necesito valorar ventajas, consecuencias y prioridades antes de elegir."
+        assertTrue(CriticalReasoningPromptComposer.shouldApply(request))
+        assertTrue(CriticalReasoningPromptComposer.compose(request).contains("comprueba cada una por separado"))
+    }
+
+    @Test
     fun criticalReviewGuidanceIsComposedAsItsOwnPromptChannel() {
         val prompt = CriticalReasoningPromptComposer.compose("Compara dos arquitecturas de software.")
         val composed = com.orion.voicelab.knowledge.BrainTurnContextComposer.compose(

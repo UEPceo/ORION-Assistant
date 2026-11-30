@@ -37,13 +37,23 @@ object ChatPromptFormatter {
         maxTurns: Int = 10,
         maxContextTokens: Int = 2048
     ): String {
-        val promptBudget = ContextWindowBudgetPolicy.promptChars(maxContextTokens)
-        val safeSystem = systemPrompt.trim()
-        require(safeSystem.length + SYSTEM_OVERHEAD_CHARS <= promptBudget) {
-            "El prompt de sistema supera el presupuesto del contexto efectivo; reduce contexto antes de generar."
-        }
         require(maxTurns > 0) { "El número de turnos debe ser positivo." }
-        val recentHistory = history.takeLast(maxTurns)
+        val promptBudget = ContextWindowBudgetPolicy.promptChars(maxContextTokens)
+        val recentHistory = history.filter { it.role != ChatRole.SYSTEM }.takeLast(maxTurns)
+        val latestUser = recentHistory.lastOrNull { it.role == ChatRole.USER }
+        val latestUserCost = latestUser?.content?.length?.plus(MESSAGE_OVERHEAD_CHARS) ?: 0
+        val systemAndHistoryBudget = promptBudget - latestUserCost - SYSTEM_OVERHEAD_CHARS - MESSAGE_OVERHEAD_CHARS
+        require(systemAndHistoryBudget >= 96) {
+            "El mensaje actual consume el presupuesto efectivo del contexto; no se enviará truncado."
+        }
+        // Keep identity, safety and core behavior at the beginning. Optional memory,
+        // evidence and skill sections are appended later and are reduced first.
+        val systemCap = if (systemPrompt.trim().length <= systemAndHistoryBudget) {
+            systemAndHistoryBudget
+        } else {
+            (systemAndHistoryBudget * 0.68).toInt().coerceAtLeast(96)
+        }
+        val safeSystem = fitSystemPrompt(systemPrompt.trim(), systemCap)
         val selected = mutableListOf<ChatMessage>()
         var usedChars = safeSystem.length + SYSTEM_OVERHEAD_CHARS
         for ((reverseIndex, message) in recentHistory.asReversed().withIndex()) {
@@ -84,6 +94,16 @@ object ChatPromptFormatter {
             }
             append("<|im_start|>assistant\n")
         }
+    }
+
+    private fun fitSystemPrompt(prompt: String, maxChars: Int): String {
+        if (prompt.length <= maxChars) return prompt
+        val marker = "\n[Se ha reducido el contexto complementario para respetar la ventana del modelo.]"
+        val contentLimit = (maxChars - marker.length).coerceAtLeast(1)
+        val prefix = prompt.take(contentLimit)
+        val boundary = maxOf(prefix.lastIndexOf('\n'), prefix.lastIndexOf(' '))
+        val safePrefix = if (boundary >= (contentLimit * 0.65).toInt()) prefix.take(boundary) else prefix
+        return (safePrefix.trimEnd() + marker).take(maxChars)
     }
 
     private const val SYSTEM_OVERHEAD_CHARS = 56

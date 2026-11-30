@@ -74,6 +74,56 @@ object ConversationSummaryHierarchy {
         return parts.joinToString("\n").take(TOTAL_MAX_CHARS)
     }
 
+    /**
+     * Keeps every available summary layer represented when the prompt has a much
+     * smaller budget than the persisted summary. The tail of each layer is retained
+     * so the most recent evidence in that layer survives compaction.
+     */
+    fun compactForPrompt(summary: String, maxChars: Int = 480): String {
+        if (summary.isBlank() || maxChars <= 0) return ""
+        if (summary.length <= maxChars) return summary
+
+        data class Layer(val label: String, val weight: Int, val content: String)
+        val prefixes = listOf(
+            Triple("Long-term (explicit user decisions/preferences): ", "Long-term:", 4),
+            Triple("Session (older context): ", "Session:", 3),
+            Triple("Recent context (before detailed history): ", "Recent:", 3)
+        )
+        val layers = summary.lineSequence().mapNotNull { line ->
+            val prefix = prefixes.firstOrNull { line.startsWith(it.first) } ?: return@mapNotNull null
+            val content = line.removePrefix(prefix.first).trim()
+            if (content.isBlank()) null else Layer(prefix.second, prefix.third, content)
+        }.toList()
+
+        if (layers.isEmpty()) return summary.take(maxChars)
+        val fixedChars = layers.sumOf { it.label.length + 1 } + (layers.size - 1)
+        val contentBudget = (maxChars - fixedChars).coerceAtLeast(0)
+        if (contentBudget == 0) return summary.take(maxChars)
+
+        val totalWeight = layers.sumOf { it.weight }
+        val allocations = layers.map { contentBudget * it.weight / totalWeight }.toMutableList()
+        var remainder = contentBudget - allocations.sum()
+        var index = 0
+        while (remainder > 0) {
+            allocations[index % allocations.size]++
+            remainder--
+            index++
+        }
+
+        return layers.mapIndexedNotNull { layerIndex, layer ->
+            val content = tailAtWordBoundary(layer.content, allocations[layerIndex])
+            if (content.isBlank()) null else "${layer.label} $content"
+        }.joinToString("\n").take(maxChars)
+    }
+
+    private fun tailAtWordBoundary(value: String, maxChars: Int): String {
+        if (maxChars <= 0) return ""
+        if (value.length <= maxChars) return value
+        val tail = value.takeLast(maxChars)
+        val firstSpace = tail.indexOf(' ')
+        return if (firstSpace >= 0) tail.substring(firstSpace + 1).trimStart() else tail
+    }
+
     private fun render(messages: List<ConversationMessageEntity>, maxChars: Int): String {
         if (messages.isEmpty() || maxChars <= 0) return ""
         val lines = mutableListOf<String>()
