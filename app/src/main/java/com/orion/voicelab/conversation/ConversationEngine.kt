@@ -86,6 +86,8 @@ class ConversationEngine internal constructor(
         private const val BARGE_IN_MIN_RMS = 0.04f
         private const val ECHO_COOLDOWN_MS = 240L
         private const val TTS_TURN_TIMEOUT_MS = 15_000L
+        private const val VERIFICATION_TIMEOUT_MS = 6_000L
+        private const val ASSISTANT_PERSISTENCE_TIMEOUT_MS = 5_000L
     }
 
     interface Callbacks {
@@ -618,12 +620,22 @@ class ConversationEngine internal constructor(
                     !shouldVerifyDraft -> draftReply
                     responseVerifier == null -> draftReply
                     else -> {
-                        // Verification is auxiliary: it must never prevent ORION from replying.
-                        val verification = withTimeoutOrNull(6_000L) {
-                            responseVerifier.invoke(userText, draftReply).trim().takeIf { it.isNotBlank() }
+                        // Verification is auxiliary: timeout or ordinary failure must not
+                        // discard the generated answer or strand the turn. Cancellation,
+                        // however, belongs to the caller and must propagate.
+                        val verification = try {
+                            withTimeoutOrNull(VERIFICATION_TIMEOUT_MS) {
+                                responseVerifier.invoke(userText, draftReply).trim().takeIf { it.isNotBlank() }
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
                         }
                         if (verification == null) {
-                            callbacks?.onErrorRecorded("Verificación: timeout tras 6 s; se entrega el borrador para evitar bloquear la conversación.")
+                            callbacks?.onErrorRecorded(
+                                "Verificación: no completada o fallida; se entrega el borrador para evitar bloquear la conversación."
+                            )
                             draftReply
                         } else verification
                     }
@@ -671,12 +683,14 @@ class ConversationEngine internal constructor(
                     callbacks?.onTurnsUpdated(session.turnsSnapshot())
                     // Persistence is auxiliary; do not strand a generated answer or TTS.
                     try {
-                        val persisted = withTimeoutOrNull(5_000L) {
+                        val persisted = withTimeoutOrNull(ASSISTANT_PERSISTENCE_TIMEOUT_MS) {
                             callbacks?.onAssistantTurnCommitted(assistantTurn)
                             true
                         } ?: false
                         if (!persisted) callbacks?.onErrorRecorded("Persistencia: guardar respuesta superó 5 s; se conserva visible en la sesión.")
-                    } catch (persistError: Exception) {
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
                         callbacks?.onErrorRecorded("Persistencia: fallo al guardar; respuesta conservada en sesión.")
                     }
                 }
