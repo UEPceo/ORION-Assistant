@@ -10,6 +10,8 @@ Local-first technical trace for recoverable errors, exceptions, fatal crashes, A
 - recordOperationalError remains compatible with existing call sites and routes failures through the shared logger.
 - Uncaught Java/Kotlin exceptions and Android historical process-exit reports are preserved.
 - Voice metrics are allowlisted; transcript text and audio are not logged by voice-event metrics.
+- Conversation traces distinguish context resolution, model generation, streamed-text fallback, empty output, answer verification, assistant persistence, TTS enqueue/synthesis, PCM delivery, and playback completion.
+- Timing metadata records elapsed context/generation/verification time and first-token latency. Failure labels are restricted to exception class identifiers; free-form exception messages and transcripts are not included in voice-stage events.
 - Conversation-stage diagnostics distinguish LLM completion, cancellation, empty output, assistant-text readiness, and voice barge-in. Cancellation context is limited to boolean session/generation validity flags.
 - Voice barge-in is accepted only while ORION is actively speaking; microphone/VAD activity during LLM processing is discarded so it cannot cancel an in-flight answer.
 - Diagnostic storage rotates at 512 KiB to one previous file. Export combines the rotated and active tail with a 64 KiB cap.
@@ -24,6 +26,8 @@ The log remains in app-private storage and is only exported through the user's e
 ## Manual validation
 1. Trigger a harmless recoverable error and confirm its event/session IDs appear in both recent errors and exported report.
 2. Run an ASR session and verify lifecycle breadcrumbs; confirm transcripts are absent from trace.
+3. Exercise an LLM turn and verify context/generation/verification stages, first-token timing, and empty-output versus streamed-fallback classification.
+4. Force a TTS synthesis/playback failure and verify the report identifies enqueue, synthesis, PCM-write, persistence, or playback boundary without recording spoken text.
 3. While ORION is processing an LLM turn, speak briefly and confirm the generation continues; while ORION is speaking, sustained speech should still interrupt playback.
 3. Export diagnostics twice, including after a simulated export failure, and verify export failure itself is logged.
 4. Generate enough log volume to rotate; verify both files are included, bounded, and readable.
