@@ -478,6 +478,11 @@ private fun GitHubConnectorCard(
             }
             Text(connector.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
+                "LECTURA + ESCRITURA CON CONFIRMACIÓN · ramas, commits y PR según permisos de la GitHub App",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
                 text = "Los permisos efectivos los define la GitHub App y los repositorios que selecciones al instalarla. ORION no solicita scopes amplios de OAuth.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -714,6 +719,11 @@ private fun SocialConnectorCard(
                 )
             }
             Text(connector.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "PUBLICAR: vista previa + aprobación individual · DESCONECTAR: confirmación",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
             if (accounts.isNotEmpty()) {
                 accounts.forEach { account ->
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
