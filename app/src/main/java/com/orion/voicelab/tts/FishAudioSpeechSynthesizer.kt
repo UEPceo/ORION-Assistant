@@ -162,26 +162,38 @@ internal object WavPcmDecoder {
         require(bytes.size >= 44 && ascii(bytes, 0, 4) == "RIFF" && ascii(bytes, 8, 4) == "WAVE") {
             "Fish Audio no devolvió un WAV válido."
         }
+        val riffSize = uint32(bytes, 4)
+        val riffEndLong = riffSize + 8L
+        require(riffSize >= 4L && riffEndLong <= bytes.size.toLong()) {
+            "El tamaño declarado del contenedor WAV no es válido."
+        }
+        val riffEnd = riffEndLong.toInt()
         var offset = 12
         var format = -1
         var channels = 0
         var sampleRate = 0
+        var byteRate = 0L
+        var blockAlign = 0
         var bitsPerSample = 0
         var dataOffset = -1
         var dataSize = 0
-        while (offset + 8 <= bytes.size) {
+        while (offset < riffEnd) {
+            require(offset + 8 <= riffEnd) { "Cabecera de bloque WAV truncada." }
             val id = ascii(bytes, offset, 4)
             val sizeLong = uint32(bytes, offset + 4)
             require(sizeLong <= Int.MAX_VALUE) { "Bloque WAV demasiado grande." }
             val size = sizeLong.toInt()
             val body = offset + 8
-            require(body.toLong() + size <= bytes.size.toLong()) { "El WAV contiene un bloque truncado." }
+            val paddedEnd = body.toLong() + size + (size and 1)
+            require(paddedEnd <= riffEnd.toLong()) { "El WAV contiene un bloque truncado." }
             when (id) {
                 "fmt " -> {
                     require(size >= 16) { "Cabecera WAV incompleta." }
                     format = uint16(bytes, body)
                     channels = uint16(bytes, body + 2)
                     sampleRate = uint32(bytes, body + 4).toInt()
+                    byteRate = uint32(bytes, body + 8)
+                    blockAlign = uint16(bytes, body + 12)
                     bitsPerSample = uint16(bytes, body + 14)
                 }
                 "data" -> {
@@ -189,8 +201,9 @@ internal object WavPcmDecoder {
                     dataSize = size
                 }
             }
-            offset = body + size + (size and 1)
+            offset = paddedEnd.toInt()
         }
+        require(offset == riffEnd) { "El contenedor WAV termina en una posición no válida." }
         require(format == 1 || format == 3) { "Formato WAV no compatible." }
         require(channels in 1..2 && sampleRate in 8_000..96_000) { "Parámetros WAV no compatibles." }
         require((format == 1 && bitsPerSample in setOf(16, 24, 32)) ||
@@ -198,6 +211,10 @@ internal object WavPcmDecoder {
         require(dataOffset >= 0 && dataSize > 0) { "El WAV no contiene audio." }
         val bytesPerSample = bitsPerSample / 8
         val frameBytes = bytesPerSample * channels
+        require(blockAlign == frameBytes && byteRate == sampleRate.toLong() * frameBytes) {
+            "La cabecera WAV declara una alineación o tasa de bytes incoherente."
+        }
+        require(dataSize % frameBytes == 0) { "El bloque de audio termina a mitad de una muestra." }
         val frameCount = dataSize / frameBytes
         require(frameCount in 1..(sampleRate * 180)) { "Duración WAV fuera del límite permitido." }
         val samples = FloatArray(frameCount)
