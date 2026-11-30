@@ -1,5 +1,7 @@
 package com.orion.voicelab.brain
 
+import com.orion.voicelab.OrionCrashDiagnostics
+
 enum class ImprovementPriority { CRITICAL, HIGH, MEDIUM, LOW }
 enum class ImprovementEvidenceKind { USER_FEEDBACK, CAPABILITY_GAP, OBSERVED_DIAGNOSTIC, HEURISTIC_DIAGNOSTIC, DIAGNOSTIC_HYPOTHESIS }
 
@@ -196,7 +198,15 @@ object SupervisedImprovementPlanner {
         )
         return proposals.distinctBy { it.id }
             .map { proposal ->
-                proposal.copy(acceptanceCriteria = (proposal.acceptanceCriteria + physicalAndCiCriteria).distinct())
+                proposal.copy(
+                    title = OrionCrashDiagnostics.sanitizeDiagnosticExportText(proposal.title),
+                    evidence = OrionCrashDiagnostics.sanitizeDiagnosticExportText(proposal.evidence),
+                    rationale = OrionCrashDiagnostics.sanitizeDiagnosticExportText(proposal.rationale),
+                    recommendedTask = OrionCrashDiagnostics.sanitizeDiagnosticExportText(proposal.recommendedTask),
+                    acceptanceCriteria = (proposal.acceptanceCriteria + physicalAndCiCriteria)
+                        .map(OrionCrashDiagnostics::sanitizeDiagnosticExportText)
+                        .distinct()
+                )
             }
             .sortedWith(
                 compareBy<SupervisedImprovementProposal> { it.priority.ordinal }
