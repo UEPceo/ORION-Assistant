@@ -109,7 +109,7 @@ object ChatAttachmentReader {
     }
 
     fun buildMessage(userText: String, attachments: List<ChatAttachment>): String = buildString {
-        append(userText.trim())
+        append(userText.trim().ifBlank { if (attachments.isNotEmpty()) "Analiza los archivos adjuntos." else "" })
         attachments.forEach { attachment -> append(attachment.toPromptContext()) }
     }.take(16_000)
 }
