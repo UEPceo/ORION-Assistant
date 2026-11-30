@@ -1,9 +1,19 @@
 package com.orion.voicelab
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OrionVoiceDiagnosticPrivacyTest {
+    @Test
+    fun traceIdsAreDistinctAndReadableForCorrelation() {
+        val first = OrionCrashDiagnostics.newTraceId("CALL")
+        val second = OrionCrashDiagnostics.newTraceId("CALL")
+        assertTrue(first.startsWith("CALL-"))
+        assertTrue(second.startsWith("CALL-"))
+        assertTrue(first != second)
+    }
+
     @Test
     fun unknownEventNamesCannotCarryArbitraryTextIntoLogs() {
         assertEquals("capture_started", OrionCrashDiagnostics.sanitizeVoiceEventName("capture_started"))
