@@ -36,3 +36,17 @@ Estado: Gmail dispone de integración de lectura; GitHub dispone de lectura y es
 - docs/CONNECTORS_AUTHENTICATION.md: autenticación Gmail/GitHub.
 - docs/PRIORITY_CONNECTORS.md: alcance, límites de Android y orden de implementación de los cuatro conectores nuevos.
 - docs/ORION_BRAIN_ARCHITECTURE.md: separación entre conocimiento, memoria personal, evidencia y ejecución de herramientas.
+
+
+## Sincronización de capacidades y estado real (30-11-2026)
+
+- `ConnectorDescriptor.operations` es el manifiesto de nombres exactos que acepta el provider registrado.
+- `ToolCapabilityCatalog` no debe anunciar operaciones de conectores desde una lista estática: se hidrata con `ConnectorRegistry` en tiempo de ejecución y filtra contra `ConnectorActionGate.knownOperations`. Si falta el provider, sus operaciones disponibles son cero.
+- CI debe fallar si un manifiesto de provider contiene operaciones fuera del allowlist central o si el catálogo expone operaciones no presentes en el manifiesto.
+- **Gmail — solo lectura:** `search_messages`, `get_message`, `read_latest_message`. Sin creación de borradores ni envío; scope `gmail.readonly`.
+- **Calendario Android — preparación UI:** consulta y creación se gestionan desde su pantalla nativa con permisos contextuales; `ACTION_INSERT` abre la app de calendario para revisión/guardado. No hay `create_event` ni `read_events` invocable por el planificador.
+- **Google Maps:** `search_place` es lectura; `navigate` es una acción externa y requiere confirmación/acción explícita.
+- **GitHub:** lectura y operaciones de rama/commit/PR declaradas por su provider; las escrituras exigen aprobación exacta.
+- **Redes sociales:** operaciones del broker OAuth están declaradas en cada provider; publicar y desconectar requieren autorización contextual. Registro del adaptador no significa cuenta conectada.
+- **No implementado:** Instagram/TikTok/YouTube/Facebook no deben presentarse como operativos si falta provider, endpoint o configuración. La UI debe indicar el estado real.
+- **Evidencia:** código inspeccionado, CI verificado, verificado en dispositivo y heurístico son etiquetas distintas. No inferir disponibilidad autenticada de un descriptor registrado.
