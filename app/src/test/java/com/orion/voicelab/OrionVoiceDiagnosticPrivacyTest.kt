@@ -62,11 +62,11 @@ class OrionVoiceDiagnosticPrivacyTest {
     @Test
     fun rejectsUnsafeDiagnosticFailureLabelsAndUnknownStages() {
         val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
-            "turn=4 stage=turn_cancelled call_active=false session_valid=true " +
+            "turn=4 stage=audio_playback_started call_active=false session_valid=true " +
                 "generation_current=false error_type=private%20user%20text"
         )
         assertEquals(
-            "turn=4 stage=turn_cancelled call_active=false session_valid=true generation_current=false",
+            "turn=4 stage=audio_playback_started call_active=false session_valid=true generation_current=false",
             safe
         )
     }
