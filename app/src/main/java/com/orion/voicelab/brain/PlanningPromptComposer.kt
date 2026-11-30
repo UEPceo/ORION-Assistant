@@ -13,7 +13,7 @@ object PlanningPromptComposer {
    .joinToString("; ") { "${it.name}: ${it.availability} (${it.limitation})" }.take(700)
   val pescaiaOperations = currentTools.firstOrNull { it.id == "pescaia" }?.operations.orEmpty()
   val pescaiaGuidance = if (pescaiaOperations.containsAll(setOf("search_public", "inspect", "scroll", "click", "fill", "select", "submit"))) {
-   "- PescaIA Surfcasting: usa solo connectorId=PESCAIA y operaciones registradas. CONNECTOR_READ admite search_public, inspect y scroll. inspect admite offset (0-500), limit (1-100), text_offset (0-12000) y text_limit (1-4000). CONNECTOR_WRITE admite click, fill, select y submit; requiere risk HIGH y aprobación contextual que muestre el control y valor exactos. Contraseñas, archivos y campos ocultos solo pueden completarse manualmente. Navegación limitada a HTTPS en pescaisurfcasting.company."
+   "- PescaIA Surfcasting: usa solo connectorId=PESCAIA y operaciones registradas. CONNECTOR_READ admite search_public, inspect y scroll. inspect admite offset (0-500), limit (1-100), text_offset (0-12000) y text_limit (1-4000). CONNECTOR_WRITE admite click, fill, select y submit; requiere risk HIGH y aprobación contextual que muestre el control y valor exactos. Si una inspección devuelve node_id y page_version, inclúyelos para validar que el control no ha cambiado. Contraseñas, archivos y campos ocultos solo pueden completarse manualmente. Navegación limitada a HTTPS en pescaisurfcasting.company."
   } else {
    "- PescaIA Surfcasting: no hay un provider con operaciones completas registrado en esta sesión; no propongas pasos CONNECTOR_READ/CONNECTOR_WRITE para PescaIA."
   }
