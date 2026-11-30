@@ -42,7 +42,7 @@ Estado: Gmail dispone de integración de lectura; GitHub dispone de lectura y es
 
 - `ConnectorDescriptor.operations` es el manifiesto de nombres exactos que acepta el provider registrado.
 - `ToolCapabilityCatalog` no debe anunciar operaciones de conectores desde una lista estática: se hidrata con `ConnectorRegistry` en tiempo de ejecución y filtra contra `ConnectorActionGate.knownOperations`. Si falta el provider, sus operaciones disponibles son cero.
-- CI debe fallar si un manifiesto de provider contiene operaciones fuera del allowlist central o si el catálogo expone operaciones no presentes en el manifiesto.
+- CI debe fallar si un manifiesto de provider contiene operaciones fuera del allowlist central o si el catálogo expone operaciones no presentes en el manifiesto. El dispatcher también rechaza providers marcados como no implementados y cualquier operación fuera de su descriptor.
 - **Gmail — solo lectura:** `search_messages`, `get_message`, `read_latest_message`. Sin creación de borradores ni envío; scope `gmail.readonly`.
 - **Calendario Android — preparación UI:** consulta y creación se gestionan desde su pantalla nativa con permisos contextuales; `ACTION_INSERT` abre la app de calendario para revisión/guardado. No hay `create_event` ni `read_events` invocable por el planificador.
 - **Google Maps:** `search_place` es lectura; `navigate` es una acción externa y requiere confirmación/acción explícita.
