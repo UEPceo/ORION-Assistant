@@ -204,7 +204,7 @@ object SupervisedImprovementPlanner {
                     rationale = OrionCrashDiagnostics.sanitizeDiagnosticExportText(proposal.rationale),
                     recommendedTask = OrionCrashDiagnostics.sanitizeDiagnosticExportText(proposal.recommendedTask),
                     acceptanceCriteria = (proposal.acceptanceCriteria + physicalAndCiCriteria)
-                        .map(OrionCrashDiagnostics::sanitizeDiagnosticExportText)
+                        .map { OrionCrashDiagnostics.sanitizeDiagnosticExportText(it) }
                         .distinct()
                 )
             }
