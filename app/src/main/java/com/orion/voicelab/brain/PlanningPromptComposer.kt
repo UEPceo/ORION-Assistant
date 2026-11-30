@@ -8,7 +8,7 @@ object PlanningPromptComposer {
  }
  fun compose(userText:String, registry: com.orion.voicelab.connectors.ConnectorRegistry? = null):String {
   if(!isMultiStepRequest(userText))return ""
-  val currentTools = registry?.let(ToolCapabilityCatalog::synchronizedWith) ?: ToolCapabilityCatalog.tools
+  val currentTools = registry?.let { ToolCapabilityCatalog.synchronizedWith(it) } ?: ToolCapabilityCatalog.tools
   val available = currentTools.filter { (it.availability == ToolAvailability.OPERATIONAL || it.availability == ToolAvailability.PARTIAL) && it.operations.isNotEmpty() }
    .joinToString("; ") { "${it.name}: ${it.availability} (${it.limitation})" }.take(700)
   return """MODO DE PLANIFICACIÓN MULTIPASO:
