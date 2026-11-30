@@ -14,6 +14,9 @@ class OrionMasterFileTest {
         assertTrue(OrionMasterFile.isConsultationRequest("Busca el Archivo Maestro"))
         assertTrue(OrionMasterFile.isConsultationRequest("Quiero que busque el archivo maestro"))
         assertTrue(OrionMasterFile.isConsultationRequest("Abre mi archivo maestro"))
+        assertTrue(OrionMasterFile.isConsultationRequest("Quiero que busques tu propio Archivo Maestro"))
+        assertTrue(OrionMasterFile.isConsultationRequest("Localiza el documento maestro interno"))
+        assertTrue(OrionMasterFile.isConsultationRequest("¿Quién soy y cuál es tu propósito?"))
     }
 
     @Test
@@ -26,5 +29,6 @@ class OrionMasterFileTest {
     fun permanentIdentityContextNamesCreatorAndPurpose() {
         assertTrue(OrionMasterFile.PERMANENT_IDENTITY_CONTEXT.contains("Eduardo A."))
         assertTrue(OrionMasterFile.PERMANENT_IDENTITY_CONTEXT.contains("llamadas"))
+        assertTrue(OrionMasterFile.PERMANENT_IDENTITY_CONTEXT.contains("recursos internos"))
     }
 }
