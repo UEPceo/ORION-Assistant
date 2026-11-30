@@ -1664,6 +1664,7 @@ class VoiceLabUnitTest {
         override val engineLicense: String = "MIT"
         private var loaded = false
         val cancelCount = AtomicInteger(0)
+        val synthesizeCalls = AtomicInteger(0)
 
         override fun availableVoices(): List<VoiceProfile> = emptyList()
         override fun selectedVoice(): VoiceProfile = VoiceProfile("f", "F", 0, "F")
@@ -1681,6 +1682,7 @@ class VoiceLabUnitTest {
             text: String,
             onChunk: (samples: FloatArray, sampleRate: Int) -> Boolean
         ): SynthesisResult {
+            synthesizeCalls.incrementAndGet()
             onChunk(FloatArray(2205) { 0.1f }, 22050)
             return SynthesisResult(synthMs = 20L, audioDurationMs = 100L)
         }
@@ -1698,6 +1700,7 @@ class VoiceLabUnitTest {
         private var playing = false
         private var listener: ((Boolean) -> Unit)? = null
         val stopCount = AtomicInteger(0)
+        val sessionCount = AtomicInteger(0)
 
         override val isPlaying: Boolean get() = playing
 
@@ -1706,6 +1709,7 @@ class VoiceLabUnitTest {
         }
 
         override fun beginSession(sampleRate: Int) {
+            sessionCount.incrementAndGet()
             playing = true
             listener?.invoke(true)
         }
@@ -2788,6 +2792,231 @@ class VoiceLabUnitTest {
 
         override suspend fun deleteCallRecordById(id: Long) {
             records.value = records.value.filterNot { it.id == id }
+        }
+    }
+
+
+    @Test
+    fun `ten sequential voice turns survive verifier exceptions and each plays TTS`() = runBlocking {
+        val input = FakeVoiceInputController()
+        val vad = FakeVad()
+        val asr = FakeSpeechRecognizer()
+        val llm = FakeLanguageModel()
+        val tts = FakeSpeechSynthesizer()
+        val playback = FakeAudioOutputSink()
+        val listeningPermits = java.util.concurrent.Semaphore(0)
+        val assistantCommitPermits = java.util.concurrent.Semaphore(0)
+        val assistantTexts = CopyOnWriteArrayList<String>()
+        val errors = CopyOnWriteArrayList<String>()
+        val states = CopyOnWriteArrayList<ConversationState>()
+        val turnClock = AtomicLong(1_000L)
+
+        val engine = ConversationEngine(
+            speechRecognizer = asr,
+            languageModel = llm,
+            speechSynthesizer = tts,
+            playbackEngine = playback,
+            vadFactory = { vad },
+            clockMs = { turnClock.addAndGet(300L) },
+            inputFactory = { input },
+            responseVerifier = { _, _ -> throw IllegalStateException("test verifier failure") }
+        )
+        engine.attachCallbacks(object : ConversationEngine.Callbacks {
+            override fun onStateChanged(state: ConversationState, statusText: String) {
+                states.add(state)
+                if (state == ConversationState.LISTENING) listeningPermits.release()
+            }
+            override fun onSpeechDetectedChanged(detected: Boolean) {}
+            override fun onAudioLevel(level: Float) {}
+            override fun onTurnsUpdated(turns: List<ConversationTurn>) {}
+            override suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {
+                assistantTexts.add(turn.text)
+                assistantCommitPermits.release()
+            }
+            override fun onStreamingText(text: String) {}
+            override fun onTelemetryUpdated(telemetry: CallTelemetry) {}
+            override fun onModelsInRamChanged(loaded: Boolean) {}
+            override fun onErrorRecorded(message: String) { errors.add(message) }
+            override fun onCallEnded() {}
+        })
+
+        try {
+            engine.startCall()
+            assertTrue("ORION must reach listening before turn 1", listeningPermits.tryAcquire(3, TimeUnit.SECONDS))
+            repeat(10) { index ->
+                vad.enqueueSegment(FloatArray(8_000) { 0.2f })
+                input.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
+                assertTrue("Turn ${index + 1} must commit", assistantCommitPermits.tryAcquire(4, TimeUnit.SECONDS))
+                assertTrue("Turn ${index + 1} must return to listening", listeningPermits.tryAcquire(4, TimeUnit.SECONDS))
+            }
+
+            assertEquals(10, assistantTexts.size)
+            assertEquals(10, asr.transcribeCalls.get())
+            assertEquals(10, llm.generateCount.get())
+            assertEquals(10, tts.synthesizeCalls.get())
+            assertEquals(10, playback.sessionCount.get())
+            assertEquals(10, states.count { it == ConversationState.SPEAKING })
+            assertTrue(errors.count { it.contains("Verificación") } >= 10)
+            assertFalse(states.contains(ConversationState.ERROR))
+        } finally {
+            engine.shutdown()
+        }
+    }
+
+    @Test
+    fun `verifier timeout falls back to draft and still starts TTS`() = runBlocking {
+        val input = FakeVoiceInputController()
+        val vad = FakeVad()
+        val verifierStarted = CountDownLatch(1)
+        val assistantCommitted = CountDownLatch(1)
+        val speaking = CountDownLatch(1)
+        val listening = CountDownLatch(1)
+        val committedTexts = CopyOnWriteArrayList<String>()
+        val errors = CopyOnWriteArrayList<String>()
+        val engine = ConversationEngine(
+            speechRecognizer = FakeSpeechRecognizer(),
+            languageModel = FakeLanguageModel(),
+            speechSynthesizer = FakeSpeechSynthesizer(),
+            playbackEngine = FakeAudioOutputSink(),
+            vadFactory = { vad },
+            clockMs = { 1_000L },
+            inputFactory = { input },
+            responseVerifier = { _, _ ->
+                verifierStarted.countDown()
+                CompletableDeferred<String>().await()
+            }
+        )
+        engine.attachCallbacks(object : ConversationEngine.Callbacks {
+            override fun onStateChanged(state: ConversationState, statusText: String) {
+                if (state == ConversationState.LISTENING) listening.countDown()
+                if (state == ConversationState.SPEAKING) speaking.countDown()
+            }
+            override fun onSpeechDetectedChanged(detected: Boolean) {}
+            override fun onAudioLevel(level: Float) {}
+            override fun onTurnsUpdated(turns: List<ConversationTurn>) {}
+            override suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {
+                committedTexts.add(turn.text)
+                assistantCommitted.countDown()
+            }
+            override fun onStreamingText(text: String) {}
+            override fun onTelemetryUpdated(telemetry: CallTelemetry) {}
+            override fun onModelsInRamChanged(loaded: Boolean) {}
+            override fun onErrorRecorded(message: String) { errors.add(message) }
+            override fun onCallEnded() {}
+        })
+
+        try {
+            engine.startCall()
+            assertTrue(listening.await(3, TimeUnit.SECONDS))
+            vad.enqueueSegment(FloatArray(8_000) { 0.2f })
+            input.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
+            assertTrue(verifierStarted.await(3, TimeUnit.SECONDS))
+            assertTrue("Verifier timeout should not strand the answer", assistantCommitted.await(9, TimeUnit.SECONDS))
+            assertTrue("TTS should continue after verifier timeout", speaking.await(3, TimeUnit.SECONDS))
+            assertEquals("Hola, estoy listo para ayudarte.", committedTexts.single())
+            assertTrue(errors.any { it.contains("Verificación") })
+        } finally {
+            engine.shutdown()
+        }
+    }
+
+    @Test
+    fun `persistence exception is non fatal and TTS proceeds`() = runBlocking {
+        val input = FakeVoiceInputController()
+        val vad = FakeVad()
+        val listening = CountDownLatch(1)
+        val speaking = CountDownLatch(1)
+        val persistenceError = CountDownLatch(1)
+        val errors = CopyOnWriteArrayList<String>()
+        val engine = ConversationEngine(
+            speechRecognizer = FakeSpeechRecognizer(),
+            languageModel = FakeLanguageModel(),
+            speechSynthesizer = FakeSpeechSynthesizer(),
+            playbackEngine = FakeAudioOutputSink(),
+            vadFactory = { vad },
+            clockMs = { 1_000L },
+            inputFactory = { input }
+        )
+        engine.attachCallbacks(object : ConversationEngine.Callbacks {
+            override fun onStateChanged(state: ConversationState, statusText: String) {
+                if (state == ConversationState.LISTENING) listening.countDown()
+                if (state == ConversationState.SPEAKING) speaking.countDown()
+            }
+            override fun onSpeechDetectedChanged(detected: Boolean) {}
+            override fun onAudioLevel(level: Float) {}
+            override fun onTurnsUpdated(turns: List<ConversationTurn>) {}
+            override suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {
+                throw IllegalStateException("test persistence failure")
+            }
+            override fun onStreamingText(text: String) {}
+            override fun onTelemetryUpdated(telemetry: CallTelemetry) {}
+            override fun onModelsInRamChanged(loaded: Boolean) {}
+            override fun onErrorRecorded(message: String) {
+                errors.add(message)
+                if (message.contains("Persistencia")) persistenceError.countDown()
+            }
+            override fun onCallEnded() {}
+        })
+
+        try {
+            engine.startCall()
+            assertTrue(listening.await(3, TimeUnit.SECONDS))
+            vad.enqueueSegment(FloatArray(8_000) { 0.2f })
+            input.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
+            assertTrue("Persistence failure must not block TTS", speaking.await(4, TimeUnit.SECONDS))
+            assertTrue("Persistence failure should be diagnosed", persistenceError.await(2, TimeUnit.SECONDS))
+            assertTrue(errors.any { it.contains("Persistencia") })
+        } finally {
+            engine.shutdown()
+        }
+    }
+
+    @Test
+    fun `call cancellation during persistence is propagated not logged as persistence failure`() = runBlocking {
+        val input = FakeVoiceInputController()
+        val vad = FakeVad()
+        val listening = CountDownLatch(1)
+        val commitStarted = CountDownLatch(1)
+        val errors = CopyOnWriteArrayList<String>()
+        val engine = ConversationEngine(
+            speechRecognizer = FakeSpeechRecognizer(),
+            languageModel = FakeLanguageModel(),
+            speechSynthesizer = FakeSpeechSynthesizer(),
+            playbackEngine = FakeAudioOutputSink(),
+            vadFactory = { vad },
+            clockMs = { 1_000L },
+            inputFactory = { input }
+        )
+        engine.attachCallbacks(object : ConversationEngine.Callbacks {
+            override fun onStateChanged(state: ConversationState, statusText: String) {
+                if (state == ConversationState.LISTENING) listening.countDown()
+            }
+            override fun onSpeechDetectedChanged(detected: Boolean) {}
+            override fun onAudioLevel(level: Float) {}
+            override fun onTurnsUpdated(turns: List<ConversationTurn>) {}
+            override suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {
+                commitStarted.countDown()
+                CompletableDeferred<Unit>().await()
+            }
+            override fun onStreamingText(text: String) {}
+            override fun onTelemetryUpdated(telemetry: CallTelemetry) {}
+            override fun onModelsInRamChanged(loaded: Boolean) {}
+            override fun onErrorRecorded(message: String) { errors.add(message) }
+            override fun onCallEnded() {}
+        })
+
+        try {
+            engine.startCall()
+            assertTrue(listening.await(3, TimeUnit.SECONDS))
+            vad.enqueueSegment(FloatArray(8_000) { 0.2f })
+            input.emitFrame(FloatArray(512) { 0.2f }, 0.3f)
+            assertTrue(commitStarted.await(3, TimeUnit.SECONDS))
+            engine.endCall()
+            delay(100)
+            assertFalse(errors.any { it.contains("Persistencia") })
+            assertFalse(engine.isCallActive())
+        } finally {
+            engine.shutdown()
         }
     }
 }
