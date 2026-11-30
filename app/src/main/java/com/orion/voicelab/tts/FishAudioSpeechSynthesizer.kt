@@ -22,7 +22,7 @@ class FishAudioSpeechSynthesizer(
         const val RAJOY_VOICE_ID = "fish_mariano_rajoy"
         const val FISH_REFERENCE_ID = "b173a4d0a7514a57b6b6081b193f31a4"
         private const val ENDPOINT = "https://api.fish.audio/v1/tts"
-        private const val API_MODEL = "s2.1-pro"
+        private const val API_MODEL = "s2.1-pro-free"
         private const val MAX_RESPONSE_BYTES = 20 * 1024 * 1024
         private val RAJOY_PROFILE = VoiceProfile(
             id = RAJOY_VOICE_ID,
@@ -104,7 +104,7 @@ class FishAudioSpeechSynthesizer(
         currentConnection = connection
         try {
             val requestBody = "{\"text\":" + jsonString(cleanText) +
-                ",\"reference_id\":\"" + FISH_REFERENCE_ID + "\",\"format\":\"wav\"}"
+                ",\"reference_id\":\"" + FISH_REFERENCE_ID + "\",\"format\":\"wav\",\"sample_rate\":24000,\"language\":\"es\",\"latency\":\"balanced\"}"
             connection.outputStream.use { it.write(requestBody.toByteArray(Charsets.UTF_8)) }
             coroutineContext.ensureActive()
             if (cancellationEpoch.get() != epoch) throw CancellationException("Síntesis Fish Audio cancelada.")
