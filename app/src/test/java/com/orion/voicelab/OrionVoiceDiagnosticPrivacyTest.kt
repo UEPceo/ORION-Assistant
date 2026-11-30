@@ -66,4 +66,47 @@ class OrionVoiceDiagnosticPrivacyTest {
         )
     }
 
+
+    @Test
+    fun freeFormMessagesAreNeverNeededByDiagnosticMetadata() {
+        val secretLikeInput = "transcript=call me at 600123123 token=ghp_abcdefghijklmnopqrstuvwxyz123456"
+        assertEquals("unknown", OrionCrashDiagnostics.sanitizeDiagnosticLabel(secretLikeInput))
+        assertEquals(
+            "voice_lab_asr",
+            OrionCrashDiagnostics.sanitizeDiagnosticLabel("voice_lab_asr")
+        )
+    }
+
+    @Test
+    fun throwableSummaryKeepsFailureOriginButOmitsExceptionMessage() {
+        val error = IllegalStateException("private transcript and token=ghp_abcdefghijklmnopqrstuvwxyz123456").apply {
+            stackTrace = arrayOf(
+                StackTraceElement("com.orion.voice.ConversationEngine", "runTurn", "ConversationEngine.kt", 91)
+            )
+        }
+
+        val summary = OrionCrashDiagnostics.formatThrowableWithoutMessages(error)
+
+        org.junit.Assert.assertTrue(summary.contains("IllegalStateException"))
+        org.junit.Assert.assertTrue(summary.contains("ConversationEngine#runTurn:91"))
+        org.junit.Assert.assertFalse(summary.contains("private transcript"))
+        org.junit.Assert.assertFalse(summary.contains("ghp_"))
+    }
+
+    @Test
+    fun nativeTraceKeepsOnlyStackFrameShapedLines() {
+        val trace = """
+            tombstone for process
+            #00 pc 0000000000012345 /data/app/lib/arm64/liborion.so
+            user transcript: meet me at the station
+            at com.orion.Audio.writePcm(Audio.kt:22)
+        """.trimIndent()
+
+        val safe = OrionCrashDiagnostics.sanitizeNativeTrace(trace)
+
+        org.junit.Assert.assertTrue(safe.contains("#00 pc"))
+        org.junit.AssertTrue(safe.contains("Audio.writePcm"))
+        org.junit.Assert.assertFalse(safe.contains("user transcript"))
+    }
+
 }
