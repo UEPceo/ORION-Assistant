@@ -159,11 +159,11 @@ object OrionCrashDiagnostics {
         val allowedStages = setOf(
             "turn_started", "vad_segment_ready", "asr_started", "asr_completed",
             "user_turn_commit_started", "user_turn_commit_completed", "llm_started",
-            "llm_completed", "assistant_text_ready", "assistant_commit_started",
+            "llm_completed", "llm_generation_cancelled", "llm_output_empty", "voice_barge_in", "assistant_text_ready", "assistant_commit_started",
             "assistant_commit_completed", "assistant_reply_empty", "tts_sentence_started",
             "tts_first_pcm_written", "tts_sentence_completed", "tts_no_pcm_output",
             "tts_pipeline_completed", "tts_pipeline_timeout", "listening_resumed",
-            "turn_failed", "asr_empty_ignored"
+            "turn_failed", "asr_empty_ignored", "llm_generation_cancelled", "llm_output_empty", "voice_barge_in"
         )
         return details.replace(';', ' ').split(Regex("\\s+")).mapNotNull { token ->
             val separator = token.indexOf('=')
