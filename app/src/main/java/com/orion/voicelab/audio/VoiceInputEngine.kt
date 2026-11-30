@@ -10,7 +10,6 @@ import android.media.audiofx.NoiseSuppressor
 import android.os.Process
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 data class AudioCaptureCapabilities(
