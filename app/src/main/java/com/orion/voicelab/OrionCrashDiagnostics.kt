@@ -33,7 +33,7 @@ object OrionCrashDiagnostics {
             record(appContext, "FATAL", "Uncaught exception on thread ${thread.name}", error)
             previous?.uncaughtException(thread, error)
         }
-        record(appContext, "INFO", "SYSTEM", "diagnostics_installed", "Crash diagnostics installed")
+        record(appContext, "INFO", "Crash diagnostics installed session=$processSessionId")
     }
 
     /**
@@ -80,7 +80,7 @@ object OrionCrashDiagnostics {
                             append(" nativeTrace=unavailable")
                         }
                     }
-                    record(appContext, "FATAL", "PROCESS", "historical_exit", details)
+                    record(appContext, "FATAL", "Historical process exit: $details")
                     newestTimestamp = maxOf(newestTimestamp, exit.timestamp)
                 }
 
