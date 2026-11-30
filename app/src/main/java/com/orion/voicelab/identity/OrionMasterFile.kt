@@ -44,7 +44,7 @@ object OrionMasterFile {
         val identityQuestion = listOf(
             "quien soy", "quien eres", "cual es tu proposito",
             "para que fuiste creado", "quien te creo"
-        ).any(normalized::contains)
+        ).any { phrase -> normalized.contains(phrase) }
         return (mentionsMasterFile && asksToConsult) || identityQuestion
     }
 
