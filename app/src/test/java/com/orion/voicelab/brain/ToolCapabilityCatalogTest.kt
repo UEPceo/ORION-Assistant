@@ -117,9 +117,9 @@ class ToolCapabilityCatalogTest {
     fun calendarSeparatesPlannerReadFromReviewedUiHandoff() {
         val calendar = ToolCapabilityCatalog.find("calendar")!!
         assertEquals(ToolRisk.READ_ONLY, calendar.risk)
-        assertEquals(setOf("read_events"), calendar.operations)
+        assertTrue(calendar.operations.isEmpty())
         assertTrue(calendar.limitation.contains("ACTION_INSERT"))
-        assertFalse(calendar.operations.contains("create_event"))
+        assertTrue(calendar.limitation.contains("solo desde la UI"))
     }
 
     @Test
