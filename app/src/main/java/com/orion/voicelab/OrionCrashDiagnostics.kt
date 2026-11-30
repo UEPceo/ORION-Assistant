@@ -255,7 +255,7 @@ object OrionCrashDiagnostics {
             Regex("(?i)(authorization\\s*[:=]\\s*bearer\\s+)[^\\s,;]+"),
             Regex("(?i)(\\bbearer\\s+)[A-Za-z0-9._~+/-]{12,}"),
             Regex("(?i)([?&](?:access_token|refresh_token|api_key|apikey|token|client_secret)=)[^&\\s]+"),
-            Regex("(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|client[_-]?secret|secret|password|credential)(\\s*[:=]\\s*)[\\\"']?[^\\s,;\\\"']+")
+            Regex("(?i)(fish[_-]?audio[_-]?(?:api[_-]?)?key|social[_-]?(?:broker[_-]?)?(?:access[_-]?)?token|social[_-]?(?:broker[_-]?)?(?:api[_-]?)?key|api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|client[_-]?secret|secret|password|credential)(\\s*[:=]\\s*)[\\\"']?[^\\s,;\\\"']+")
         )
         patterns.forEach { pattern ->
             safe = pattern.replace(safe) { match ->
