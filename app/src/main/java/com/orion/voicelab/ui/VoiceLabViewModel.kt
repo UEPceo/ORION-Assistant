@@ -1959,19 +1959,13 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     private fun refreshNativeContactSearch(query: String = _uiState.value.phoneSearchQuery) {
         contactSearchJob?.cancel()
         contactSearchJob = viewModelScope.launch(Dispatchers.IO) {
-            val favKeys = latestFavoriteContacts.map { it.contactKey }.toSet()
-            val matches = if (phoneCallManager.hasContactsPermission()) {
-                phoneRepository.queryNativeContacts(
-                    query = query,
-                    favoriteKeys = favKeys,
-                    limit = 40
-                )
+            // Privacy-first: do not enumerate the user's full address book.
+            // New contacts are selected explicitly through Android ACTION_PICK;
+            // voice search is limited to contacts the user has already favorited in ORION.
+            val matches = if (query.isBlank()) {
+                latestFavoriteContacts
             } else {
-                if (query.isBlank()) {
-                    latestFavoriteContacts
-                } else {
-                    PhoneContactMatcher.findMatches(query, latestFavoriteContacts, maxCandidates = 20)
-                }
+                PhoneContactMatcher.findMatches(query, latestFavoriteContacts, maxCandidates = 20)
             }
             _uiState.update { it.copy(phoneContactMatches = matches) }
         }
@@ -2621,11 +2615,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun missingContactReply(target: String): String =
-        if (!phoneCallManager.hasContactsPermission()) {
-            "No tengo permiso para consultar tu agenda todavía. Concede el permiso en la pestaña Teléfono o elige el contacto manualmente."
-        } else {
-            "No encuentro a $target en tu agenda ni en tus favoritos. Revisa el nombre o el número en la pestaña Teléfono."
-        }
+        "No encuentro a $target entre tus contactos favoritos de ORION. Para proteger tu privacidad no consulto toda la agenda en segundo plano: selecciona el contacto con el selector de Android en la pestaña Teléfono o introduce el número manualmente."
 
     private fun formatSpokenNumber(raw: String): String =
         raw.trim().ifBlank { "desconocido" }
