@@ -310,12 +310,14 @@ class ConversationEngine internal constructor(
 
                         val currentState = _state.value
                         when (currentState) {
-                            ConversationState.SPEAKING -> {
+                            ConversationState.SPEAKING, ConversationState.PROCESSING -> {
                                 // Voice barge-in is meaningful only while ORION is audible.
                                 // During model inference, microphone/VAD activity must not cancel
                                 // the generation; otherwise a user testing the silent wait can
                                 // repeatedly invalidate every pending answer.
-                                if (!inputEngine.isMuted && speechNow && rmsNormalized >= BARGE_IN_MIN_RMS) {
+                                if (currentState.allowsVoiceBargeIn() &&
+                                    !inputEngine.isMuted && speechNow && rmsNormalized >= BARGE_IN_MIN_RMS
+                                ) {
                                     consecutiveBargeInWindows++
                                     if (consecutiveBargeInWindows >= BARGE_IN_CONSECUTIVE_WINDOWS) {
                                         consecutiveBargeInWindows = 0
@@ -330,14 +332,6 @@ class ConversationEngine internal constructor(
                                     consecutiveBargeInWindows = 0
                                     currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
                                 }
-                            }
-
-                            ConversationState.PROCESSING -> {
-                                consecutiveBargeInWindows = 0
-                                // Do not treat speech/noise as barge-in while the LLM is
-                                // generating. Keep the current turn alive and discard captured
-                                // audio until the assistant starts speaking.
-                                currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
                             }
 
                             ConversationState.LISTENING, ConversationState.INTERRUPTED -> {
@@ -654,6 +648,14 @@ class ConversationEngine internal constructor(
                     turnGeneration.get() != myGeneration ||
                     llmResult.cancelled
                 ) {
+                    reportTurnDiagnostic(
+                        myGeneration,
+                        "llm_generation_cancelled",
+                        "cancelled=" + llmResult.cancelled +
+                            ";call_active=" + callActive.get() +
+                            ";session_valid=" + (callSessionEpoch.get() == sessionEpoch) +
+                            ";generation_current=" + (turnGeneration.get() == myGeneration)
+                    )
                     sentenceChannel.close()
                     ttsConsumer.cancel()
                     return@launch
