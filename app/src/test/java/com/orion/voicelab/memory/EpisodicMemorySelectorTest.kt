@@ -152,6 +152,21 @@ class EpisodicMemorySelectorTest {
     }
 
     @Test
+    fun normalizedYesAcknowledgementBridgesTheSameTopic() {
+        val messages = listOf(
+            EpisodeEvidence(48L, "Conversación", ChatRole.USER, "Debemos revisar la memoria episódica.", 1_000L),
+            EpisodeEvidence(48L, "Conversación", ChatRole.ASSISTANT, "Sí.", 2_000L),
+            EpisodeEvidence(48L, "Conversación", ChatRole.USER, "La memoria episódica necesita mejores criterios.", 3_000L)
+        )
+
+        val grouped = EpisodicMemorySelector.groupIntoEpisodes(messages)
+
+        assertEquals(1, grouped.map { it.episodeId }.distinct().size)
+        assertEquals(3, grouped.size)
+        assertTrue(grouped.all { it.episodeMessageCount == 3 })
+    }
+
+    @Test
     fun acknowledgementDoesNotBridgeUnrelatedTopics() {
         val messages = listOf(
             EpisodeEvidence(47L, "Conversación", ChatRole.USER, "Debemos revisar la memoria episódica.", 1_000L),
