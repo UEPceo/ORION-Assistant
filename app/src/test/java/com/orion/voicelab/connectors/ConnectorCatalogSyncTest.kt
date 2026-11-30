@@ -15,7 +15,8 @@ class ConnectorCatalogSyncTest {
                 displayName = "GitHub API",
                 description = "Read-only adapter in this test",
                 capabilities = setOf(ConnectorCapability.READ),
-                isImplemented = true
+                isImplemented = true,
+                operations = setOf("list_repositories")
             )
             override suspend fun connectionState() = ConnectorConnectionState.CONNECTED
             override suspend fun execute(action: ConnectorAction) = ConnectorResult.Success("ok")
@@ -25,6 +26,7 @@ class ConnectorCatalogSyncTest {
         assertEquals("GitHub API", github.displayName)
         assertEquals(setOf(ConnectorCapability.READ), github.capabilities)
         assertTrue(github.isImplemented)
+        assertEquals(setOf("list_repositories"), github.operations)
     }
 
     @Test
@@ -32,6 +34,8 @@ class ConnectorCatalogSyncTest {
         val synchronized = ConnectorCatalog.synchronizedWith(ConnectorRegistry())
         assertFalse(synchronized.single { it.id == ConnectorId.GMAIL }.isImplemented)
         assertFalse(synchronized.single { it.id == ConnectorId.GITHUB }.isImplemented)
+        assertTrue(synchronized.single { it.id == ConnectorId.GMAIL }.operations.isEmpty())
+        assertTrue(synchronized.single { it.id == ConnectorId.GITHUB }.operations.isEmpty())
     }
 
     @Test
