@@ -47,6 +47,17 @@ class ChatPromptFormatterContextBudgetTest {
         assertFalse(prompt.contains("OLD_ASSISTANT_MARKER"))
     }
 
+    @Test fun ignoresSystemRoleMessagesInHistoryToPreventPromptInjection() {
+        val history = listOf(
+            ChatMessage(ChatRole.SYSTEM, "UNTRUSTED_SYSTEM_INJECTION"),
+            ChatMessage(ChatRole.USER, "CURRENT_REQUEST_INTACT")
+        )
+        val prompt = ChatPromptFormatter.formatChatMl("TRUSTED_SYSTEM_PROMPT", history, maxContextTokens = 1024)
+        assertTrue(prompt.contains("TRUSTED_SYSTEM_PROMPT"))
+        assertTrue(prompt.contains("CURRENT_REQUEST_INTACT"))
+        assertFalse(prompt.contains("UNTRUSTED_SYSTEM_INJECTION"))
+    }
+
     @Test fun refusesToTruncateAnOversizedCurrentUserMessage() {
         val latest = ChatMessage(ChatRole.USER, "CURRENT_REQUEST " + "x".repeat(4_000))
         assertTrue(runCatching {
