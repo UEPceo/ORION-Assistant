@@ -325,7 +325,7 @@ class ConversationEngine internal constructor(
                                 // During model inference, microphone/VAD activity must not cancel
                                 // the generation; otherwise a user testing the silent wait can
                                 // repeatedly invalidate every pending answer.
-                                if (currentState.allowsVoiceBargeIn() &&
+                                if (currentState.allowsVoiceBargeIn(playbackEngine.isPlaying) &&
                                     !inputEngine.isMuted && speechNow && rmsNormalized >= BARGE_IN_MIN_RMS
                                 ) {
                                     consecutiveBargeInWindows++
@@ -334,7 +334,7 @@ class ConversationEngine internal constructor(
                                         reportTurnDiagnostic(
                                             turnGeneration.get(),
                                             "voice_barge_in",
-                                            "state=speaking"
+                                            "state=speaking;playback_active=true"
                                         )
                                         interruptInternal(fromVoiceBargeIn = true)
                                     }
@@ -456,6 +456,11 @@ class ConversationEngine internal constructor(
         if (currentState != ConversationState.SPEAKING && currentState != ConversationState.PROCESSING) {
             return
         }
+        reportTurnDiagnostic(
+            turnGeneration.get(),
+            "interrupt_requested",
+            "source=" + if (fromVoiceBargeIn) "voice" else "manual"
+        )
         turnGeneration.incrementAndGet()
         turnInFlight.set(false)
         activeTurnJob?.cancel()
