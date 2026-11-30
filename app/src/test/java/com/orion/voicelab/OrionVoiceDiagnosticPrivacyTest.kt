@@ -72,6 +72,17 @@ class OrionVoiceDiagnosticPrivacyTest {
     }
 
     @Test
+    fun distinguishesDegradedTtsFromSuccessfulPlayback() {
+        val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
+            "turn=5 stage=tts_pipeline_degraded completed=true playback_failed=true tts_ms=640"
+        )
+        assertEquals(
+            "turn=5 stage=tts_pipeline_degraded completed=true playback_failed=true tts_ms=640",
+            safe
+        )
+    }
+
+    @Test
     fun classifiesCaptureAsrAndLlmFailureStagesWithoutErrorMessages() {
         val safe = OrionCrashDiagnostics.sanitizeVoiceEventDetails(
             "turn=8 stage=asr_failed error_type=IllegalArgumentException transcript=private"
