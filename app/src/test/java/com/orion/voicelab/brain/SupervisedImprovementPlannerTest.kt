@@ -13,6 +13,9 @@ class SupervisedImprovementPlannerTest {
         assertTrue(proposals.any { it.id == "capability:device-validation" })
         assertTrue(proposals.all { it.requiresHumanApproval })
         assertTrue(proposals.all { it.recommendedTask.isNotBlank() && it.acceptanceCriteria.isNotEmpty() })
+        assertTrue(proposals.all { proposal -> proposal.acceptanceCriteria.any { it.startsWith("CI:") } })
+        assertTrue(proposals.all { proposal -> proposal.acceptanceCriteria.any { it.startsWith("Dispositivo:") } })
+        assertTrue(proposals.all { proposal -> proposal.acceptanceCriteria.any { it.startsWith("Evidencia:") } })
         assertEquals(proposals.size, proposals.map { it.id }.distinct().size)
     }
 
