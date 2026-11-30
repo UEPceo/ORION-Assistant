@@ -22,6 +22,13 @@ class ConnectorDispatcher(
                 retryable = false
             )
 
+        if (action.operation !in connector.descriptor.operations) {
+            return ConnectorResult.Failure(
+                safeMessage = "La operación no está declarada por el provider registrado.",
+                retryable = false
+            )
+        }
+
         val connected = try {
             connector.connectionState() == ConnectorConnectionState.CONNECTED
         } catch (_: Exception) {
