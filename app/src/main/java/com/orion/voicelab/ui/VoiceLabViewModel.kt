@@ -3601,7 +3601,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 line.contains("event=conversation_turn_stage") ||
                     line.contains(" ERROR ") || line.contains(" FATAL ") ||
                     line.contains(" PROCESS_EXIT ") || line.contains(" MEMORY ")
-            }.takeLast(160).toList()
+            }.toList().takeLast(160)
             appendLine("Eventos de conversaciones ORION y errores de ejecución:")
             if (diagnosticEvents.isEmpty()) {
                 appendLine("Sin eventos de conversación registrados todavía")
