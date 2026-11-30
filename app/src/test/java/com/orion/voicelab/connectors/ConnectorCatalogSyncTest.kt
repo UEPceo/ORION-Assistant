@@ -48,6 +48,30 @@ class ConnectorCatalogSyncTest {
         }
     }
 
+
+    @Test
+    fun registeredButUnimplementedProviderCannotBePromotedByCatalogSync() {
+        val provider = object : OrionConnector {
+            override val descriptor = ConnectorDescriptor(
+                id = ConnectorId.GMAIL,
+                displayName = "Gmail stub",
+                description = "Not implemented",
+                capabilities = setOf(ConnectorCapability.SEARCH),
+                isImplemented = false,
+                operations = setOf("search_messages")
+            )
+            override suspend fun connectionState() = ConnectorConnectionState.DISABLED
+            override suspend fun execute(action: ConnectorAction) =
+                ConnectorResult.Failure("not implemented", false)
+        }
+        val gmail = ConnectorCatalog.synchronizedWith(ConnectorRegistry(listOf(provider)))
+            .single { it.id == ConnectorId.GMAIL }
+
+        assertFalse(gmail.isImplemented)
+        assertTrue(gmail.capabilities.isEmpty())
+        assertTrue(gmail.operations.isEmpty())
+    }
+
     @Test
     fun nativeAndroidFlowsRemainImplementedWithoutExternalRegistryAdapters() {
         val synchronized = ConnectorCatalog.synchronizedWith(ConnectorRegistry())
