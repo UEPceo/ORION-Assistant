@@ -1561,6 +1561,11 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(isSpeakerEnabled = nextEnabled) }
     }
 
+    fun sendTextMessage(text: String): Boolean {
+        if (!_uiState.value.isCallActive) return false
+        return conversationEngine.submitTextTurn(text)
+    }
+
     fun interruptCall() {
         cancelDelayedVoiceConfirmJob(clearPending = false)
         conversationEngine.interruptSpeaking()
