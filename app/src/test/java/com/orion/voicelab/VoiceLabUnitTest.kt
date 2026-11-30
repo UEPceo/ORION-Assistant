@@ -2789,6 +2789,7 @@ class VoiceLabUnitTest {
         val assistantTexts = CopyOnWriteArrayList<String>()
         val errors = CopyOnWriteArrayList<String>()
         val states = CopyOnWriteArrayList<ConversationState>()
+        val turnClock = AtomicLong(1_000L)
 
         val engine = ConversationEngine(
             speechRecognizer = asr,
@@ -2796,7 +2797,7 @@ class VoiceLabUnitTest {
             speechSynthesizer = tts,
             playbackEngine = playback,
             vadFactory = { vad },
-            clockMs = { 1_000L },
+            clockMs = { turnClock.addAndGet(300L) },
             inputFactory = { input },
             responseVerifier = { _, _ -> throw IllegalStateException("test verifier failure") }
         )
