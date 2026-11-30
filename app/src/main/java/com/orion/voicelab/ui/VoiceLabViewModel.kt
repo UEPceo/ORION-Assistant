@@ -464,7 +464,6 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             availableVoices = speechSynthesizer.availableVoices(),
             selectedVoiceId = speechSynthesizer.selectedVoice().id,
             isTelephonySupported = phoneCallManager.isTelephonySupported(),
-            hasContactsPermission = phoneCallManager.hasContactsPermission(),
             hasCallPhonePermission = phoneCallManager.hasCallPhonePermission(),
             hasPhoneStatePermission = phoneCallManager.hasPhoneStatePermission(),
             hasNotificationsPermission = AndroidTaskReminderScheduler.hasNotificationPermission(appContext)
@@ -1843,7 +1842,6 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     // =========================================================================
 
     fun refreshPhonePermissions() {
-        val contactsOk = phoneCallManager.hasContactsPermission()
         val callOk = phoneCallManager.hasCallPhonePermission()
         val stateOk = phoneCallManager.hasPhoneStatePermission()
         val notificationsOk = AndroidTaskReminderScheduler.hasNotificationPermission(appContext)
@@ -1851,7 +1849,6 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
 
         _uiState.update { current ->
             current.copy(
-                hasContactsPermission = contactsOk,
                 hasCallPhonePermission = callOk,
                 hasPhoneStatePermission = stateOk,
                 hasNotificationsPermission = notificationsOk,
