@@ -25,10 +25,23 @@ object OrionMasterFile {
 
     fun isConsultationRequest(userText: String): Boolean {
         val normalized = normalize(userText)
-        return normalized.contains("consulta el archivo maestro") ||
-            normalized.contains("consultar el archivo maestro") ||
-            normalized.contains("lee el archivo maestro") ||
-            normalized.contains("lee mi archivo maestro")
+        return listOf(
+            "consulta el archivo maestro",
+            "consultar el archivo maestro",
+            "lee el archivo maestro",
+            "lee mi archivo maestro",
+            "busca el archivo maestro",
+            "buscar el archivo maestro",
+            "busque el archivo maestro",
+            "encuentra el archivo maestro",
+            "encontrar el archivo maestro",
+            "abre el archivo maestro",
+            "abrir el archivo maestro",
+            "revisa el archivo maestro",
+            "revisar el archivo maestro",
+            "consulta mi archivo maestro",
+            "busca mi archivo maestro"
+        ).any(normalized::contains)
     }
 
     /**
