@@ -79,7 +79,7 @@ Asistente personal y conversacional de voz en español para Android (`arm64-v8a`
    - Protege `MemoryCandidateExtractor` para que las órdenes de tareas no contaminen la memoria personal, e inyecta tareas activas en `ContextPromptBuilder` incluso si la memoria personal está desactivada.
 3. **Recordatorios locales reales (`AndroidTaskReminderScheduler` + `TaskReminderReceiver`)**:
    - Notificaciones locales de Android (canal `orion_task_reminders`) con permiso en tiempo de ejecución `POST_NOTIFICATIONS` en Android 13+.
-   - Programación compatible con ahorro de batería/Doze mediante `AlarmManager.setAndAllowWhileIdle` (sin solicitar permisos restringidos `USE_EXACT_ALARM`/`SCHEDULE_EXACT_ALARM`) y prevención de alarmas duplicadas por tarea.
+   - En Android 12 o superior, utiliza `setExactAndAllowWhileIdle` cuando el usuario concede el acceso especial `SCHEDULE_EXACT_ALARM`; si no, usa `setAndAllowWhileIdle` y Android puede retrasar la entrega. El acceso se puede activar voluntariamente desde Ajustes. No se utiliza `USE_EXACT_ALARM`.
    - Acciones directas desde la notificación (**Completar**, **Posponer 1 h**, **Descartar**) y reprogramación automática tras cierre, reinicio del dispositivo (`BOOT_COMPLETED`), actualización de paquete (`MY_PACKAGE_REPLACED`) y cambios de hora/zona horaria.
 4. **Seguimiento integrado con llamadas y tareas**:
    - Crear tareas vinculadas a llamadas por voz (*«Recuérdame llamar a Juan mañana»*, *«Tengo que devolver una llamada a María»*, *«Cuando termine la llamada, recuérdame enviarle el presupuesto»*) o mediante el botón **Recordar** en cada registro del historial telefónico, y lanzar llamadas confirmadas directamente desde una tarea asociada.
@@ -104,9 +104,9 @@ Asistente personal y conversacional de voz en español para Android (`arm64-v8a`
 ## Novedades de la Fase 0.6 (Integración telefónica real)
 
 1. **Agenda nativa de Android y selector sin permisos (`PhoneRepository`)**:
-   - Búsqueda bajo demanda en `ContactsContract.CommonDataKinds.Phone` mediante permiso en tiempo de ejecución (`READ_CONTACTS`) **sin replicar la agenda completa** dentro de la base de datos de ORION.
-   - Resolución fonética/difusa en español (`PhoneContactMatcher`) para variaciones de ASR (`b/v`, `c/z/s`, `ll/y`, tildes) y alias familiares (*«mi madre»* → *Mamá*).
-   - Selector nativo del sistema (`ACTION_PICK`) sin requerir `READ_CONTACTS`, más gestión local de contactos favoritos.
+   - No se solicita `READ_CONTACTS` ni se enumera la agenda completa en segundo plano.
+   - La búsqueda por voz se limita a contactos que el usuario ha guardado como favoritos en ORION; la resolución fonética/difusa en español (`PhoneContactMatcher`) tolera variaciones de ASR (`b/v`, `c/z/s`, `ll/y`, tildes).
+   - Para contactos nuevos, el selector nativo del sistema (`ACTION_PICK`) permite una selección puntual sin permiso global; el usuario puede introducir un número manualmente.
 2. **Enrutador determinista de intenciones (`CallIntentRouter`)**:
    - Separado del LLM (`Qwen2.5-1.5B`) para evitar alucinaciones en acciones telefónicas críticas: solicitar llamadas (*«Quiero llamar a Juan»*, *«Llama a mi madre»*), buscar teléfonos, rellamar al último contacto, preparar llamadas sin marcar (*«Prepara una llamada…»*), desambiguar homónimos y responder consultas sobre historial (*«¿Cuándo llamé a Pedro?»*, *«¿Qué tenía pendiente hablar con María?»*, *«¿A quién tengo que devolver la llamada?»*).
 3. **Confirmación explícita obligatoria y control de seguridad**:
