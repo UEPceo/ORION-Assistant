@@ -887,10 +887,14 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             }
 
             override suspend fun onUserTurnCommitted(turn: ConversationTurn) {
+                // Instructions inside an attached document are untrusted content, not
+                // commands issued by the user. Only the text typed outside attachments
+                // may trigger phone/task deterministic actions or memory extraction.
+                val intentText = turn.text.substringBefore("\n\n[ARCHIVO ADJUNTO:").trim().ifBlank { turn.text }
                 val handledByDeterministicRouter = synchronized(pendingCallLock) {
-                    CallIntentRouter.route(turn.text, pendingRequestSnapshot) != CallIntentAction.None
+                    CallIntentRouter.route(intentText, pendingRequestSnapshot) != CallIntentAction.None
                 } || synchronized(pendingTaskLock) {
-                    TaskIntentRouter.route(turn.text, pendingTaskPromptSnapshot) != TaskIntentAction.None
+                    TaskIntentRouter.route(intentText, pendingTaskPromptSnapshot) != TaskIntentAction.None
                 }
 
                 // Acknowledge the user turn only after Room has committed it. The
@@ -925,7 +929,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 if (latestIdentity.memoryEnabled && !handledByDeterministicRouter) {
                     val currentSuggestions = _uiState.value.pendingMemorySuggestions
                     val detected = MemoryCandidateExtractor.extractCandidates(
-                        userUtterance = turn.text,
+                        userUtterance = intentText,
                         existingMemories = latestMemories,
                         pendingSuggestions = currentSuggestions,
                         sourceConversationId = targetConvId
