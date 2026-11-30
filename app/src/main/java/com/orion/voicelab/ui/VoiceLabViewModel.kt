@@ -3514,7 +3514,15 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             it.write(buildReport())
         } ?: error("No se pudo abrir el destino de exportación")
     }.onFailure { error ->
-        OrionCrashDiagnostics.recordEvent(appContext, "ERROR", "DIAGNOSTICS", "report_export_failed", "No se pudo exportar informe", error)
+        OrionCrashDiagnostics.recordEvent(
+            context = appContext,
+            severity = "ERROR",
+            category = "DIAGNOSTICS",
+            event = "report_export_failed",
+            component = "report_export",
+            message = "No se pudo exportar informe",
+            error = error
+        )
         _uiState.update { current ->
             current.copy(recentErrors = (current.recentErrors + "Exportación de diagnóstico: ${error.message ?: error.javaClass.simpleName}").takeLast(MAX_RECENT_ERRORS))
         }
