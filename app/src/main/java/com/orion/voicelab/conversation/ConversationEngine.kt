@@ -687,6 +687,7 @@ class ConversationEngine internal constructor(
                         }
                         reportTurnDiagnostic(myGeneration, "llm_generation_started")
                         val generationStartedAtMs = clockMs()
+                        val firstTokenDiagnosticReported = AtomicBoolean(false)
                         val generated = try {
                             withTimeoutOrNull(LLM_GENERATION_TIMEOUT_MS) {
                                 languageModel.generateReply(
@@ -698,6 +699,13 @@ class ConversationEngine internal constructor(
                                         turnGeneration.get() != myGeneration
                                     ) {
                                         return@generateReply
+                                    }
+                                    if (firstTokenDiagnosticReported.compareAndSet(false, true)) {
+                                        reportTurnDiagnostic(
+                                            myGeneration,
+                                            "llm_first_token",
+                                            "elapsed_ms=" + (clockMs() - generationStartedAtMs).coerceAtLeast(0L)
+                                        )
                                     }
                                     streamedDisplay.append(token)
                                     if (liveTtsStreaming) {
