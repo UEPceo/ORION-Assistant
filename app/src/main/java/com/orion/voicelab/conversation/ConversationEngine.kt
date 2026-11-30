@@ -86,6 +86,7 @@ class ConversationEngine internal constructor(
         private const val BARGE_IN_CONSECUTIVE_WINDOWS = 10 // ~320 ms sustained speech
         private const val BARGE_IN_MIN_RMS = 0.04f
         private const val ECHO_COOLDOWN_MS = 240L
+        private const val LLM_GENERATION_TIMEOUT_MS = 35_000L
         private const val TTS_TURN_TIMEOUT_MS = 45_000L
         private const val VERIFICATION_TIMEOUT_MS = 6_000L
         private const val ASSISTANT_PERSISTENCE_TIMEOUT_MS = 5_000L
@@ -673,22 +674,35 @@ class ConversationEngine internal constructor(
                         reportTurnDiagnostic(myGeneration, "llm_generation_started")
                         val generationStartedAtMs = clockMs()
                         val generated = try {
-                            languageModel.generateReply(
-                                systemPrompt = resolvedContext?.systemPrompt ?: session.systemPrompt,
-                                history = resolvedContext?.recentHistory ?: session.historySnapshot()
-                            ) { token ->
-                                if (!callActive.get() ||
-                                    callSessionEpoch.get() != sessionEpoch ||
-                                    turnGeneration.get() != myGeneration
-                                ) {
-                                    return@generateReply
+                            withTimeoutOrNull(LLM_GENERATION_TIMEOUT_MS) {
+                                languageModel.generateReply(
+                                    systemPrompt = resolvedContext?.systemPrompt ?: session.systemPrompt,
+                                    history = resolvedContext?.recentHistory ?: session.historySnapshot()
+                                ) { token ->
+                                    if (!callActive.get() ||
+                                        callSessionEpoch.get() != sessionEpoch ||
+                                        turnGeneration.get() != myGeneration
+                                    ) {
+                                        return@generateReply
+                                    }
+                                    streamedDisplay.append(token)
                                 }
-                                streamedDisplay.append(token)
+                            } ?: run {
+                                languageModel.cancelGeneration()
+                                reportTurnDiagnostic(myGeneration, "llm_generation_timeout", "timeout_ms=35000;characters=" + streamedDisplay.length)
+                                callbacks?.onErrorRecorded("LLM: La generación superó 35 segundos. Se entregará el texto parcial si existe; ORION volverá a escuchar.")
+                                com.orion.voicelab.llm.LlmGenerationResult(
+                                    text = streamedDisplay.toString().trim(),
+                                    firstTokenMs = -1L,
+                                    totalMs = LLM_GENERATION_TIMEOUT_MS,
+                                    tokensGenerated = 0,
+                                    cancelled = false
+                                )
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (error: Exception) {
-                            reportTurnDiagnostic(myGeneration, "llm_generation_failed", "error_type=${error.javaClass.simpleName.take(60)}")
+                            reportTurnDiagnostic(myGeneration, "llm_generation_failed", "error_type=" + error.javaClass.simpleName.take(60))
                             throw error
                         }
                         reportTurnDiagnostic(myGeneration, "llm_generation_completed", "elapsed_ms=${(clockMs() - generationStartedAtMs).coerceAtLeast(0L)};first_token_ms=${generated.firstTokenMs};tokens=${generated.tokensGenerated};characters=${generated.text.length}")
