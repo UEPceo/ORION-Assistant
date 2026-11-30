@@ -35,7 +35,7 @@ data class ChatAttachment(
 
 object ChatAttachmentReader {
     const val MAX_FILE_BYTES = 8L * 1024L * 1024L
-    const val MAX_EXTRACTED_CHARS = 32_000
+    const val MAX_EXTRACTED_CHARS = 12_000
     private const val MAX_READ_BYTES = 2L * 1024L * 1024L
 
     private val textExtensions = setOf(
@@ -111,5 +111,5 @@ object ChatAttachmentReader {
     fun buildMessage(userText: String, attachments: List<ChatAttachment>): String = buildString {
         append(userText.trim())
         attachments.forEach { attachment -> append(attachment.toPromptContext()) }
-    }.take(48_000)
+    }.take(16_000)
 }
