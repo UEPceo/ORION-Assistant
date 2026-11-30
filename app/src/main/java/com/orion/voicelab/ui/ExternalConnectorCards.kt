@@ -68,7 +68,7 @@ fun GoogleMapsConnectorCard() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Google Maps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
-                "BÚSQUEDA: solo lectura · NAVEGACIÓN: requiere acción explícita",
+                "BÚSQUEDA: solo lectura · NAVEGACIÓN: requiere confirmación explícita",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary
             )
