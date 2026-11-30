@@ -11,6 +11,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.UUID
+import java.util.UUID
 
 /**
  * On-device crash, process-exit and memory-pressure diagnostics.
@@ -19,6 +20,8 @@ import java.util.UUID
 object OrionCrashDiagnostics {
     private val installed = AtomicBoolean(false)
     private val writeLock = Any()
+    private val processSessionId = UUID.randomUUID().toString().take(8)
+    private val eventSequence = java.util.concurrent.atomic.AtomicLong(0L)
     private val processSessionId = UUID.randomUUID().toString().take(8)
     private val eventSequence = java.util.concurrent.atomic.AtomicLong(0L)
 
@@ -182,6 +185,9 @@ object OrionCrashDiagnostics {
         )
     }
 
+    fun recordEvent(context: Context, severity: String = "INFO", category: String, event: String, component: String = category, message: String = "", error: Throwable? = null, traceId: String? = null) { record(context.applicationContext, severity, "event=$event category=$category component=$component trace=${traceId ?: "-"} message=$message", error) }
+    fun recordBreadcrumb(context: Context, component: String, event: String, message: String = "") { record(context.applicationContext, "TRACE", "component=$component event=$event message=$message") }
+    fun newTraceId(prefix: String = "TR"): String = prefix + "-" + System.currentTimeMillis().toString(36) + "-" + UUID.randomUUID().toString().take(6)
     /** Returns a bounded tail of the private diagnostic log for local self-diagnosis. */
     fun readRecentDiagnostics(context: Context, maxChars: Int = 6_000): String {
         if (maxChars <= 0) return ""
