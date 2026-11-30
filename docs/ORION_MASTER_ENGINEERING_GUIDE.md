@@ -522,7 +522,7 @@ Hasta superar esta puerta, clasificar la estabilidad de voz como **corrección d
 
 - PR #121 integrada en `main` mediante squash, commit `babac6d12872992f31b01a949f800b7a9ede0ff6`. Recupera la trazabilidad completa del pipeline de conversación y restringe el barge-in por voz a `SPEAKING`; durante `PROCESSING` la actividad VAD no cancela la generación.
 - El SHA exacto de PR #121 superó Build APK debug, Unit/Robolectric, R8/JNI y checks aislados. Esto es **CI verificado**, no validación física.
-- La auditoría de catálogo está en desarrollo en la rama `feat/orion-capability-truth-device-validation-2026-11-30`. Aún no integrada ni validada por CI.
+- La auditoría de catálogo está en desarrollo en la rama `audit/orion-capability-truth-validation-ci-2026-11-30`. Aún no integrada ni validada por CI.
 
 ### 21.2 Catálogo y conectores — prioridad alta
 
