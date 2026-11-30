@@ -225,6 +225,7 @@ dependencies {
     implementation(libs.commons.compress)
     implementation(libs.llamacpp.kotlin)
     implementation(libs.google.play.services.auth)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")
