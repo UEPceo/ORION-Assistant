@@ -1,17 +1,15 @@
 package com.orion.voicelab.identity
 
 import android.content.Context
-import java.io.File
 import java.text.Normalizer
 import java.util.Locale
 
 /**
- * Installs the bundled master document into app-private storage and exposes it
- * only when the user explicitly asks ORION to consult it.
+ * Reads ORION's authoritative master document directly from the APK assets.
+ * It never searches the user's device storage or requires file permissions.
  */
 object OrionMasterFile {
     const val FILE_NAME = "ORION_MASTER.md"
-    private const val DIRECTORY_NAME = "orion"
     private const val MAX_DOCUMENT_CHARS = 7_000
 
     const val PERMANENT_IDENTITY_CONTEXT = """
@@ -74,26 +72,6 @@ object OrionMasterFile {
             </ORION_MASTER_DOCUMENT>
         """.trimIndent()
     }
-
-    /** Returns the app-private editable file, seeding it from the bundled asset once. */
-    fun localFile(context: Context): File? = ensureLocalCopy(context)
-
-    private fun ensureLocalCopy(context: Context): File? = runCatching {
-        val directory = File(context.filesDir, DIRECTORY_NAME)
-        if (!directory.exists() && !directory.mkdirs()) return@runCatching null
-        val destination = File(directory, FILE_NAME)
-        if (!destination.exists()) {
-            val temporary = File(directory, "$FILE_NAME.tmp")
-            context.assets.open(FILE_NAME).use { input ->
-                temporary.outputStream().use { output -> input.copyTo(output) }
-            }
-            if (!temporary.renameTo(destination)) {
-                temporary.delete()
-                return@runCatching null
-            }
-        }
-        destination.takeIf { it.isFile && it.canRead() }
-    }.getOrNull()
 
     private fun normalize(value: String): String =
         Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
