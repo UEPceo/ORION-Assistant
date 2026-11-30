@@ -414,6 +414,11 @@ private fun GmailConnectorCard(
             }
             Text(connector.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
+                "SOLO LECTURA · búsqueda y metadatos de mensajes. No hay creación de borradores ni envío de correo.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
                 "Permiso inicial: lectura de mensajes. No se solicitan permisos para enviar ni modificar correo. Google puede exigir verificación de la app para este alcance.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
