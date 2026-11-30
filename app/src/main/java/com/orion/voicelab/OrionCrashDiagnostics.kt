@@ -244,6 +244,35 @@ object OrionCrashDiagnostics {
         )
     }
 
+    /**
+     * Defense-in-depth redaction for human-readable exports and supervised proposals.
+     * Structured event fields are already allowlisted; this also scrubs secrets accidentally
+     * echoed by third-party SDK/network exceptions before they reach an export.
+     */
+    fun sanitizeDiagnosticExportText(input: String): String {
+        var safe = input.take(8_192)
+        val patterns = listOf(
+            Regex("(?i)(authorization\\s*[:=]\\s*bearer\\s+)[^\\s,;]+"),
+            Regex("(?i)(\\bbearer\\s+)[A-Za-z0-9._~+/-]{12,}"),
+            Regex("(?i)([?&](?:access_token|refresh_token|api_key|apikey|token|client_secret)=)[^&\\s]+"),
+            Regex("(?i)(fish[_-]?audio[_-]?(?:api[_-]?)?key|social[_-]?(?:broker[_-]?)?(?:access[_-]?)?token|social[_-]?(?:broker[_-]?)?(?:api[_-]?)?key|api[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?token|client[_-]?secret|secret|password|credential)(\\s*[:=]\\s*)[\\\"']?[^\\s,;\\\"']+")
+        )
+        patterns.forEach { pattern ->
+            safe = pattern.replace(safe) { match ->
+                if (match.groupValues.size > 2 && match.groupValues[2].isNotEmpty()) {
+                    match.groupValues[1] + match.groupValues[2] + "[REDACTED]"
+                } else {
+                    match.groupValues[1] + "[REDACTED]"
+                }
+            }
+        }
+        safe = Regex("(?i)\\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|ya29\\.[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9_-]{20,})\\b")
+            .replace(safe, "[REDACTED_CREDENTIAL]")
+        safe = Regex("\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b")
+            .replace(safe, "[REDACTED_JWT]")
+        return safe
+    }
+
     /** Labels are identifiers, never free-form diagnostic text. */
     internal fun sanitizeDiagnosticLabel(value: String, maxLength: Int = 60): String =
         value.takeIf { it.matches(Regex("[A-Za-z0-9_.$<>-]{1,120}")) }

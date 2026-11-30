@@ -9,7 +9,7 @@ Base revisada: rama de estabilización, commit `ec42994f00893762ee520fe45e354355
 - **Conocimiento/RAG:** corpus local, packs, fuentes, fragmentación, ranking, verificación, detección de conflicto y fallback. Las fuentes fallidas se registran como tipo de error; la evidencia se filtra por dominio y HTTPS. Calidad de embeddings y relevancia real aún requieren benchmark en dispositivo.
 - **Aprendizaje controlado:** captura por orden explícita, cuarentena/revisión/publicación/rollback; no es entrenamiento neuronal ni aprendizaje automático de conversaciones.
 - **Planificación:** propuestas estructuradas, parser, operaciones allowlist, checkpoints y ejecución de conectores con confirmación. No equivale a agente autónomo universal; no hay sandbox general de código ni reparación/ciclo de CI universal.
-- **Gmail:** lectura/búsqueda de mensajes y metadatos; scope de lectura. El catálogo del brain menciona `create_draft`, pero el descriptor real del conector no lo anuncia y el provider mostrado no lo ejecuta: tratar borradores como no operativos hasta verificar implementación y tests.
+- **Gmail:** solo lectura de mensajes y metadatos con scope `gmail.readonly`; las únicas operaciones del provider son `search_messages`, `get_message` y `read_latest_message`.
 - **GitHub:** lectura y escrituras de ingeniería (rama/commit/PR) bajo confirmación. Operaciones de escritura deben validarse contra rutas, SHA y allowlist; faltan runner general y recuperación iterativa.
 - **Maps:** abre intents del sistema; buscar es acotado y navegar provoca acción externa. No significa que ORION tenga acceso a navegación, ubicación continua o API Places.
 - **Calendario Android:** lectura con permiso y preparación de evento que el usuario revisa/guarda; no asumir escritura directa ni edición/borrado.
@@ -19,7 +19,7 @@ Base revisada: rama de estabilización, commit `ec42994f00893762ee520fe45e354355
 - **Code sandbox / auto-modificación:** no implementados; correctamente marcados como no disponibles.
 
 ### Riesgos de discrepancia del catálogo
-1. El catálogo `ToolCapabilityCatalog` y los descriptores de conectores son dos fuentes de verdad. Revisar sincronización automática para evitar declarar operaciones (ej. borradores Gmail) que no están registradas/ejecutables.
+1. El catálogo `ToolCapabilityCatalog` y los descriptores de conectores eran dos fuentes de verdad. La sincronización con el registro activo y el allowlist central evita declarar operaciones que no están registradas/ejecutables.
 2. La baseline de capacidades contiene criterios declarados como aprobados. Deben etiquetarse como “evidencia de código/CI” vs. “verificado en dispositivo”; no es una puntuación empírica independiente.
 3. Las diagnósticas describen rutas, dependencias y recuperación orientativa; solo deben afirmar una causa cuando el log/runtime aporte evidencia.
 4. El éxito de CI no demuestra los modelos nativos, permisos, notificaciones, rendimiento, ni llamadas reales en el teléfono.

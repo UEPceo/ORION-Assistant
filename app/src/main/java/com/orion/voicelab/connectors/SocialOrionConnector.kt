@@ -37,7 +37,11 @@ class SocialOrionConnector(
             ConnectorCapability.SEND,
             ConnectorCapability.DELETE
         ),
-        isImplemented = true
+        isImplemented = true,
+        operations = setOf(
+            "list_accounts", "create_publish_preview", "approve_publish",
+            "publish", "get_publish_status", "disconnect_account"
+        )
     )
 
     override suspend fun connectionState(): ConnectorConnectionState = try {

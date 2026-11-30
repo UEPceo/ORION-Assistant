@@ -22,6 +22,13 @@ class ConnectorDispatcher(
                 retryable = false
             )
 
+        if (!connector.descriptor.isImplemented || action.operation !in connector.descriptor.operations) {
+            return ConnectorResult.Failure(
+                safeMessage = "El provider no está implementado o la operación no está declarada.",
+                retryable = false
+            )
+        }
+
         val connected = try {
             connector.connectionState() == ConnectorConnectionState.CONNECTED
         } catch (_: Exception) {

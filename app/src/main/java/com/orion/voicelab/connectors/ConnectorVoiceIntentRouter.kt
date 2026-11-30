@@ -98,7 +98,8 @@ object ConnectorVoiceIntentRouter {
                     containsAny(normalized, "a pie", "andando", "caminando") -> "walking"
                     containsAny(normalized, "transporte público", "transporte publico", "metro", "autobús", "autobus") -> "transit"
                     else -> "driving"
-                })
+                }),
+                risk = if (navigate) ConnectorRisk.EXTERNAL_SIDE_EFFECT else ConnectorRisk.READ_ONLY
             ))
         }
 

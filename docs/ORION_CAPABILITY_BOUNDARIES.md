@@ -42,3 +42,18 @@ El catálogo de motores describe opciones desplegables, no motores instalados ni
 ## Validación pendiente
 
 La compilación CI valida código y tests en el entorno de CI. No demuestra el comportamiento de ONNX, el ranking semántico, SQLCipher en todos los ABI, ni rendimiento en el Galaxy A17. Para eso se ha añadido `docs/ORION_DEVICE_VALIDATION.md` y la suite instrumentada `connectedDebugAndroidTest`. Los resultados solo se pueden declarar después de ejecutarlos en el hardware real.
+
+
+## Estado de evidencia y catálogo (30-11-2026)
+
+- **Código inspeccionado** no equivale a prueba ejecutada.
+- **CI verificado** siempre se refiere a un SHA exacto y no demuestra funcionamiento físico.
+- **Verificado en dispositivo** exige modelo, Android, versión ORION, SHA instalado, escenario reproducible y resultado documentado.
+- **Heurístico** identifica una inferencia pendiente de confirmación.
+- Los conectores deben declarar operaciones exactas en su descriptor; el catálogo del planificador se deriva del registro activo y del allowlist del gate. Sin provider registrado no se anuncian operaciones.
+- Gmail: solo lectura; borradores y envío no implementados y no anunciados.
+- Calendario: consulta/preparación desde UI con permisos; alta mediante ACTION_INSERT para revisión del usuario, no escritura ejecutable desde el planificador.
+- Maps: búsqueda de lectura; navegación requiere acción externa explícita.
+- Social Broker: el adaptador registrado no significa que exista configuración, cuenta autorizada o publicación disponible.
+- El detector de secretos y la redacción en exportaciones son heurísticos. Se añade una segunda pasada de redacción para patrones de API key, bearer/session/access tokens y JWT, pero no se garantiza detectar secretos arbitrarios. No introducir secretos en contenido libre.
+- La validación física completa permanece pendiente en `docs/ORION_DEVICE_VALIDATION.md`; no afirmar estabilidad de voz ni rendimiento en Galaxy A17 hasta registrar resultados reales.

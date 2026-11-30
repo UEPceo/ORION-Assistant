@@ -35,6 +35,8 @@ Access tokens expire after a short period and the credential manager serializes 
 
 ## Gmail — Google Identity authorization implemented
 
+**Estado visible: SOLO LECTURA.** El provider implementa únicamente `search_messages`, `get_message` y `read_latest_message`. No existe provider de borradores ni de envío; no solicitar ni anunciar scopes de escritura hasta que haya implementación, pruebas del provider y regresión de extremo a extremo.
+
 The app now uses Google's native Android Authorization API through Google Identity Services. It requests only `https://www.googleapis.com/auth/gmail.readonly`, handles the Google consent PendingIntent through the Android Activity Result API, stores the short-lived access token using the Keystore-backed store, and revokes Google access plus removes the local credential on disconnect. When a token expires, the connector silently calls `authorize()` again; if prior consent remains valid, Google returns a fresh token without UI. If Google requires an interactive resolution or the network is unavailable, the request fails safely and the user can reconnect from Settings.
 
 Required setup outside the repository:

@@ -1,5 +1,5 @@
 # ARCHIVO MAESTRO DE ORION
-Versión: 1.2
+Versión: 1.3
 Idioma principal: español
 
 ## 1. Origen y creador
@@ -53,3 +53,14 @@ Este documento aporta contexto de identidad, propósito y principios. No sustitu
 - Los eventos solo guardan etapas y metadatos permitidos: tiempos, contadores, estados booleanos e identificadores técnicos. No deben persistirse transcripciones, audio, texto hablado ni mensajes libres de excepciones.
 - La interrupción por voz solo cancela la respuesta mientras ORION está hablando. La actividad del micrófono durante el procesamiento no debe cancelar una generación LLM activa.
 - Los errores no fatales de ejecución y enlace nativo se registran en el límite del turno; los errores fatales de máquina virtual se dejan al manejador del proceso.
+
+
+## 11. Catálogo de capacidades y evidencia
+- El catálogo de herramientas debe sincronizarse con los providers registrados y sus operaciones exactas; un nombre de operación no registrado no se anuncia como ejecutable.
+- Gmail es **solo lectura**: búsqueda y metadatos de mensajes. No crea borradores ni envía correo.
+- Calendario: consulta con permiso desde UI; crear un evento abre la aplicación de calendario mediante `ACTION_INSERT` para revisión del usuario (**preparación UI**, no escritura directa del planificador).
+- Google Maps: buscar lugares es lectura; navegar abre una acción externa y requiere acción/confirmación explícita.
+- GitHub y Social Broker: las escrituras/publicaciones requieren confirmación contextual individual. Provider registrado no significa cuenta conectada ni servicio configurado.
+- Diferenciar **código inspeccionado**, **CI verificado**, **verificado en dispositivo** y **heurístico**. No convertir una compilación CI en evidencia de funcionamiento físico.
+- La validación física permanece pendiente; seguir `docs/ORION_DEVICE_VALIDATION.md` y registrar dispositivo, versión Android, build, SHA y resultado antes de declarar una capacidad verificada.
+- Los informes exportables reciben una segunda pasada heurística de redacción de credenciales; no introducir secretos en texto libre porque ningún detector garantiza identificar cualquier token arbitrario.

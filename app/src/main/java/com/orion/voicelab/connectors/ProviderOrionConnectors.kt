@@ -20,7 +20,8 @@ class GmailOrionConnector(
         displayName = "Gmail",
         description = "Búsqueda y lectura limitada de metadatos de correo.",
         capabilities = setOf(ConnectorCapability.SEARCH, ConnectorCapability.READ),
-        isImplemented = true
+        isImplemented = true,
+        operations = setOf("search_messages", "get_message", "read_latest_message")
     )
 
     override suspend fun connectionState(): ConnectorConnectionState =
@@ -106,7 +107,12 @@ class GitHubOrionConnector(
             ConnectorCapability.SEARCH, ConnectorCapability.READ,
             ConnectorCapability.CREATE, ConnectorCapability.UPDATE
         ),
-        isImplemented = true
+        isImplemented = true,
+        operations = setOf(
+            "get_file", "create_branch", "commit_changes", "create_pull_request",
+            "list_repositories", "get_issue", "list_commits", "list_workflow_runs",
+            "list_files", "list_issues"
+        )
     )
 
     override suspend fun connectionState(): ConnectorConnectionState =

@@ -13,6 +13,9 @@ class SupervisedImprovementPlannerTest {
         assertTrue(proposals.any { it.id == "capability:device-validation" })
         assertTrue(proposals.all { it.requiresHumanApproval })
         assertTrue(proposals.all { it.recommendedTask.isNotBlank() && it.acceptanceCriteria.isNotEmpty() })
+        assertTrue(proposals.all { proposal -> proposal.acceptanceCriteria.any { it.startsWith("CI:") } })
+        assertTrue(proposals.all { proposal -> proposal.acceptanceCriteria.any { it.startsWith("Dispositivo:") } })
+        assertTrue(proposals.all { proposal -> proposal.acceptanceCriteria.any { it.startsWith("Evidencia:") } })
         assertEquals(proposals.size, proposals.map { it.id }.distinct().size)
     }
 
@@ -69,6 +72,29 @@ class SupervisedImprovementPlannerTest {
         )
         val result = SupervisedImprovementPlanner.propose(evaluation, listOf(finding), limit = 1)
         assertEquals("capability:regression-suite", result.single().id)
+    }
+
+
+    @Test
+    fun plannerRedactsCredentialPatternsFromDiagnosticEvidenceAndTasks() {
+        val secret = "social_session_token_abcdefghijklmnopqrstuvwxyz012345"
+        val finding = DiagnosticFinding(
+            id = "secret-event",
+            module = "SOCIAL",
+            summary = "Provider failed sessionToken=$secret",
+            evidence = "eventId=OR-1 sessionToken=$secret",
+            severity = ImprovementPriority.HIGH,
+            confirmedByLog = true
+        )
+        val proposal = SupervisedImprovementPlanner.propose(
+            evaluation = CapabilityEvaluator.evaluate(emptyMap()),
+            diagnosticFindings = listOf(finding)
+        ).single { it.id == "diagnostic:secret-event" }
+
+        assertFalse(proposal.title.contains(secret))
+        assertFalse(proposal.evidence.contains(secret))
+        assertFalse(proposal.recommendedTask.contains(secret))
+        assertTrue(proposal.evidence.contains("[REDACTED]"))
     }
 
     @Test

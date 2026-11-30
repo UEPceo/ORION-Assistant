@@ -124,7 +124,8 @@ class VercelChangeAuthorizationTest {
             displayName = "Vercel",
             description = "Test adapter",
             capabilities = setOf(ConnectorCapability.UPDATE),
-            isImplemented = true
+            isImplemented = true,
+            operations = setOf("deploy", "create_environment_variable", "list_projects", "get_project_metadata", "list_deployments", "get_deployment_metadata")
         )
         override suspend fun connectionState() = ConnectorConnectionState.CONNECTED
         override suspend fun execute(action: ConnectorAction): ConnectorResult {

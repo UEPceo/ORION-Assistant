@@ -53,7 +53,9 @@ data class ConnectorDescriptor(
     val displayName: String,
     val description: String,
     val capabilities: Set<ConnectorCapability>,
-    val isImplemented: Boolean
+    val isImplemented: Boolean,
+    /** Exact operation names accepted by this provider's execute() implementation. */
+    val operations: Set<String> = emptySet()
 )
 
 data class ConnectorAction(

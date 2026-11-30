@@ -192,7 +192,9 @@ fun ConnectorsSectionScreen(
             SocialPublishingSecurityCard()
         }
         items(viewModel.connectorDescriptors, key = { it.id.name }) { connector ->
-            if (connector.id.name == "GMAIL") {
+            if (!connector.isImplemented) {
+                ConnectorProviderCard(connector)
+            } else if (connector.id.name == "GMAIL") {
                 GmailConnectorCard(
                     connector = connector,
                     connected = gmailConnected,
@@ -414,6 +416,11 @@ private fun GmailConnectorCard(
             }
             Text(connector.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
+                "SOLO LECTURA · búsqueda y metadatos de mensajes. No hay creación de borradores ni envío de correo.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
                 "Permiso inicial: lectura de mensajes. No se solicitan permisos para enviar ni modificar correo. Google puede exigir verificación de la app para este alcance.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -472,6 +479,11 @@ private fun GitHubConnectorCard(
                 )
             }
             Text(connector.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "LECTURA + ESCRITURA CON CONFIRMACIÓN · ramas, commits y PR según permisos de la GitHub App",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
             Text(
                 text = "Los permisos efectivos los define la GitHub App y los repositorios que selecciones al instalarla. ORION no solicita scopes amplios de OAuth.",
                 style = MaterialTheme.typography.bodySmall,
@@ -544,7 +556,7 @@ private fun ConnectorProviderCard(
                     shape = MaterialTheme.shapes.small
                 ) {
                     Text(
-                        text = "Próximamente",
+                        text = if (connector.isImplemented) "Disponible" else "No implementado",
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -709,6 +721,11 @@ private fun SocialConnectorCard(
                 )
             }
             Text(connector.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "PUBLICAR: vista previa + aprobación individual · DESCONECTAR: confirmación",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
             if (accounts.isNotEmpty()) {
                 accounts.forEach { account ->
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
