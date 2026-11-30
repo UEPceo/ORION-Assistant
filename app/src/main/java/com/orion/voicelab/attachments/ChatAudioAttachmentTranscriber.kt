@@ -1,0 +1,195 @@
+package com.orion.voicelab.attachments
+
+import android.content.Context
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.net.Uri
+import android.provider.OpenableColumns
+import com.orion.voicelab.asr.SpeechRecognitionEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.min
+
+/** Decodes bounded audio attachments locally and reuses the already-loaded Moonshine engine. */
+object ChatAudioAttachmentTranscriber {
+    const val TARGET_RATE = 16_000
+    const val MAX_BYTES = 8L * 1024L * 1024L
+    const val MAX_DURATION_MS = 90_000L
+    const val MAX_SAMPLES = TARGET_RATE * 90
+    private const val TIMEOUT_US = 10_000L
+
+    suspend fun transcribe(context: Context, uri: Uri, recognizer: SpeechRecognitionEngine): ChatAttachment =
+        withContext(Dispatchers.IO) {
+            var name = "audio"
+            var size: Long? = null
+            val resolver = context.contentResolver
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
+                if (it.moveToFirst()) {
+                    val n = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val s = it.getColumnIndex(OpenableColumns.SIZE)
+                    if (n >= 0) name = it.getString(n).orEmpty().ifBlank { "audio" }
+                    if (s >= 0 && !it.isNull(s)) size = it.getLong(s)
+                }
+            }
+            val mime = resolver.getType(uri)?.lowercase() ?: "audio/*"
+            if (size != null && size!! > MAX_BYTES) {
+                return@withContext ChatAttachment(name, mime, size, note = "El audio supera el límite de 8 MB.")
+            }
+            val temp = File.createTempFile("orion-audio-", ".media", context.cacheDir)
+            try {
+                var copied = 0L
+                val input = resolver.openInputStream(uri) ?: error("No se pudo abrir el audio.")
+                input.use { source ->
+                    temp.outputStream().use { target ->
+                        val buffer = ByteArray(16 * 1024)
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            copied += count
+                            require(copied <= MAX_BYTES) { "El audio supera el límite de 8 MB." }
+                            target.write(buffer, 0, count)
+                        }
+                    }
+                }
+                val samples = decode(temp)
+                require(samples.isNotEmpty()) { "No se encontró audio decodificable." }
+                require(recognizer.isLoaded()) { "El modelo de voz de ORION no está cargado." }
+                val result = recognizer.transcribe(samples, TARGET_RATE)
+                ChatAttachment(
+                    displayName = name,
+                    mimeType = mime,
+                    sizeBytes = size ?: copied,
+                    extractedText = result.text.trim().take(12_000),
+                    note = if (result.text.isBlank()) "No se detectó voz reconocible." else "Audio transcrito localmente."
+                )
+            } catch (error: Exception) {
+                ChatAttachment(
+                    displayName = name,
+                    mimeType = mime,
+                    sizeBytes = size,
+                    note = "No se pudo transcribir el audio: " + error.message.orEmpty().take(180)
+                )
+            } finally {
+                temp.delete()
+            }
+        }
+
+    private fun decode(file: File): FloatArray {
+        val extractor = MediaExtractor()
+        var codec: MediaCodec? = null
+        try {
+            extractor.setDataSource(file.absolutePath)
+            var track = -1
+            var format: MediaFormat? = null
+            for (i in 0 until extractor.trackCount) {
+                val candidate = extractor.getTrackFormat(i)
+                if (candidate.getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")) {
+                    track = i
+                    format = candidate
+                    break
+                }
+            }
+            require(track >= 0 && format != null) { "No se encontró una pista de audio." }
+            val sourceRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            require(sourceRate in 8_000..192_000 && channels in 1..8) { "Audio con parámetros no compatibles." }
+            if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                require(format.getLong(MediaFormat.KEY_DURATION) <= MAX_DURATION_MS * 1000L) {
+                    "El audio supera los 90 segundos permitidos."
+                }
+            }
+            extractor.selectTrack(track)
+            codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+            codec.configure(format, null, null, 0)
+            codec.start()
+            val mono = ArrayList<Float>(min(sourceRate * 10, MAX_SAMPLES))
+            val info = MediaCodec.BufferInfo()
+            var inputEnded = false
+            var outputEnded = false
+            var encoding = android.media.AudioFormat.ENCODING_PCM_16BIT
+            while (!outputEnded) {
+                if (!inputEnded) {
+                    val index = codec.dequeueInputBuffer(TIMEOUT_US)
+                    if (index >= 0) {
+                        val buffer = codec.getInputBuffer(index) ?: error("Búfer de audio no disponible.")
+                        val count = extractor.readSampleData(buffer, 0)
+                        if (count < 0) {
+                            codec.queueInputBuffer(index, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputEnded = true
+                        } else {
+                            codec.queueInputBuffer(index, 0, count, extractor.sampleTime, 0)
+                            extractor.advance()
+                        }
+                    }
+                }
+                when (val index = codec.dequeueOutputBuffer(info, TIMEOUT_US)) {
+                    MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        val outFormat = codec.outputFormat
+                        if (outFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                            encoding = outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                        }
+                    }
+                    MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                    else -> if (index >= 0) {
+                        val buffer = codec.getOutputBuffer(index)
+                        if (buffer != null && info.size > 0) {
+                            buffer.position(info.offset)
+                            buffer.limit(info.offset + info.size)
+                            appendMono(mono, buffer.slice(), channels, encoding)
+                            require(mono.size.toLong() * TARGET_RATE / sourceRate <= MAX_SAMPLES) {
+                                "El audio supera los 90 segundos permitidos."
+                            }
+                        }
+                        outputEnded = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                        codec.releaseOutputBuffer(index, false)
+                    }
+                }
+            }
+            return resample(mono.toFloatArray(), sourceRate, TARGET_RATE)
+        } finally {
+            try { codec?.stop() } catch (_: Exception) { }
+            try { codec?.release() } catch (_: Exception) { }
+            extractor.release()
+        }
+    }
+
+    private fun appendMono(target: MutableList<Float>, bytes: ByteBuffer, channels: Int, encoding: Int) {
+        bytes.order(ByteOrder.LITTLE_ENDIAN)
+        val width = when (encoding) {
+            android.media.AudioFormat.ENCODING_PCM_8BIT -> 1
+            android.media.AudioFormat.ENCODING_PCM_16BIT -> 2
+            android.media.AudioFormat.ENCODING_PCM_FLOAT -> 4
+            else -> error("Codificación PCM del dispositivo no compatible.")
+        }
+        val frameSize = width * channels
+        while (bytes.remaining() >= frameSize && target.size < MAX_SAMPLES * 6) {
+            var sum = 0f
+            repeat(channels) {
+                sum += when (encoding) {
+                    android.media.AudioFormat.ENCODING_PCM_8BIT -> ((bytes.get().toInt() and 255) - 128) / 128f
+                    android.media.AudioFormat.ENCODING_PCM_16BIT -> bytes.short / 32768f
+                    else -> bytes.float.coerceIn(-1f, 1f)
+                }
+            }
+            target.add((sum / channels).coerceIn(-1f, 1f))
+        }
+    }
+
+    internal fun resample(input: FloatArray, sourceRate: Int, targetRate: Int): FloatArray {
+        require(sourceRate > 0 && targetRate > 0)
+        if (input.isEmpty()) return FloatArray(0)
+        if (sourceRate == targetRate) return input.copyOf(min(input.size, MAX_SAMPLES))
+        val count = min(MAX_SAMPLES, (input.size.toLong() * targetRate / sourceRate).toInt().coerceAtLeast(1))
+        return FloatArray(count) { i ->
+            val position = i.toDouble() * sourceRate / targetRate
+            val left = position.toInt().coerceIn(0, input.lastIndex)
+            val right = min(left + 1, input.lastIndex)
+            val fraction = (position - left).toFloat()
+            input[left] * (1f - fraction) + input[right] * fraction
+        }
+    }
+}
