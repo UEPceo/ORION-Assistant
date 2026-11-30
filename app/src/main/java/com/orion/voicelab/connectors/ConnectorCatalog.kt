@@ -96,9 +96,9 @@ object ConnectorCatalog {
                 registered != null -> catalogEntry.copy(
                     displayName = registered.displayName,
                     description = registered.description,
-                    capabilities = registered.capabilities,
-                    isImplemented = true,
-                    operations = registered.operations
+                    capabilities = if (registered.isImplemented) registered.capabilities else emptySet(),
+                    isImplemented = registered.isImplemented,
+                    operations = if (registered.isImplemented) registered.operations else emptySet()
                 )
                 catalogEntry.id == ConnectorId.ANDROID_NOTES ||
                     catalogEntry.id == ConnectorId.ANDROID_CALENDAR -> catalogEntry
