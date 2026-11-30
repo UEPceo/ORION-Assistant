@@ -646,10 +646,14 @@ class ConversationEngine internal constructor(
                     }
                 }
 
-                var shouldVerifyDraft = true
+                var shouldVerifyDraft = false
                 val llmResult = try {
                     val directReply = directTurnResponder?.invoke(userText)?.trim()?.takeIf { it.isNotEmpty() }
-                    if (directReply != null) shouldVerifyDraft = false
+                    if (directReply != null) {
+                        shouldVerifyDraft = false
+                    } else {
+                        shouldVerifyDraft = AnswerVerificationPolicy.shouldVerify(userText)
+                    }
                     if (directReply != null) {
                         com.orion.voicelab.llm.LlmGenerationResult(
                             text = directReply,
