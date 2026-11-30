@@ -163,7 +163,7 @@ object OrionCrashDiagnostics {
             "assistant_commit_completed", "assistant_reply_empty", "tts_sentence_started",
             "tts_first_pcm_written", "tts_sentence_completed", "tts_no_pcm_output",
             "tts_pipeline_completed", "tts_pipeline_timeout", "listening_resumed",
-            "turn_failed", "asr_empty_ignored", "llm_generation_cancelled", "llm_output_empty", "voice_barge_in"
+            "turn_failed", "asr_empty_ignored", "llm_generation_cancelled", "llm_output_empty", "voice_barge_in", "llm_generation_cancelled", "llm_output_empty", "voice_barge_in"
         )
         return details.replace(';', ' ').split(Regex("\\s+")).mapNotNull { token ->
             val separator = token.indexOf('=')
@@ -176,7 +176,7 @@ object OrionCrashDiagnostics {
                 "decode_ms", "characters", "samples", "sample_rate", "segments",
                 "history_messages", "tokens", "synth_ms", "pcm_chunks", "tts_ms",
                 "audio_ms_total" -> value.matches(Regex("\\d{1,12}"))
-                "aec_available", "ns_available", "aec_attached", "ns_attached", "cancelled", "completed" ->
+                "aec_available", "ns_available", "aec_attached", "ns_attached", "cancelled", "completed", "call_active", "session_valid", "generation_current" ->
                     value == "true" || value == "false"
                 "stage" -> value in allowedStages
                 else -> false
