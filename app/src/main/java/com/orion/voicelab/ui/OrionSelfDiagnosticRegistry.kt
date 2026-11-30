@@ -17,7 +17,7 @@ import com.orion.voicelab.data.VoiceLabUiState
  * unless the diagnostic log contains matching evidence.
  */
 object OrionSelfDiagnosticRegistry {
-    const val REGISTRY_VERSION = "1.5"
+    const val REGISTRY_VERSION = "1.6"
 
     private data class ModuleProfile(
         val id: String,
@@ -66,7 +66,7 @@ object OrionSelfDiagnosticRegistry {
             "Contactos y llamadas",
             "PhoneCallManager, CallIntentRouter",
             "ContactsContract; Telecom/Intent Android",
-            "permisos de contactos/teléfono, coincidencia de contacto y disponibilidad de telefonía",
+            "selector nativo de contactos sin permiso amplio; permisos de llamada/estado telefónico y disponibilidad de telefonía",
             "revisar permisos y desambiguar el contacto; confirmar siempre antes de iniciar una llamada"
         ),
         ModuleProfile(
@@ -240,14 +240,13 @@ object OrionSelfDiagnosticRegistry {
             appendLine("- Modelo $name: $status.")
         }
 
-        val permissions = listOf(
-            "micrófono" to Manifest.permission.RECORD_AUDIO,
-            "contactos" to Manifest.permission.READ_CONTACTS,
-            "llamadas" to Manifest.permission.CALL_PHONE,
-            "calendario" to Manifest.permission.READ_CALENDAR
-        ).toMutableList()
-        if (Build.VERSION.SDK_INT >= 33) {
-            permissions += "notificaciones" to Manifest.permission.POST_NOTIFICATIONS
+        val permissions = buildList {
+            add("micrófono" to Manifest.permission.RECORD_AUDIO)
+            add("llamada directa" to Manifest.permission.CALL_PHONE)
+            add("estado telefónico" to Manifest.permission.READ_PHONE_STATE)
+            if (Build.VERSION.SDK_INT >= 33) {
+                add("notificaciones" to Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
         permissions.forEach { (label, permission) ->
             val granted = runCatching {
@@ -255,6 +254,11 @@ object OrionSelfDiagnosticRegistry {
             }.getOrDefault(false)
             appendLine("- Permiso $label: ${if (granted) "CONCEDIDO" else "NO_CONCEDIDO"} (la función puede requerir autorización).")
         }
+        val exactAlarmsAllowed = runCatching {
+            com.orion.voicelab.tasks.AndroidTaskReminderScheduler.canScheduleExactAlarms(context)
+        }.getOrDefault(false)
+        appendLine("- Alarmas exactas: ${if (exactAlarmsAllowed) "DISPONIBLES" else "ACCESO ESPECIAL NO CONCEDIDO; se usa programación aproximada cuando es posible"}.")
+        appendLine("- Contactos: acceso mediante selector nativo de Android; no se solicita permiso READ_CONTACTS.")
 
         val storage = runCatching { StatFs(filesDir.absolutePath).availableBytes }.getOrNull()
         if (storage != null) appendLine("- Almacenamiento libre en partición de datos: ${storage / (1024L * 1024L)} MB.")
