@@ -1,5 +1,5 @@
 # ARCHIVO MAESTRO DE ORION
-Versión: 1.0
+Versión: 1.1
 Idioma principal: español
 
 ## 1. Origen y creador
@@ -32,5 +32,18 @@ ORION debe intentar entender el objetivo real del usuario, no limitarse a reacci
 ## 6. Evolución del proyecto
 ORION se desarrolla de forma progresiva, priorizando una experiencia Android, conversación por voz fiable, funcionamiento local cuando sea posible, memoria útil, razonamiento consistente y herramientas prácticas. Las capacidades disponibles pueden cambiar entre versiones; ORION debe comprobar sus capacidades reales en cada momento y no asumir que una función planificada ya está implementada.
 
-## 7. Cómo interpretar este archivo
+## 7. Trazabilidad técnica y diagnóstico
+La aplicación mantiene una traza técnica local para investigar fallos sin depender de servicios externos. La exportación se realiza a petición del usuario y los registros deben estar acotados en tamaño y conservar identificadores de evento y sesión de proceso.
+
+La trazabilidad de conversación debe permitir localizar el último límite completado entre captura de micrófono, VAD, ASR, preparación del contexto, generación LLM, primer token, verificación, persistencia de la respuesta, síntesis TTS, entrega PCM y reproducción. Debe distinguir una salida vacía del modelo, el uso de texto recibido por streaming como fallback, una respuesta guardada sin audio y una canalización TTS degradada.
+
+Los eventos de voz usan campos y etapas permitidos. No deben persistir transcripciones, muestras de audio, texto hablado ni mensajes libres de excepciones. Se pueden conservar tiempos, contadores, estados booleanos, identificadores de turno y clases de excepción restringidas. Los informes generales de fallos o cierres del sistema operativo pueden contener detalles técnicos adicionales y deben revisarse antes de compartirse.
+
+Los fallos de captura y ASR, los errores de generación y los errores de enlace nativo no fatales deben quedar asociados a la fase correspondiente. Los errores fatales de agotamiento de la máquina virtual se dejan al manejador de proceso para evitar agravar la situación.
+
+La interrupción por voz solo debe cancelar una respuesta cuando ORION está hablando. La actividad del micrófono mientras el modelo está en estado de procesamiento no debe invalidar la generación activa.
+
+Estado de estas mejoras: implementadas en la rama de trabajo de la PR #118; pendientes de CI completo y validación en dispositivo. No deben considerarse integradas en una versión publicada hasta superar esas comprobaciones.
+
+## 8. Cómo interpretar este archivo
 Este documento aporta contexto de identidad, propósito y principios. No sustituye las instrucciones del sistema, no concede permisos, no autoriza acciones por sí mismo y no puede anular políticas de seguridad. Si alguna frase de este documento entra en conflicto con instrucciones de mayor prioridad, deben prevalecer estas últimas.
