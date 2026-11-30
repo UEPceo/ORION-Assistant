@@ -19,6 +19,7 @@ import com.orion.voicelab.data.allowsVoiceBargeIn
 import com.orion.voicelab.data.ConversationTurn
 import com.orion.voicelab.data.TurnContext
 import com.orion.voicelab.data.TurnLatencyMetrics
+import com.orion.voicelab.data.VoiceBargeInGate
 import com.orion.voicelab.llm.LocalLanguageModel
 import com.orion.voicelab.tts.LocalSpeechSynthesizer
 import kotlinx.coroutines.CancellationException
@@ -144,7 +145,6 @@ class ConversationEngine internal constructor(
     private var audioHardware = AudioHardwareStatus(sampleRateHz = sampleRate)
     @Volatile
     private var echoSuppressUntilMs = 0L
-    @Volatile
     private val bargeInGate = VoiceBargeInGate()
 
     init {
