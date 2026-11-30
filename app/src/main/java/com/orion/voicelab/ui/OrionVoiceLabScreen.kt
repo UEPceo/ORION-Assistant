@@ -358,9 +358,14 @@ fun OrionVoiceLabScreen(
             putExtra(Intent.EXTRA_TEXT, viewModel.buildReport())
         }
         try {
-            context.startActivity(Intent.createChooser(shareIntent, "Compartir diagnóstico con ChatGPT"))
+            // Prefer ChatGPT directly; fall back to Android's share sheet if it is unavailable.
+            context.startActivity(shareIntent.setPackage("com.openai.chatgpt"))
         } catch (_: Exception) {
-            showToast("No hay aplicaciones disponibles para compartir el diagnóstico.")
+            try {
+                context.startActivity(Intent.createChooser(shareIntent, "Compartir diagnóstico"))
+            } catch (_: Exception) {
+                showToast("No hay aplicaciones disponibles para compartir el diagnóstico.")
+            }
         }
     }
 
