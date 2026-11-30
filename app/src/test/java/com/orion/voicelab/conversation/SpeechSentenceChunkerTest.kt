@@ -32,4 +32,11 @@ class SpeechSentenceChunkerTest {
         assertEquals(source.trim().replace(Regex("\\s+"), " "),
             (output + listOfNotNull(tail)).joinToString(" ").replace(Regex("\\s+"), " "))
     }
+    @Test fun streamsLongClauseAtCommaButKeepsShortGreetingTogether() {
+        val chunker = SpeechSentenceChunker(minClauseChars = 24)
+        val first = chunker.appendToken("Esta es una explicación bastante larga, ")
+        assertEquals(listOf("Esta es una explicación bastante larga,"), first)
+        assertEquals("y esta es la continuación.", chunker.appendToken("y esta es la continuación.").single())
+    }
+
 }
