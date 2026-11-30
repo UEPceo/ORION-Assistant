@@ -75,6 +75,7 @@ class FishAudioSpeechSynthesizer(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (remoteError: Exception) {
+            if (cancellationEpoch.get() != epoch) throw CancellationException("Síntesis Fish Audio cancelada.")
             // Do not lose the assistant's spoken response if the external provider is unavailable.
             local.synthesize(text, onChunk)
         }
