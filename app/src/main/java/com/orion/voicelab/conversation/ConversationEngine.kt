@@ -504,8 +504,7 @@ class ConversationEngine internal constructor(
                 reportTurnDiagnostic(myGeneration, "user_turn_commit_completed", "turn_id=${userTurn.id}")
                 updateState(ConversationState.PROCESSING, "ORION está pensando…")
                 reportTurnDiagnostic(myGeneration, "llm_started", "history_messages=${session.historySnapshot().size}")
-                val llmPipelineStartedAtMs = clockMs()
-                reportTurnDiagnostic(myGeneration, "llm_context_started")
+                reportTurnDiagnostic(myGeneration, "llm_pipeline_started")
 
                 val sentenceChannel = Channel<String>(Channel.UNLIMITED)
                 val chunker = SpeechSentenceChunker()
@@ -631,9 +630,11 @@ class ConversationEngine internal constructor(
                             cancelled = false
                         )
                     } else {
+                        reportTurnDiagnostic(myGeneration, "llm_context_started")
+                        val contextStartedAtMs = clockMs()
                         val resolvedContext = try {
                             turnContextResolver?.invoke(userText, session.historySnapshot()).also {
-                                reportTurnDiagnostic(myGeneration, "llm_context_completed", "elapsed_ms=${(clockMs() - llmPipelineStartedAtMs).coerceAtLeast(0L)}")
+                                reportTurnDiagnostic(myGeneration, "llm_context_completed", "elapsed_ms=${(clockMs() - contextStartedAtMs).coerceAtLeast(0L)}")
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
