@@ -30,14 +30,13 @@ object OrionMasterFile {
         val normalized = normalize(userText)
         val mentionsMasterFile = normalized.contains("archivo maestro") ||
             normalized.contains("documento maestro")
-        val asksToConsult = listOf(
-            "consulta", "consultar", "consulte", "consultame",
-            "lee", "leer", "lea", "leeme",
-            "busca", "buscar", "busque", "buscame",
-            "encuentra", "encontrar", "encuentre", "localiza", "localizar", "localice",
-            "abre", "abrir", "abra", "revisa", "revisar", "revise",
-            "muestra", "mostrar", "muestre", "accede", "acceder"
-        ).any { verb -> normalized.split(' ').contains(verb) }
+        val consultationStems = listOf(
+            "consult", "le", "busc", "encuentr", "localiz",
+            "abr", "revis", "mostr", "acced"
+        )
+        val asksToConsult = normalized.split(' ').any { token ->
+            consultationStems.any(token::startsWith)
+        }
         val identityQuestion = listOf(
             "quien soy", "quien eres", "cual es tu proposito",
             "para que fuiste creado", "quien te creo"
