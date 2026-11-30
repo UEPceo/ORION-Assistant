@@ -17,7 +17,7 @@ import com.orion.voicelab.data.VoiceLabUiState
  * unless the diagnostic log contains matching evidence.
  */
 object OrionSelfDiagnosticRegistry {
-    const val REGISTRY_VERSION = "1.4"
+    const val REGISTRY_VERSION = "1.5"
 
     private data class ModuleProfile(
         val id: String,
