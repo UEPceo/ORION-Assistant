@@ -55,19 +55,22 @@ class FishAudioSpeechSynthesizer(
         }
     }
 
-    override fun isModelInstalled(): Boolean = local.isModelInstalled()
+    // The remote Rajoy profile is not a local model. Loading it must not allocate
+    // Sherpa VITS RAM or trigger the local TTS model's memory admission guard.
+    override fun isModelInstalled(): Boolean = if (currentVoice.id == RAJOY_VOICE_ID) true else local.isModelInstalled()
     override fun isLoaded(): Boolean = local.isLoaded()
-    override fun modelSizeMb(): Long = local.modelSizeMb()
-    override suspend fun load(): Long = local.load()
+    override fun modelSizeMb(): Long = if (currentVoice.id == RAJOY_VOICE_ID) 0L else local.modelSizeMb()
+    override suspend fun load(): Long = if (currentVoice.id == RAJOY_VOICE_ID) 0L else local.load()
 
     override suspend fun synthesize(
         text: String,
         onChunk: (samples: FloatArray, sampleRate: Int) -> Boolean
     ): SynthesisResult {
         if (currentVoice.id != RAJOY_VOICE_ID) return local.synthesize(text, onChunk)
-        val apiKey = FishAudioCredentialStore.read(context).getOrThrow()
+        val apiKey = FishAudioCredentialStore.read(context).getOrElse { "" }
         if (apiKey.isBlank()) {
-            throw IllegalStateException("Configura la API key de Fish Audio en Ajustes para usar la voz Mariano Rajoy.")
+            // Missing credentials should degrade to a local voice rather than silence.
+            return synthesizeLocalFallback(text, onChunk)
         }
         val epoch = cancellationEpoch.get()
         return try {
@@ -77,8 +80,16 @@ class FishAudioSpeechSynthesizer(
         } catch (remoteError: Exception) {
             if (cancellationEpoch.get() != epoch) throw CancellationException("Síntesis Fish Audio cancelada.")
             // Do not lose the assistant's spoken response if the external provider is unavailable.
-            local.synthesize(text, onChunk)
+            synthesizeLocalFallback(text, onChunk)
         }
+    }
+
+    private suspend fun synthesizeLocalFallback(
+        text: String,
+        onChunk: (samples: FloatArray, sampleRate: Int) -> Boolean
+    ): SynthesisResult {
+        if (!local.isLoaded()) local.load()
+        return local.synthesize(text, onChunk)
     }
 
     private suspend fun synthesizeRemote(
