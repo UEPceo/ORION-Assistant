@@ -6,7 +6,7 @@ import com.orion.voicelab.data.ConversationTurn
 import com.orion.voicelab.data.TurnLatencyMetrics
 
 class SpeechSentenceChunker(
-    private val minClauseChars: Int = 24,
+    private val minClauseChars: Int = 48,
     private val maxClauseChars: Int = 180
 ) {
     private val buffer = StringBuilder()
@@ -46,12 +46,15 @@ class SpeechSentenceChunker(
         for (i in text.indices) {
             val ch = text[i]
             val isHardBreak = ch == '.' || ch == '!' || ch == '?' || ch == '\n'
-            val isSoftBreak = (ch == ',' || ch == ';' || ch == ':') && i >= minClauseChars
+            val isSoftBreak = (ch == ';' || ch == ':') && i >= minClauseChars
             if ((isHardBreak && i >= 6) || isSoftBreak) {
                 return i
             }
-            if (i >= maxClauseChars && ch == ' ') {
-                return i
+            if (i >= maxClauseChars) {
+                // Prefer a word boundary that keeps the emitted chunk within the limit.
+                // If no earlier boundary exists, hard-split instead of emitting an oversized chunk.
+                val safeBreak = text.lastIndexOf(' ', maxClauseChars - 1)
+                return if (safeBreak > 0) safeBreak else maxClauseChars - 1
             }
         }
         return -1
@@ -63,10 +66,18 @@ class ConversationSession(
 ) {
     companion object {
         const val DEFAULT_SYSTEM_PROMPT =
-            "Eres ORION, un asistente personal autónomo por voz. " +
-                "Respondes en español natural, cercano, claro y directo, como en una llamada telefónica real. " +
-                "Da respuestas breves (máximo 2 o 3 frases claras) sin listas con asteriscos ni formato Markdown, " +
-                "pensadas para ser escuchadas en voz alta."
+            "Eres ORION, un asistente personal por voz que conversa en español natural, cercano y espontáneo. " +
+                "Escucha el sentido de la pregunta y responde primero a lo que se pregunta, no a un tema parecido. " +
+                "Usa el contexto de los turnos anteriores: entiende referencias como eso, lo anterior, entonces o por qué, " +
+                "mantén el hilo y no repitas información que ya diste salvo que te la pidan. " +
+                "En charla cotidiana, responde normalmente en una frase o dos; en preguntas que lo necesiten, explica lo suficiente " +
+                "con frases sencillas y ejemplos concretos. No conviertas cada respuesta en una lista, un discurso ni un resumen. " +
+                "Evita muletillas repetidas, introducciones vacías, tono de manual y frases como 'como IA'. " +
+                "Si no entiendes una parte importante, pregunta solo una cosa breve; si puedes inferir con seguridad, continúa. " +
+                "No inventes hechos, recuerdos, acciones ni resultados: di con claridad cuando no sabes o no has podido comprobar algo. " +
+                "Si el usuario corrige, interrumpe o cambia de tema, acepta el cambio y ve al punto sin defender la respuesta anterior. " +
+                "Adapta el tono al usuario, con humor ligero cuando encaje, pero sin exagerar. " +
+                "Tus respuestas son para escucharse: evita Markdown, símbolos, URLs y enumeraciones salvo que sean realmente útiles."
     }
 
     private val lock = Any()

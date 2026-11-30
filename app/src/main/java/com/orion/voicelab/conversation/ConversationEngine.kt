@@ -86,6 +86,7 @@ class ConversationEngine internal constructor(
         private const val BARGE_IN_CONSECUTIVE_WINDOWS = 10 // ~320 ms sustained speech
         private const val BARGE_IN_MIN_RMS = 0.04f
         private const val ECHO_COOLDOWN_MS = 240L
+        private const val LLM_GENERATION_TIMEOUT_MS = 35_000L
         private const val TTS_TURN_TIMEOUT_MS = 45_000L
         private const val VERIFICATION_TIMEOUT_MS = 6_000L
         private const val ASSISTANT_PERSISTENCE_TIMEOUT_MS = 5_000L
@@ -325,7 +326,7 @@ class ConversationEngine internal constructor(
                                 // During model inference, microphone/VAD activity must not cancel
                                 // the generation; otherwise a user testing the silent wait can
                                 // repeatedly invalidate every pending answer.
-                                if (currentState.allowsVoiceBargeIn() &&
+                                if (currentState.allowsVoiceBargeIn(playbackEngine.isPlaying) &&
                                     !inputEngine.isMuted && speechNow && rmsNormalized >= BARGE_IN_MIN_RMS
                                 ) {
                                     consecutiveBargeInWindows++
@@ -334,7 +335,7 @@ class ConversationEngine internal constructor(
                                         reportTurnDiagnostic(
                                             turnGeneration.get(),
                                             "voice_barge_in",
-                                            "state=speaking"
+                                            "state=speaking;playback_active=true"
                                         )
                                         interruptInternal(fromVoiceBargeIn = true)
                                     }
@@ -456,6 +457,11 @@ class ConversationEngine internal constructor(
         if (currentState != ConversationState.SPEAKING && currentState != ConversationState.PROCESSING) {
             return
         }
+        reportTurnDiagnostic(
+            turnGeneration.get(),
+            "interrupt_requested",
+            "interrupt_source=" + if (fromVoiceBargeIn) "voice" else "manual"
+        )
         turnGeneration.incrementAndGet()
         turnInFlight.set(false)
         activeTurnJob?.cancel()
@@ -474,6 +480,14 @@ class ConversationEngine internal constructor(
             updateState(ConversationState.LISTENING, "En llamada · Escuchando en español…")
         }
     }
+
+    private fun cleanTextForSpeech(text: String): String =
+        text.replace(Regex("(?is)\\n?Fuentes:.*$"), "")
+            .replace(Regex("\\[\\d{1,2}]"), "")
+            .replace(Regex("https?://\\S+"), "")
+            .replace(Regex("[#*_~`]+"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
 
     private fun startTurnPipeline(
         samples: FloatArray,
@@ -640,10 +654,16 @@ class ConversationEngine internal constructor(
                     }
                 }
 
-                var shouldVerifyDraft = true
+                var shouldVerifyDraft = false
+                var liveTtsStreaming = false
                 val llmResult = try {
                     val directReply = directTurnResponder?.invoke(userText)?.trim()?.takeIf { it.isNotEmpty() }
-                    if (directReply != null) shouldVerifyDraft = false
+                    if (directReply != null) {
+                        shouldVerifyDraft = false
+                    } else {
+                        shouldVerifyDraft = AnswerVerificationPolicy.shouldVerify(userText)
+                        liveTtsStreaming = !shouldVerifyDraft
+                    }
                     if (directReply != null) {
                         com.orion.voicelab.llm.LlmGenerationResult(
                             text = directReply,
@@ -667,24 +687,63 @@ class ConversationEngine internal constructor(
                         }
                         reportTurnDiagnostic(myGeneration, "llm_generation_started")
                         val generationStartedAtMs = clockMs()
+                        val firstTokenDiagnosticReported = AtomicBoolean(false)
                         val generated = try {
-                            languageModel.generateReply(
-                                systemPrompt = resolvedContext?.systemPrompt ?: session.systemPrompt,
-                                history = resolvedContext?.recentHistory ?: session.historySnapshot()
-                            ) { token ->
-                                if (!callActive.get() ||
-                                    callSessionEpoch.get() != sessionEpoch ||
-                                    turnGeneration.get() != myGeneration
-                                ) {
-                                    return@generateReply
+                            withTimeoutOrNull(LLM_GENERATION_TIMEOUT_MS) {
+                                languageModel.generateReply(
+                                    systemPrompt = resolvedContext?.systemPrompt ?: session.systemPrompt,
+                                    history = resolvedContext?.recentHistory ?: session.historySnapshot()
+                                ) { token ->
+                                    if (!callActive.get() ||
+                                        callSessionEpoch.get() != sessionEpoch ||
+                                        turnGeneration.get() != myGeneration
+                                    ) {
+                                        return@generateReply
+                                    }
+                                    if (firstTokenDiagnosticReported.compareAndSet(false, true)) {
+                                        reportTurnDiagnostic(
+                                            myGeneration,
+                                            "llm_first_token",
+                                            "elapsed_ms=" + (clockMs() - generationStartedAtMs).coerceAtLeast(0L)
+                                        )
+                                    }
+                                    streamedDisplay.append(token)
+                                    if (liveTtsStreaming) {
+                                        chunker.appendToken(token).forEach { chunk ->
+                                            val spokenChunk = cleanTextForSpeech(chunk)
+                                            if (spokenChunk.isNotBlank()) {
+                                                sentenceChannel.trySend(spokenChunk)
+                                                callbacks?.onStreamingText(streamedDisplay.toString())
+                                            }
+                                        }
+                                    }
                                 }
-                                streamedDisplay.append(token)
+                            } ?: run {
+                                languageModel.cancelGeneration()
+                                reportTurnDiagnostic(myGeneration, "llm_generation_timeout", "timeout_ms=35000;characters=" + streamedDisplay.length)
+                                callbacks?.onErrorRecorded("LLM: La generación superó 35 segundos. Se entregará el texto parcial si existe; ORION volverá a escuchar.")
+                                com.orion.voicelab.llm.LlmGenerationResult(
+                                    text = streamedDisplay.toString().trim(),
+                                    firstTokenMs = -1L,
+                                    totalMs = LLM_GENERATION_TIMEOUT_MS,
+                                    tokensGenerated = 0,
+                                    cancelled = false
+                                )
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (error: Exception) {
-                            reportTurnDiagnostic(myGeneration, "llm_generation_failed", "error_type=${error.javaClass.simpleName.take(60)}")
+                            reportTurnDiagnostic(myGeneration, "llm_generation_failed", "error_type=" + error.javaClass.simpleName.take(60))
                             throw error
+                        }
+                        if (liveTtsStreaming && !generated.cancelled) {
+                            chunker.flush()?.let { tail ->
+                                val spokenTail = cleanTextForSpeech(tail)
+                                if (spokenTail.isNotBlank()) {
+                                    sentenceChannel.trySend(spokenTail)
+                                    callbacks?.onStreamingText(streamedDisplay.toString())
+                                }
+                            }
                         }
                         reportTurnDiagnostic(myGeneration, "llm_generation_completed", "elapsed_ms=${(clockMs() - generationStartedAtMs).coerceAtLeast(0L)};first_token_ms=${generated.firstTokenMs};tokens=${generated.tokensGenerated};characters=${generated.text.length}")
                         generated
@@ -753,17 +812,14 @@ class ConversationEngine internal constructor(
                     callbacks?.onStreamingText(verifiedReply)
                     // Keep source markers and the bibliography visible in the transcript,
                     // but do not make the speech synthesizer read citation numbers or URLs.
-                    val spokenReply = verifiedReply
-                        .replace(Regex("(?is)\\n?Fuentes:.*$"), "")
-                        .replace(Regex("\\[\\d{1,2}]"), "")
-                        .replace(Regex("https?://\\S+"), "")
-                        .replace(Regex("\\s+"), " ")
-                        .trim()
-                    if (spokenReply.isNotBlank()) {
+                    val spokenReply = cleanTextForSpeech(verifiedReply)
+                    if (spokenReply.isNotBlank() && !liveTtsStreaming) {
                         val sent = sentenceChannel.trySend(spokenReply).isSuccess
                         reportTurnDiagnostic(myGeneration, if (sent) "tts_text_enqueued" else "tts_text_enqueue_failed", "characters=${spokenReply.length}")
-                    } else {
+                    } else if (spokenReply.isBlank()) {
                         reportTurnDiagnostic(myGeneration, "tts_text_empty_after_cleanup")
+                    } else {
+                        reportTurnDiagnostic(myGeneration, "tts_live_stream_used", "characters=${spokenReply.length}")
                     }
                 }
                 sentenceChannel.close()

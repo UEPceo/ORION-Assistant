@@ -157,7 +157,7 @@ object OrionCrashDiagnostics {
             "samples", "sample_rate", "segments", "state", "history_messages",
             "tokens", "cancelled", "synth_ms", "pcm_chunks", "completed",
             "tts_ms", "audio_ms_total", "elapsed_ms", "first_token_ms",
-            "timeout_ms", "turn_id", "llm_text_empty", "error_type", "call_active", "session_valid", "generation_current", "playback_failed"
+            "timeout_ms", "turn_id", "llm_text_empty", "error_type", "interrupt_source", "call_active", "session_valid", "generation_current", "playback_failed"
         )
         val allowedStages = setOf(
             "turn_started", "vad_segment_ready", "asr_started", "asr_completed", "asr_failed",
@@ -170,7 +170,7 @@ object OrionCrashDiagnostics {
             "tts_sentence_completed", "tts_no_pcm_output", "tts_pipeline_completed",
             "tts_pipeline_timeout", "listening_resumed", "turn_failed", "asr_empty_ignored",
             "llm_pipeline_started", "llm_context_started", "llm_context_completed", "llm_context_failed",
-            "llm_generation_started", "llm_generation_completed", "llm_generation_failed",
+            "llm_generation_started", "llm_first_token", "llm_generation_completed", "llm_generation_failed", "llm_generation_timeout", "interrupt_requested",
             "llm_stream_fallback_used",
             "answer_verification_started", "answer_verification_completed",
             "answer_verification_failed", "answer_verification_fallback",
@@ -188,6 +188,7 @@ object OrionCrashDiagnostics {
             val value = token.substring(separator + 1)
             val validValue = when (key) {
                 "source" -> value == "VOICE_RECOGNITION"
+                "interrupt_source" -> value == "voice" || value == "manual"
                 "state" -> value == "speaking" || value == "processing"
                 "session_id", "turn", "moonshine_ms", "silero_vad_ms", "audio_ms",
                 "decode_ms", "characters", "samples", "sample_rate", "segments",

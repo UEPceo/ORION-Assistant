@@ -434,7 +434,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             withContext(Dispatchers.IO) {
                 try {
                     val evidenceContext = latestTurnBrainContext
-                        ?: return@withContext "No puedo confirmar esa respuesta: no se conservó el contexto exacto de evidencias de este turno."
+                        ?: return@withContext "No tengo fuentes verificables disponibles en esta llamada. ${draft.trim()}"
                     brainRuntime.verifyGeneratedAnswer(userText, draft, evidenceContext, languageModel)
                 } catch (cancelled: CancellationException) {
                     throw cancelled

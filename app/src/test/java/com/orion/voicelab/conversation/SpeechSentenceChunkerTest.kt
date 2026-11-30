@@ -1,0 +1,35 @@
+package com.orion.voicelab.conversation
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SpeechSentenceChunkerTest {
+    @Test fun keepsCommaClauseTogetherUntilSentenceBoundary() {
+        val chunker = SpeechSentenceChunker()
+        assertEquals(emptyList<String>(), chunker.appendToken("Hola, soy ORION y "))
+        assertEquals(listOf("Hola, soy ORION y puedo ayudarte."), chunker.appendToken("puedo ayudarte."))
+        assertNull(chunker.flush())
+    }
+
+    @Test fun flushesIncompleteLastSentenceAtEndOfGeneration() {
+        val chunker = SpeechSentenceChunker()
+        assertEquals(emptyList<String>(), chunker.appendToken("La respuesta es"))
+        assertEquals("La respuesta es", chunker.flush())
+    }
+
+    @Test fun splitsVeryLongSentenceAtWordBoundaryWithoutLosingText() {
+        val chunker = SpeechSentenceChunker(maxClauseChars = 48)
+        val source = "Esta respuesta tiene bastantes palabras y debe dividirse con cuidado "
+        val output = chunker.appendToken(source)
+        val tail = chunker.flush()
+
+        assertTrue("Expected at least one bounded chunk", output.isNotEmpty())
+        assertTrue("Every emitted chunk must respect the configured maximum: $output",
+            output.all { it.length <= 48 })
+        assertTrue("Expected the remaining words to be retained", !tail.isNullOrBlank())
+        assertEquals(source.trim().replace(Regex("\\s+"), " "),
+            (output + listOfNotNull(tail)).joinToString(" ").replace(Regex("\\s+"), " "))
+    }
+}

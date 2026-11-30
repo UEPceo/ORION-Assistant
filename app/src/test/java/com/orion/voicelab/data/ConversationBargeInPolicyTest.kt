@@ -7,11 +7,12 @@ import org.junit.Test
 class ConversationBargeInPolicyTest {
     @Test
     fun onlyAllowsVoiceInterruptionWhileAssistantIsSpeaking() {
-        assertTrue(ConversationState.SPEAKING.allowsVoiceBargeIn())
-        assertFalse(ConversationState.PROCESSING.allowsVoiceBargeIn())
-        assertFalse(ConversationState.LISTENING.allowsVoiceBargeIn())
-        assertFalse(ConversationState.IDLE.allowsVoiceBargeIn())
-        assertFalse(ConversationState.INTERRUPTED.allowsVoiceBargeIn())
-        assertFalse(ConversationState.ERROR.allowsVoiceBargeIn())
+        assertTrue(ConversationState.SPEAKING.allowsVoiceBargeIn(playbackActive = true))
+        assertFalse(ConversationState.SPEAKING.allowsVoiceBargeIn(playbackActive = false))
+        assertFalse(ConversationState.PROCESSING.allowsVoiceBargeIn(playbackActive = true))
+        assertFalse(ConversationState.LISTENING.allowsVoiceBargeIn(playbackActive = true))
+        assertFalse(ConversationState.IDLE.allowsVoiceBargeIn(playbackActive = true))
+        assertFalse(ConversationState.INTERRUPTED.allowsVoiceBargeIn(playbackActive = true))
+        assertFalse(ConversationState.ERROR.allowsVoiceBargeIn(playbackActive = true))
     }
 }

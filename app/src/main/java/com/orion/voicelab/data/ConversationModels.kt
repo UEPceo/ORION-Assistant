@@ -146,4 +146,5 @@ data class EpisodeEvidence(
 )
 
 /** Voice interruption is safe only while assistant audio is actively playing. */
-fun ConversationState.allowsVoiceBargeIn(): Boolean = this == ConversationState.SPEAKING
+fun ConversationState.allowsVoiceBargeIn(playbackActive: Boolean): Boolean =
+    this == ConversationState.SPEAKING && playbackActive
