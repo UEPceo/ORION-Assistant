@@ -10,7 +10,7 @@ import java.util.Locale
  */
 object OrionMasterFile {
     const val FILE_NAME = "ORION_MASTER.md"
-    private const val MAX_DOCUMENT_CHARS = 7_000
+    private const val MAX_DOCUMENT_CHARS = 12_000
 
     const val PERMANENT_IDENTITY_CONTEXT = """
         IDENTIDAD ESTABLE DE ORION:
