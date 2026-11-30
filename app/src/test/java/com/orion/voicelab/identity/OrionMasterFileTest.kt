@@ -50,6 +50,7 @@ class OrionMasterFileTest {
         assertTrue(prompt.contains("PescaIA Surfcasting"))
         assertTrue(prompt.contains("asistente personal"))
         assertTrue(prompt.contains("incluido en los recursos de esta aplicación"))
+        assertTrue(prompt.contains("La validación física permanece pendiente"))
         assertFalse(prompt.contains("no se pudo abrir el documento local"))
     }
 }
