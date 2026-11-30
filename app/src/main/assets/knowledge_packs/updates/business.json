@@ -1,7 +1,7 @@
 {
   "id": "business",
-  "version": 1,
-  "title": "Empresa y emprendimiento",
+  "version": 2,
+  "title": "Empresa, ventas y crecimiento sostenible",
   "documents": [
     {
       "id": "business-modelo-de-negocio-y-propuesta-de-valor",
@@ -24,6 +24,72 @@
       "jurisdiction": "EU",
       "reviewedAtMs": 1795737600000,
       "content": "La gestión de una pyme integra planificación, contabilidad, tesorería, ventas, operaciones y cumplimiento. La cuenta de resultados muestra ingresos y gastos; el balance presenta activos, pasivos y patrimonio; el flujo de caja registra entradas y salidas efectivas. Una empresa puede ser rentable y sufrir falta de liquidez si cobra tarde. La financiación se elige según destino, plazo, coste y capacidad de devolución. Ayudas y obligaciones deben verificarse en la convocatoria vigente."
+    },
+    {
+      "id": "business-descubrimiento-de-clientes-y-validacion",
+      "title": "Descubrimiento de clientes y validación de problemas",
+      "url": "https://www.oecd.org/en/topics/smes-and-entrepreneurship.html",
+      "publisher": "OCDE",
+      "domain": "BUSINESS",
+      "authority": "OFFICIAL_PRIMARY",
+      "jurisdiction": "OECD",
+      "reviewedAtMs": 1795737600000,
+      "content": "Antes de construir o ampliar una oferta, identifica un segmento concreto y el problema que intenta resolver. Entrevista a usuarios sobre comportamientos recientes, alternativas utilizadas, frecuencia, coste y consecuencias del problema; evita preguntas que sugieran la respuesta o pidan validar una idea hipotética. Distingue declaraciones de intención de señales de comportamiento: uso repetido, recomendaciones, registros cualificados y disposición real a pagar. Formula cada hipótesis, define qué observación la refutaría y realiza pruebas pequeñas y reversibles. Registra muestra, método, fecha y sesgos; una muestra de conveniencia no representa automáticamente a todo el mercado."
+    },
+    {
+      "id": "business-proceso-comercial-y-pipeline",
+      "title": "Proceso comercial, cualificación y pipeline",
+      "url": "https://www.oecd.org/en/topics/smes-and-entrepreneurship.html",
+      "publisher": "OCDE",
+      "domain": "BUSINESS",
+      "authority": "OFFICIAL_PRIMARY",
+      "jurisdiction": "OECD",
+      "reviewedAtMs": 1795737600000,
+      "content": "Un proceso comercial ordena las etapas desde el primer contacto hasta la renovación: captación, cualificación, diagnóstico, propuesta, decisión, incorporación y seguimiento. Define criterios observables para avanzar de etapa; no confundas una conversación o una propuesta enviada con una oportunidad comprometida. Registra necesidad, encaje, decisores, presupuesto o capacidad de compra, plazo, alternativa actual, objeciones, siguiente paso y responsable. Prioriza por ajuste, urgencia, valor esperado y probabilidad respaldada por señales, no por intuición. Revisa oportunidades estancadas, motivos de pérdida y tiempo de ciclo; adapta el proceso al tipo de cliente y evita presión engañosa."
+    },
+    {
+      "id": "business-marketing-embudo-y-medicion",
+      "title": "Marketing: embudo, canales y medición",
+      "url": "https://single-market-economy.ec.europa.eu/smes_en",
+      "publisher": "Comisión Europea",
+      "domain": "BUSINESS",
+      "authority": "OFFICIAL_PRIMARY",
+      "jurisdiction": "EU",
+      "reviewedAtMs": 1795737600000,
+      "content": "Planifica el marketing desde un objetivo medible y un público definido. Separa alcance, visitas, leads, activación, conversión, repetición y recomendación; cada etapa necesita una métrica y una fuente de datos. Usa enlaces etiquetados y eventos coherentes para atribuir visitas y conversiones, documentando las limitaciones de atribución entre dispositivos y canales. Compara canales por coste, calidad de cliente, margen y retención, no solo por clics o impresiones. Las métricas de plataformas pueden cambiar y no prueban causalidad por sí solas. Comprueba consentimiento, privacidad, cookies, comunicaciones comerciales y condiciones de cada plataforma antes de activar campañas."
+    },
+    {
+      "id": "business-economia-unitaria-y-adquisicion",
+      "title": "Economía unitaria: CAC, margen y recuperación",
+      "url": "https://www.oecd.org/en/topics/smes-and-entrepreneurship.html",
+      "publisher": "OCDE",
+      "domain": "BUSINESS",
+      "authority": "OFFICIAL_PRIMARY",
+      "jurisdiction": "OECD",
+      "reviewedAtMs": 1795737600000,
+      "content": "Analiza la economía unitaria por cliente, pedido o suscripción. El margen de contribución es el ingreso neto menos los costes variables atribuibles. El CAC se estima dividiendo el gasto de adquisición atribuible entre los nuevos clientes adquiridos en el mismo periodo y con una definición consistente. El periodo de recuperación del CAC compara ese coste con el margen de contribución generado a lo largo del tiempo. El LTV es una estimación dependiente de retención, frecuencia, margen y horizonte; no debe presentarse como dinero garantizado ni compararse con CAC si las cohortes, periodos o costes no son equivalentes. Expón supuestos, rango de incertidumbre y escenarios conservador, base y favorable."
+    },
+    {
+      "id": "business-precios-y-propuesta-comercial",
+      "title": "Precios, propuesta comercial y negociación",
+      "url": "https://single-market-economy.ec.europa.eu/smes_en",
+      "publisher": "Comisión Europea",
+      "domain": "BUSINESS",
+      "authority": "OFFICIAL_PRIMARY",
+      "jurisdiction": "EU",
+      "reviewedAtMs": 1795737600000,
+      "content": "El precio debe considerar valor percibido, alternativas, disposición a pagar, costes, margen, posicionamiento y restricciones legales. Distingue precio de lista, descuento, ingreso neto y margen después de comisiones, devoluciones, impuestos y costes de servicio. Una propuesta comercial clara identifica problema, resultado esperado, alcance, entregables, plazos, responsabilidades, precio, exclusiones y condiciones. En negociación, intercambia concesiones en lugar de rebajar unilateralmente: vincula descuentos a volumen, plazo, pago anticipado o menor alcance cuando sea razonable. No inventes escasez, resultados, testimonios ni garantías."
+    },
+    {
+      "id": "business-experimentacion-y-cuadro-de-mando",
+      "title": "Experimentación y cuadro de mando empresarial",
+      "url": "https://www.oecd.org/en/topics/smes-and-entrepreneurship.html",
+      "publisher": "OCDE",
+      "domain": "BUSINESS",
+      "authority": "OFFICIAL_PRIMARY",
+      "jurisdiction": "OECD",
+      "reviewedAtMs": 1795737600000,
+      "content": "Convierte las decisiones de crecimiento en hipótesis comprobables. Para cada experimento define objetivo, segmento, cambio, métrica principal, métricas de protección, periodo, tamaño de muestra aproximado y regla de decisión antes de observar resultados. Cambia una variable principal cuando sea posible y evita atribuir causalidad a comparaciones pequeñas o sesgadas. Un cuadro de mando útil combina indicadores adelantados y resultados: visitas cualificadas, activación, conversión, retención, ingresos netos, margen, caja, incidencias y satisfacción. Segmenta por canal, cohorte y tipo de cliente. Documenta resultados negativos y decisiones; no selecciones únicamente métricas favorables."
     }
   ]
 }

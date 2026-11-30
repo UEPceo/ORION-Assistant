@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-11-28",
+  "generatedAt": "2026-11-30",
   "packages": [
     {
       "id": "android-kotlin",
@@ -70,9 +70,9 @@
     },
     {
       "id": "business",
-      "version": 1,
+      "version": 2,
       "url": "https://raw.githubusercontent.com/UEPceo/ORION-Assistant/main/app/src/main/assets/knowledge_packs/updates/business.json",
-      "sha256": "812f3c817759ce0c44a8c049e8b22c549da587e1ea65c098cd0758deb6bcf281"
+      "sha256": "daa84d768f6a24e237dfd3269364684f6e58c140e879c0a9bdaeed11c1c73478"
     },
     {
       "id": "communication",
