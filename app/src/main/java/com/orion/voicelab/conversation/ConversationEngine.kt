@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -114,6 +116,9 @@ class ConversationEngine internal constructor(
     }
 
     private val scope = CoroutineScope(SupervisorJob() + workerDispatcher)
+    // Serialize model startup and rollback so a cancelled start cannot release resources
+    // underneath a newer call that is loading the same native engines.
+    private val startupMutex = Mutex()
     private val inputEngine: VoiceInputController = inputFactory?.invoke() ?: VoiceInputEngine(
         sampleRate = sampleRate,
         windowSamples = SileroVoiceActivityDetector.VAD_WINDOW,
@@ -223,24 +228,38 @@ class ConversationEngine internal constructor(
         )
 
         startJob = scope.launch {
+            startupMutex.withLock {
             var routingStarted = false
             try {
+                // Admit the largest native allocation first, before ASR/TTS consume RAM.
+                // The LLM memory policy reserves headroom for the remaining engines.
+                val llmLoadMs = languageModel.load()
+                notifyModelLoadStates()
+                if (!isSessionValid(sessionEpoch)) {
+                    releaseLoadedModels()
+                    return@launch
+                }
+
                 val asrLoadMs = speechRecognizer.load()
                 notifyModelLoadStates()
-                if (!isSessionValid(sessionEpoch)) return@launch
+                if (!isSessionValid(sessionEpoch)) {
+                    releaseLoadedModels()
+                    return@launch
+                }
 
                 val ttsLoadMs = speechSynthesizer.load()
                 notifyModelLoadStates()
-                if (!isSessionValid(sessionEpoch)) return@launch
-
-                val llmLoadMs = languageModel.load()
-                notifyModelLoadStates()
-                if (!isSessionValid(sessionEpoch)) return@launch
+                if (!isSessionValid(sessionEpoch)) {
+                    releaseLoadedModels()
+                    return@launch
 
                 val activeVad = vad ?: vadFactory().also { vad = it }
                 activeVad.reset()
 
-                if (!isSessionValid(sessionEpoch)) return@launch
+                if (!isSessionValid(sessionEpoch)) {
+                    releaseLoadedModels()
+                    return@launch
+                }
 
                 telemetry = telemetry.copy(
                     asrLoadMs = if (asrLoadMs > 0) asrLoadMs else telemetry.asrLoadMs,
@@ -270,8 +289,8 @@ class ConversationEngine internal constructor(
                     if (routingStarted && callSessionEpoch.get() == sessionEpoch) {
                         audioRoutingController?.stopCallRouting()
                     }
+                    releaseLoadedModels()
                     return@launch
-                }
 
                 val started = inputEngine.start(object : VoiceInputEngine.Listener {
                     private var lastSpeechFlag = false
@@ -396,6 +415,7 @@ class ConversationEngine internal constructor(
                     }
                     if (stillCurrent) {
                         if (routingStarted) audioRoutingController?.stopCallRouting()
+                        releaseLoadedModels()
                         val msg = "No se pudo iniciar la captura de micrófono."
                         callbacks?.onErrorRecorded(msg)
                         updateState(ConversationState.ERROR, msg)
@@ -415,6 +435,9 @@ class ConversationEngine internal constructor(
                 if (stillCurrent && routingStarted) {
                     audioRoutingController?.stopCallRouting()
                 }
+                // A cancelled startup may already have allocated one or more native
+                // engines. The mutex prevents a replacement startup from racing this rollback.
+                releaseLoadedModels()
                 notifyModelLoadStates()
                 throw e
             } catch (e: Exception) {
@@ -431,6 +454,7 @@ class ConversationEngine internal constructor(
                 if (stillCurrent) {
                     if (routingStarted) audioRoutingController?.stopCallRouting()
                 }
+                releaseLoadedModels()
                 notifyModelLoadStates()
                 val msg = "No se pudo iniciar la llamada: ${e.message ?: "error desconocido"}"
                 if (stillCurrent) {
@@ -438,6 +462,7 @@ class ConversationEngine internal constructor(
                     updateState(ConversationState.ERROR, msg)
                     callbacks?.onCallEnded()
                 }
+            }
             }
         }
     }
