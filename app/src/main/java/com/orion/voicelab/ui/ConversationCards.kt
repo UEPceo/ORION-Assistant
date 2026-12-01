@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
@@ -95,17 +94,19 @@ private fun LinkifiedConversationText(text: String) {
     val linkColor = MaterialTheme.colorScheme.tertiary
     val annotated = remember(text, linkColor) {
         buildAnnotatedString {
-            val pattern = Regex("https://[^\\\\s)<>]+", RegexOption.IGNORE_CASE)
+            val pattern = Regex("https://[^\\s)<>]+", RegexOption.IGNORE_CASE)
             var cursor = 0
             pattern.findAll(text).forEach { match ->
-                val url = match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']')
-                if (url.isBlank()) return@forEach
+                val rawUrl = match.value
+                val url = rawUrl.trimEnd('.', ',', ';', ':', '!', '?', ')', ']')
+                if (url.isBlank() || match.range.first < cursor) return@forEach
                 append(text.substring(cursor, match.range.first))
                 pushStringAnnotation(tag = "ORION_WEB_URL", annotation = url)
                 pushStyle(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
                 append(url)
                 pop()
                 pop()
+                append(rawUrl.removePrefix(url))
                 cursor = match.range.last + 1
             }
             if (cursor < text.length) append(text.substring(cursor))
