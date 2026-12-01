@@ -6,6 +6,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,9 +26,12 @@ import java.util.Locale
 @Composable
 internal fun OrionConversationTurnCard(
     turn: ConversationTurn,
-    assistantName: String = "ORION"
+    assistantName: String = "ORION",
+    feedbackValue: Boolean? = null,
+    onFeedback: ((Boolean) -> Unit)? = null
 ) {
     val isUser = turn.role == ChatRole.USER
+    var selectedFeedback by remember(turn.id) { mutableStateOf(feedbackValue) }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("call_turn_${turn.id}"),
         shape = MaterialTheme.shapes.medium,
@@ -54,6 +65,28 @@ internal fun OrionConversationTurnCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary
                 )
+            }
+            if (!isUser && onFeedback != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("¿Te ha servido?", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    IconButton(
+                        onClick = { selectedFeedback = true; onFeedback(true) },
+                        modifier = Modifier.testTag("feedback_positive_${turn.id}")
+                    ) {
+                        Icon(Icons.Default.ThumbUp, contentDescription = "Respuesta útil", tint = if (selectedFeedback == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(
+                        onClick = { selectedFeedback = false; onFeedback(false) },
+                        modifier = Modifier.testTag("feedback_negative_${turn.id}")
+                    ) {
+                        Icon(Icons.Default.ThumbDown, contentDescription = "Respuesta no útil", tint = if (selectedFeedback == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (selectedFeedback != null) Text("Valoración guardada localmente", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                }
             }
         }
     }
