@@ -149,8 +149,8 @@ object SelfImprovementTaskClassifier {
         return when {
             matches("codigo", "programa", "bug", "compila", "github", "pull request") -> SelfImprovementTaskDomain.CODING
             matches("planifica", "plan", "pasos", "organiza", "agenda", "workflow") -> SelfImprovementTaskDomain.PLANNING
-            matches("busca", "investiga", "fuente", "actual", "noticia", "web", "consulta") -> SelfImprovementTaskDomain.KNOWLEDGE
-            matches("razona", "analiza", "compara", "causa", "decision", "riesgo", "audita") -> SelfImprovementTaskDomain.REASONING
+            matches("busca", "investiga", "fuente", "noticia", "web", "consulta", "verifica", "documenta") -> SelfImprovementTaskDomain.KNOWLEDGE
+            matches("razona", "analiza", "compara", "causa", "decision", "riesgo", "audita", "explica", "error", "por que", "porque", "problema") -> SelfImprovementTaskDomain.REASONING
             matches("llamada", "voz", "audio", "habla", "transcribe", "tts", "asr") -> SelfImprovementTaskDomain.VOICE
             matches("herramienta", "conector", "enviar", "ejecuta", "abre", "adjunta") -> SelfImprovementTaskDomain.TOOL_USE
             matches("imagina", "escribe", "cuento", "poema", "disena", "crea") -> SelfImprovementTaskDomain.CREATIVE
@@ -159,6 +159,7 @@ object SelfImprovementTaskClassifier {
         }
     }
 }
+
 
 /** Bridges explicit feedback aggregates to evaluation metrics without reconstructing turn records. */
 object SelfImprovementFeedbackBridge {
