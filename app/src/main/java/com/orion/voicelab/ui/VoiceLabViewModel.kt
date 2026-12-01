@@ -953,7 +953,8 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
 
             override suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {
                 voiceConfirmTtsSignal?.complete(Unit)
-                val precedingUserText = _uiState.value.conversationTurns.lastOrNull { it.role == ChatRole.USER }?.text.orEmpty()
+                val turnsBeforeAssistant = _uiState.value.conversationTurns.takeWhile { it.id != turn.id }
+                val precedingUserText = turnsBeforeAssistant.lastOrNull { it.role == ChatRole.USER }?.text.orEmpty()
                 val taskDomain = SelfImprovementTaskClassifier.classify(precedingUserText)
                 withContext(Dispatchers.IO) {
                     persistenceMutex.withLock {
