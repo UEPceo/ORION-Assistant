@@ -500,27 +500,69 @@ class ConversationEngine internal constructor(
                 }
 
                 val directReply = directTurnResponder?.invoke(clean)?.trim()?.takeIf { it.isNotEmpty() }
+                val contextStartedAtMs = clockMs()
                 val resolved = if (directReply == null) {
                     turnContextResolver?.invoke(clean, session.historySnapshot())
                 } else null
+                reportTurnDiagnostic(
+                    myGeneration,
+                    "standalone_context_ready",
+                    "elapsed_ms=${(clockMs() - contextStartedAtMs).coerceAtLeast(0L)}"
+                )
                 val streamed = StringBuilder()
+                val generationTimedOut = AtomicBoolean(false)
                 val generated = if (directReply != null) {
                     com.orion.voicelab.llm.LlmGenerationResult(
                         text = directReply, firstTokenMs = 0L, totalMs = 0L,
                         tokensGenerated = 0, cancelled = false
                     )
                 } else {
-                    languageModel.generateReply(
-                        systemPrompt = resolved?.systemPrompt ?: session.systemPrompt,
-                        history = resolved?.recentHistory ?: session.historySnapshot()
-                    ) { token ->
-                        if (turnGeneration.get() == myGeneration && !callActive.get()) {
-                            streamed.append(token)
-                            callbacks?.onStreamingText(streamed.toString())
+                    val generationStartedAtMs = clockMs()
+                    val generationFinishedLock = Any()
+                    var generationFinished = false
+                    val firstTokenReported = AtomicBoolean(false)
+                    // llama.cpp may be inside a blocking JNI call; a coroutine timeout alone
+                    // cannot stop it. Keep an independent watchdog, matching the call pipeline.
+                    val generationWatchdog = scope.launch {
+                        delay(LLM_GENERATION_TIMEOUT_MS)
+                        val shouldCancel = synchronized(generationFinishedLock) {
+                            if (generationFinished) false else {
+                                generationTimedOut.set(true)
+                                true
+                            }
+                        }
+                        if (shouldCancel) {
+                            reportTurnDiagnostic(myGeneration, "standalone_generation_timeout")
+                            languageModel.cancelGeneration()
                         }
                     }
+                    try {
+                        languageModel.generateReply(
+                            systemPrompt = resolved?.systemPrompt ?: session.systemPrompt,
+                            history = resolved?.recentHistory ?: session.historySnapshot()
+                        ) { token ->
+                            if (turnGeneration.get() == myGeneration &&
+                                !callActive.get() && !callRequested.get()
+                            ) {
+                                if (firstTokenReported.compareAndSet(false, true)) {
+                                    reportTurnDiagnostic(
+                                        myGeneration,
+                                        "standalone_first_token",
+                                        "elapsed_ms=${(clockMs() - generationStartedAtMs).coerceAtLeast(0L)}"
+                                    )
+                                }
+                                streamed.append(token)
+                                callbacks?.onStreamingText(streamed.toString())
+                            }
+                        }
+                    } finally {
+                        synchronized(generationFinishedLock) { generationFinished = true }
+                        generationWatchdog.cancel()
+                    }
                 }
-                if (turnGeneration.get() != myGeneration || generated.cancelled) return@launch
+                if (turnGeneration.get() != myGeneration ||
+                    (generated.cancelled && !generationTimedOut.get())
+                ) return@launch
 
                 val draft = generated.text.ifBlank { streamed.toString() }.trim()
                 val reply = if (draft.isBlank() || directReply != null || responseVerifier == null) {
@@ -531,6 +573,9 @@ class ConversationEngine internal constructor(
                     } ?: draft
                 }
                 if (reply.isNotBlank()) {
+                    if (generationTimedOut.get()) {
+                        callbacks?.onErrorRecorded("Chat: límite de generación alcanzado; se conserva la respuesta parcial disponible.")
+                    }
                     callbacks?.onStreamingText(reply)
                     val latency = TurnLatencyMetrics(
                         asrMs = 0L,
