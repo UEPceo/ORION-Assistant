@@ -88,7 +88,7 @@ object AlexAvatarAssets {
 
     /**
      * Downloads only from an explicitly configured HTTPS URL. Uses a .part file and
-     * validates the GLB header/size before atomically installing it.
+     * validates the GLB header/size before installing it.
      */
     suspend fun download(
         context: Context,
@@ -145,7 +145,7 @@ object AlexAvatarAssets {
         }
     }
 
-    private fun readGlbHeader(input: java.io.InputStream): Boolean {\n        val expected = byteArrayOf(0x67, 0x6c, 0x54, 0x46)\n        val actual = ByteArray(4)\n        var offset = 0\n        while (offset < actual.size) {\n            val count = input.read(actual, offset, actual.size - offset)\n            if (count <= 0) return false\n            offset += count\n        }\n        return actual.contentEquals(expected)\n    }\n\n    private fun readGlbHeader(input: java.io.InputStream): Boolean {
+    private fun readGlbHeader(input: java.io.InputStream): Boolean {
         val expected = byteArrayOf(0x67, 0x6c, 0x54, 0x46)
         val actual = ByteArray(4)
         var offset = 0
