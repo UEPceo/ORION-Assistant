@@ -98,4 +98,13 @@ class SelfImprovementEngineTest {
         assertEquals(1.0, blank.confidence, 0.0001)
     }
 
+    @Test fun bridgesFeedbackMetricsByTaskDomain() {
+        val aggregate = DomainFeedbackAggregate(5, 3, 2, 850)
+        val metric = SelfImprovementFeedbackBridge.fromDomainAggregate(SelfImprovementTaskDomain.CODING, aggregate)
+        assertEquals(SelfImprovementTaskDomain.CODING, metric.domain)
+        assertEquals(5, metric.sampleCount)
+        assertEquals(0.6, metric.qualityScore, 0.001)
+        assertEquals(850L, metric.averageLatencyMs)
+    }
+
 }
