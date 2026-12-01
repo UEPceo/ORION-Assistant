@@ -30,7 +30,7 @@
 - El conteo histórico de 447 tests corresponde a un build anterior; no se presenta como el total del SHA actual.
 - APK debug de main: 96,332,595 bytes; SHA-256 `8141249ddd3ca75fa825048756fabbc92c8ffd34099d16b1b33a237569e2658a`. Build de pruebas, no release.
 - La revisión de startup detectó que LLM se cargaba después de ASR/TTS y podía rechazar por RAM dejando motores nativos retenidos. Se prepara un port limpio desde main que carga LLM primero y hace rollback de cargas parciales, incluida cancelación, con serialización de startup.
-- Rama: `fix/orion-startup-rollback-mainline-2026-12-01`, HEAD `174d5c87c2eff1076e0cfb54848bbc5ce55addab`. Tres pruebas de regresión añadidas; CI aún pendiente.
+- Rama: `fix/orion-startup-rollback-mainline-2026-12-01`, commit de código/pruebas `a5d8000c6489287c6be43a8314d5892bb23fd281`. Cuatro pruebas de regresión añadidas (ASR, TTS, rechazo de captura y cancelación); CI aún pendiente.
 - No se cambia UI ni el umbral de memoria. Validación física de diez turnos, TTS, interrupción, segundo plano y reinicio repetido de llamadas sigue pendiente.
 - Seguimiento: [Roadmap de estabilidad](docs/ORION_STABILITY_ROADMAP.md).
 
