@@ -129,7 +129,8 @@ class DuckDuckGoKnowledgeSource : KnowledgeSource {
         ) return null
         val host = uri.host.lowercase(Locale.ROOT)
         if (host == "duckduckgo.com" || host.endsWith(".duckduckgo.com")) return null
-        return uri.toASCIIString().takeIf { it.length <= MAX_URL_CHARS }
+        return SafeWebPageReader.normalizePublicHttpsUrl(uri.toASCIIString())
+            ?.takeIf { it.length <= MAX_URL_CHARS }
     }
 
     private fun cleanHtml(value: String): String = value
