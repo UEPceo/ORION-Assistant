@@ -65,8 +65,8 @@ object ResponseFeedbackStore {
         helpful: Boolean,
         responseDurationMs: Long,
         reason: ResponseFeedbackReason? = null,
-        domain: SelfImprovementTaskDomain? = null,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        domain: SelfImprovementTaskDomain? = null
     ) {
         require(turnId.isNotBlank() && turnId.length <= 128)
         val entries = readEntries(context).filter { it.turnId != turnId }.toMutableList()
