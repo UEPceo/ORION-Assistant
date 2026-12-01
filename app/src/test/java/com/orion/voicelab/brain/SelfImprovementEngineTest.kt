@@ -106,9 +106,6 @@ class SelfImprovementEngineTest {
         SelfImprovementClassifierBenchmark.evaluate(emptyList())
     }
 
-@Test(expected = IllegalArgumentException::class)
-    fun benchmarkRejectsEmptyDataset() {
-        SelfImprovementClassifierBenchmark.evaluate(emptyList())
-    }
+
 
 }
