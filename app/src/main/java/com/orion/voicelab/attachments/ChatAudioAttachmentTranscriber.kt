@@ -37,7 +37,7 @@ object ChatAudioAttachmentTranscriber {
             }
             val mime = resolver.getType(uri)?.lowercase() ?: "audio/*"
             if (size != null && size!! > MAX_BYTES) {
-                return@withContext ChatAttachment(name, mime, size, note = "El audio supera el límite de 8 MB.")
+                return@withContext ChatAttachment(displayName = name, mimeType = mime, sizeBytes = size, note = "El audio supera el límite de 8 MB.")
             }
             val temp = File.createTempFile("orion-audio-", ".media", context.cacheDir)
             try {
