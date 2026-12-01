@@ -30,7 +30,7 @@ object BrainPromptComposer {
                 append("Fuentes que fallaron: ").append(context.sourceFailures.joinToString { "${it.sourceId} (${it.errorType})" }.take(240)).append('\n')
             }
         }
-        val footer = "\nInstrucciones: separa hechos de inferencias; no añadas datos ausentes; si las fuentes no bastan, dilo. Las fuentes UNKNOWN son pistas, no respaldo. Cita cada afirmación factual con [n] y añade 'Fuentes: [n] editor — título'. No inventes referencias ni afirmes haber abierto el texto completo si solo hay un fragmento. Si hay contradicciones, indica qué discrepa y no elijas una versión sin fundamento."
+        val footer = "\nInstrucciones: separa hechos de inferencias; no añadas datos ausentes; si las fuentes no bastan, dilo. Las fuentes UNKNOWN son pistas, no respaldo. Cita cada afirmación factual con [n] y añade 'Fuentes: [n] editor — título — URL HTTPS completa' para que el usuario pueda abrir la fuente. Copia exactamente las URL de la evidencia; no inventes enlaces ni referencias ni afirmes haber abierto el texto completo si solo hay un fragmento. Si hay contradicciones, indica qué discrepa y no elijas una versión sin fundamento."
 
         // Build complete source blocks first; a source is either fully included or not included.
         val blocks = context.documents.mapIndexed { index, document ->
