@@ -88,7 +88,7 @@ class ConversationEngine internal constructor(
     companion object {
         private const val MIN_SEGMENT_SAMPLES = 4_000 // 250 ms at 16 kHz
         private const val ECHO_COOLDOWN_MS = 240L
-        private const val LLM_GENERATION_TIMEOUT_MS = 35_000L
+        private const val LLM_GENERATION_TIMEOUT_MS = 60_000L
         private const val TTS_TURN_TIMEOUT_MS = 45_000L
         private const val VERIFICATION_TIMEOUT_MS = 6_000L
         private const val ASSISTANT_PERSISTENCE_TIMEOUT_MS = 5_000L
@@ -521,10 +521,14 @@ class ConversationEngine internal constructor(
                     val generationFinishedLock = Any()
                     var generationFinished = false
                     val firstTokenReported = AtomicBoolean(false)
+                    val currentUserText = (resolved?.recentHistory ?: session.historySnapshot())
+                        .lastOrNull { it.role == ChatRole.USER }?.content.orEmpty()
+                    val generationTimeoutMs = languageModel.generationTimeoutMs(currentUserText)
+                        .coerceIn(LLM_GENERATION_TIMEOUT_MS, 90_000L)
                     // llama.cpp may be inside a blocking JNI call; a coroutine timeout alone
                     // cannot stop it. Keep an independent watchdog, matching the call pipeline.
                     val generationWatchdog = scope.launch {
-                        delay(LLM_GENERATION_TIMEOUT_MS)
+                        delay(generationTimeoutMs)
                         val shouldCancel = synchronized(generationFinishedLock) {
                             if (generationFinished) false else {
                                 generationTimedOut.set(true)
@@ -908,6 +912,10 @@ class ConversationEngine internal constructor(
                         }
                         reportTurnDiagnostic(myGeneration, "llm_generation_started")
                         val generationStartedAtMs = clockMs()
+                        val currentUserText = (resolvedContext?.recentHistory ?: session.historySnapshot())
+                            .lastOrNull { it.role == ChatRole.USER }?.content.orEmpty()
+                        val generationTimeoutMs = languageModel.generationTimeoutMs(currentUserText)
+                            .coerceIn(LLM_GENERATION_TIMEOUT_MS, 90_000L)
                         val firstTokenDiagnosticReported = AtomicBoolean(false)
                         var lastUiStreamLength = 0
                         // llama.cpp enters a blocking JNI completion call. A coroutine timeout
@@ -916,7 +924,7 @@ class ConversationEngine internal constructor(
                         val generationFinishedLock = Any()
                         var generationFinished = false
                         val generationWatchdog = scope.launch {
-                            delay(LLM_GENERATION_TIMEOUT_MS)
+                            delay(generationTimeoutMs)
                             val shouldStop = synchronized(generationFinishedLock) {
                                 if (generationFinished) false else {
                                     generationTimedOut.set(true)
@@ -927,10 +935,10 @@ class ConversationEngine internal constructor(
                                 reportTurnDiagnostic(
                                     myGeneration,
                                     "llm_generation_timeout",
-                                    "timeout_ms=$LLM_GENERATION_TIMEOUT_MS;characters=${streamedDisplay.length}"
+                                    "timeout_ms=$generationTimeoutMs;characters=${streamedDisplay.length}"
                                 )
                                 callbacks?.onErrorRecorded(
-                                    "LLM: La generación superó 35 segundos. Se conservará y entregará el texto parcial disponible."
+                                    "LLM: La generación superó ${generationTimeoutMs / 1000} segundos. Se conservará y entregará el texto parcial disponible."
                                 )
                                 languageModel.cancelGeneration()
                             }
