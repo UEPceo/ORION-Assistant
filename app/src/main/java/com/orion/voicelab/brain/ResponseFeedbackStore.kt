@@ -22,8 +22,18 @@ data class ResponseFeedbackEntry(
     val helpful: Boolean,
     val recordedAtMs: Long,
     val responseDurationMs: Long,
-    val reason: ResponseFeedbackReason? = null
+    val reason: ResponseFeedbackReason? = null,
+    val domain: SelfImprovementTaskDomain? = null
 )
+
+data class DomainFeedbackAggregate(
+    val sampleCount: Int,
+    val helpfulCount: Int,
+    val unhelpfulCount: Int,
+    val averageResponseDurationMs: Long
+) {
+    val helpfulRate: Double get() = if (sampleCount == 0) 0.0 else helpfulCount.toDouble() / sampleCount
+}
 
 data class UsageFeedbackSnapshot(
     val sampleCount: Int,
@@ -31,7 +41,9 @@ data class UsageFeedbackSnapshot(
     val unhelpfulCount: Int,
     val helpfulRate: Double,
     val averageResponseDurationMs: Long,
-    val reasonCounts: Map<ResponseFeedbackReason, Int> = emptyMap()
+    val reasonCounts: Map<ResponseFeedbackReason, Int> = emptyMap(),
+    val domainCounts: Map<SelfImprovementTaskDomain, Int> = emptyMap(),
+    val domainFeedback: Map<SelfImprovementTaskDomain, DomainFeedbackAggregate> = emptyMap()
 ) {
     val hasEnoughFeedback: Boolean get() = sampleCount >= MINIMUM_SAMPLE_COUNT
 
@@ -53,7 +65,8 @@ object ResponseFeedbackStore {
         helpful: Boolean,
         responseDurationMs: Long,
         reason: ResponseFeedbackReason? = null,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        domain: SelfImprovementTaskDomain? = null
     ) {
         require(turnId.isNotBlank() && turnId.length <= 128)
         val entries = readEntries(context).filter { it.turnId != turnId }.toMutableList()
@@ -62,7 +75,8 @@ object ResponseFeedbackStore {
             helpful = helpful,
             recordedAtMs = nowMs,
             responseDurationMs = responseDurationMs.coerceIn(0L, MAX_RESPONSE_DURATION_MS),
-            reason = reason.takeUnless { helpful }
+            reason = reason.takeUnless { helpful },
+            domain = domain
         )
         persist(context, entries.filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }.takeLast(MAX_ENTRIES))
     }
@@ -107,7 +121,17 @@ object ResponseFeedbackStore {
             helpfulRate = if (recent.isEmpty()) 0.0 else helpful.toDouble() / recent.size,
             averageResponseDurationMs = if (durationSamples.isEmpty()) 0L
                 else durationSamples.map { it.responseDurationMs }.average().toLong(),
-            reasonCounts = recent.mapNotNull { it.reason }.groupingBy { it }.eachCount()
+            reasonCounts = recent.mapNotNull { it.reason }.groupingBy { it }.eachCount(),
+            domainCounts = recent.mapNotNull { it.domain }.groupingBy { it }.eachCount(),
+            domainFeedback = recent.filter { it.domain != null }.groupBy { it.domain!! }.mapValues { (_, rows) ->
+                val durationRows = rows.filter { it.responseDurationMs > 0L }
+                DomainFeedbackAggregate(
+                    sampleCount = rows.size,
+                    helpfulCount = rows.count { it.helpful },
+                    unhelpfulCount = rows.count { !it.helpful },
+                    averageResponseDurationMs = if (durationRows.isEmpty()) 0L else durationRows.map { it.responseDurationMs }.average().toLong()
+                )
+            }
         )
     }
 
@@ -127,7 +151,9 @@ object ResponseFeedbackStore {
                 recordedAtMs = timestamp,
                 responseDurationMs = item.optLong("responseDurationMs", 0L).coerceIn(0L, MAX_RESPONSE_DURATION_MS),
                 reason = item.optString("reason").takeIf { it.isNotBlank() }
-                    ?.let { rawReason -> ResponseFeedbackReason.entries.firstOrNull { it.name == rawReason } }
+                    ?.let { rawReason -> ResponseFeedbackReason.entries.firstOrNull { it.name == rawReason } },
+                domain = item.optString("domain").takeIf { it.isNotBlank() }
+                    ?.let { rawDomain -> SelfImprovementTaskDomain.entries.firstOrNull { it.name == rawDomain } }
             )
         }
     }.getOrDefault(emptyList())
@@ -141,7 +167,8 @@ object ResponseFeedbackStore {
                 .put("helpful", entry.helpful)
                 .put("recordedAtMs", entry.recordedAtMs)
                 .put("responseDurationMs", entry.responseDurationMs)
-                .put("reason", entry.reason?.name ?: ""))
+                .put("reason", entry.reason?.name ?: "")
+                .put("domain", entry.domain?.name ?: ""))
         }
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_ENTRIES, array.toString()).apply()
