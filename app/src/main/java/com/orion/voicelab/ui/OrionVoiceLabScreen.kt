@@ -168,6 +168,7 @@ import kotlin.math.sin
 
 private enum class OrionTab {
     CALL,
+    CHAT,
     PHONE_TOOLS,
     TASKS,
     CONVERSATIONS,
@@ -548,18 +549,26 @@ fun OrionVoiceLabScreen(
                             )
                         }
 
+                        OrionTab.CHAT -> {
+                            StandaloneChatScreen(
+                                state = state,
+                                onSendTextMessage = viewModel::sendTextMessage,
+                                onReadChatAttachment = viewModel::readChatAttachment,
+                                onNewConversation = viewModel::createNewConversation,
+                                onOpenHistory = { selectedTab = OrionTab.CONVERSATIONS }
+                            )
+                        }
+
                         OrionTab.CONVERSATIONS -> {
                             ConversationsHistoryScreen(
                                 state = state,
                                 onCreateNewConversation = {
                                     viewModel.createNewConversation()
-                                    viewModel.openActiveCallScreen()
-                                    selectedTab = OrionTab.CALL
+                                    selectedTab = OrionTab.CHAT
                                 },
                                 onSelectConversation = { id ->
                                     viewModel.selectConversation(id)
-                                    viewModel.openActiveCallScreen()
-                                    selectedTab = OrionTab.CALL
+                                    selectedTab = OrionTab.CHAT
                                 },
                                 onDeleteConversation = viewModel::deleteConversation
                             )
@@ -705,6 +714,13 @@ private fun TopBrandAndTabs(
                         label = "Contactos",
                         onClick = { onSelectTab(OrionTab.CALL) },
                         modifier = tabItemMod("tab_call")
+                    )
+                    TabSegmentButton(
+                        selected = selectedTab == OrionTab.CHAT,
+                        icon = Icons.Outlined.Forum,
+                        label = "Chat",
+                        onClick = { onSelectTab(OrionTab.CHAT) },
+                        modifier = tabItemMod("tab_chat")
                     )
                     TabSegmentButton(
                         selected = selectedTab == OrionTab.TASKS,
@@ -1141,11 +1157,12 @@ private fun VirtualCallScreen(
 
 
 @Composable
-private fun ConversationChatComposer(
+internal fun ConversationChatComposer(
     state: VoiceLabUiState,
     onSendTextMessage: (String) -> Boolean,
     onReadChatAttachment: suspend (Uri) -> ChatAttachment,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    standalone: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1186,10 +1203,11 @@ private fun ConversationChatComposer(
             }
         }
     }
-    val canSend = state.isCallActive &&
-        state.conversationState == ConversationState.LISTENING &&
-        !readingAttachments &&
-        (draft.isNotBlank() || attachments.isNotEmpty())
+    val canSend = (if (standalone) {
+        !state.isCallActive && state.conversationState != ConversationState.PROCESSING
+    } else {
+        state.isCallActive && state.conversationState == ConversationState.LISTENING
+    }) && !readingAttachments && (draft.isNotBlank() || attachments.isNotEmpty())
     val sendMessage: () -> Unit = {
         if (canSend) {
             val payload = ChatAttachmentReader.buildMessage(draft, attachments)
@@ -1284,9 +1302,9 @@ private fun ConversationChatComposer(
                     Text("Enviar")
                 }
             }
-            if (!state.isCallActive) {
+            if (!standalone && !state.isCallActive) {
                 Text("Inicia la conversación para enviar mensajes y archivos.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else if (state.conversationState != ConversationState.LISTENING) {
+            } else if (state.isCallActive && state.conversationState != ConversationState.LISTENING) {
                 Text("Espera a que ORION termine de responder para enviar otro mensaje.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -2559,3 +2577,89 @@ private fun OrionConversationDiagnosticsScreen(
         }
     }
 }
+@Composable
+private fun StandaloneChatScreen(
+    state: VoiceLabUiState,
+    onSendTextMessage: (String) -> Boolean,
+    onReadChatAttachment: suspend (Uri) -> ChatAttachment,
+    onNewConversation: () -> Unit,
+    onOpenHistory: () -> Unit
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(state.conversationTurns.size, state.streamingAssistantText) {
+        val last = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+        if (last > 0) listState.animateScrollToItem(last)
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().widthIn(max = 680.dp).padding(horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("CHAT CON ORION", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    if (state.areLoadedModelsInRam) "Chat independiente · Modelo en RAM" else "Chat independiente · Sin llamada ni micrófono",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = onOpenHistory) { Text("Historial") }
+            IconButton(onClick = onNewConversation) {
+                Icon(Icons.Filled.Add, contentDescription = "Nueva conversación")
+            }
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (state.conversationTurns.isEmpty() && state.streamingAssistantText.isBlank()) {
+                item {
+                    Text(
+                        "Escribe a ORION. Este chat funciona sin iniciar una llamada y no activa el micrófono.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            itemsIndexed(state.conversationTurns, key = { _, turn -> turn.id }) { _, turn ->
+                OrionConversationTurnCard(
+                    turn = turn,
+                    assistantName = state.assistantIdentity.assistantName.ifBlank { "ORION" },
+                    feedbackValue = null,
+                    feedbackReason = null,
+                    onFeedback = null
+                )
+            }
+            if (state.streamingAssistantText.isNotBlank()) {
+                item(key = "standalone_streaming_reply") {
+                    OrionStreamingReplyCard(
+                        text = state.streamingAssistantText,
+                        assistantName = state.assistantIdentity.assistantName.ifBlank { "ORION" }
+                    )
+                }
+            }
+            if (state.conversationState == ConversationState.PROCESSING) {
+                item(key = "standalone_thinking") {
+                    Text("ORION está pensando…", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        ConversationChatComposer(
+            state = state,
+            onSendTextMessage = onSendTextMessage,
+            onReadChatAttachment = onReadChatAttachment,
+            modifier = Modifier.fillMaxWidth(),
+            standalone = true
+        )
+    }
+}
+
+

@@ -1608,8 +1608,11 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun sendTextMessage(text: String): Boolean {
-        if (!_uiState.value.isCallActive) return false
-        return conversationEngine.submitTextTurn(text)
+        return if (_uiState.value.isCallActive) {
+            conversationEngine.submitTextTurn(text)
+        } else {
+            conversationEngine.submitStandaloneChatTurn(text)
+        }
     }
 
     fun interruptCall() {

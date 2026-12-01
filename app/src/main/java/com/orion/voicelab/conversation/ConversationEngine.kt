@@ -472,6 +472,149 @@ class ConversationEngine internal constructor(
     }
 
     /** Sends typed text through the existing memory, reasoning, persistence and speech pipeline. */
+    /**
+     * Runs a text-only conversation turn without starting microphone capture, ASR,
+     * audio routing or TTS. The same session, context resolver and persistence
+     * callbacks are used so chat and call history remain continuous.
+     */
+    fun submitStandaloneChatTurn(text: String): Boolean {
+        val clean = text.trim()
+        if (clean.isBlank() || callActive.get() || callRequested.get() ||
+            !turnInFlight.compareAndSet(false, true)
+        ) return false
+        val myGeneration = turnGeneration.incrementAndGet()
+        updateState(ConversationState.PROCESSING, "ORION está pensando…")
+        activeTurnJob?.cancel()
+        activeTurnJob = scope.launch {
+            try {
+                startupMutex.withLock {
+                    if (!languageModel.isLoaded()) languageModel.load()
+                    notifyModelLoadStates()
+                }
+                if (turnGeneration.get() != myGeneration || callActive.get() || callRequested.get()) return@launch
+
+                val userTurn = session.addUserMessage(clean, audioMs = 0L, decodeMs = 0L)
+                callbacks?.onTurnsUpdated(session.turnsSnapshot())
+                withTimeoutOrNull(ASSISTANT_PERSISTENCE_TIMEOUT_MS) {
+                    callbacks?.onUserTurnCommitted(userTurn)
+                }
+
+                val directReply = directTurnResponder?.invoke(clean)?.trim()?.takeIf { it.isNotEmpty() }
+                val contextStartedAtMs = clockMs()
+                val resolved = if (directReply == null) {
+                    turnContextResolver?.invoke(clean, session.historySnapshot())
+                } else null
+                reportTurnDiagnostic(
+                    myGeneration,
+                    "standalone_context_ready",
+                    "elapsed_ms=${(clockMs() - contextStartedAtMs).coerceAtLeast(0L)}"
+                )
+                val streamed = StringBuilder()
+                val generationTimedOut = AtomicBoolean(false)
+                val generated = if (directReply != null) {
+                    com.orion.voicelab.llm.LlmGenerationResult(
+                        text = directReply, firstTokenMs = 0L, totalMs = 0L,
+                        tokensGenerated = 0, cancelled = false
+                    )
+                } else {
+                    val generationStartedAtMs = clockMs()
+                    val generationFinishedLock = Any()
+                    var generationFinished = false
+                    val firstTokenReported = AtomicBoolean(false)
+                    // llama.cpp may be inside a blocking JNI call; a coroutine timeout alone
+                    // cannot stop it. Keep an independent watchdog, matching the call pipeline.
+                    val generationWatchdog = scope.launch {
+                        delay(LLM_GENERATION_TIMEOUT_MS)
+                        val shouldCancel = synchronized(generationFinishedLock) {
+                            if (generationFinished) false else {
+                                generationTimedOut.set(true)
+                                true
+                            }
+                        }
+                        if (shouldCancel) {
+                            reportTurnDiagnostic(myGeneration, "standalone_generation_timeout")
+                            languageModel.cancelGeneration()
+                        }
+                    }
+                    try {
+                        languageModel.generateReply(
+                            systemPrompt = resolved?.systemPrompt ?: session.systemPrompt,
+                            history = resolved?.recentHistory ?: session.historySnapshot()
+                        ) { token ->
+                            if (turnGeneration.get() == myGeneration &&
+                                !callActive.get() && !callRequested.get()
+                            ) {
+                                if (firstTokenReported.compareAndSet(false, true)) {
+                                    reportTurnDiagnostic(
+                                        myGeneration,
+                                        "standalone_first_token",
+                                        "elapsed_ms=${(clockMs() - generationStartedAtMs).coerceAtLeast(0L)}"
+                                    )
+                                }
+                                streamed.append(token)
+                                callbacks?.onStreamingText(streamed.toString())
+                            }
+                        }
+                    } finally {
+                        synchronized(generationFinishedLock) { generationFinished = true }
+                        generationWatchdog.cancel()
+                    }
+                }
+                if (turnGeneration.get() != myGeneration ||
+                    (generated.cancelled && !generationTimedOut.get())
+                ) return@launch
+
+                val draft = generated.text.ifBlank { streamed.toString() }.trim()
+                val reply = if (draft.isBlank() || directReply != null || responseVerifier == null) {
+                    draft
+                } else {
+                    withTimeoutOrNull(VERIFICATION_TIMEOUT_MS) {
+                        responseVerifier.invoke(clean, draft).trim().takeIf { it.isNotBlank() }
+                    } ?: draft
+                }
+                if (reply.isNotBlank()) {
+                    if (generationTimedOut.get()) {
+                        callbacks?.onErrorRecorded("Chat: límite de generación alcanzado; se conserva la respuesta parcial disponible.")
+                    }
+                    callbacks?.onStreamingText(reply)
+                    val latency = TurnLatencyMetrics(
+                        asrMs = 0L,
+                        llmFirstTokenMs = generated.firstTokenMs,
+                        llmTotalMs = generated.totalMs,
+                        llmTokensGenerated = generated.tokensGenerated,
+                        llmTokensPerSec = generated.tokensPerSecond,
+                        llmDecodeTokensPerSec = generated.decodeTokensPerSecond,
+                        ttsSynthMs = 0L,
+                        synthesizedAudioMs = 0L,
+                        endToSpeechStartMs = generated.firstTokenMs,
+                        responseDurationMs = generated.totalMs
+                    )
+                    val assistantTurn = session.addAssistantMessage(reply, latency)
+                    callbacks?.onTurnsUpdated(session.turnsSnapshot())
+                    withTimeoutOrNull(ASSISTANT_PERSISTENCE_TIMEOUT_MS) {
+                        callbacks?.onAssistantTurnCommitted(assistantTurn)
+                    }
+                    telemetry = telemetry.withTurn(latency)
+                    callbacks?.onTelemetryUpdated(telemetry)
+                } else {
+                    callbacks?.onErrorRecorded("ORION no ha generado una respuesta. Puedes intentarlo de nuevo.")
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                if (error is VirtualMachineError || error is ThreadDeath) throw error
+                callbacks?.onErrorRecorded("Chat: ${error.message ?: error.javaClass.simpleName}")
+            } finally {
+                turnInFlight.set(false)
+                if (!callActive.get() && !callRequested.get()) {
+                    callbacks?.onStreamingText("")
+                    updateState(ConversationState.IDLE, "Chat independiente · Modelos locales")
+                }
+            }
+        }
+        return true
+    }
+
     fun submitTextTurn(text: String): Boolean {
         val clean = text.trim()
         if (clean.isBlank() || !callActive.get()) return false
@@ -766,6 +909,7 @@ class ConversationEngine internal constructor(
                         reportTurnDiagnostic(myGeneration, "llm_generation_started")
                         val generationStartedAtMs = clockMs()
                         val firstTokenDiagnosticReported = AtomicBoolean(false)
+                        var lastUiStreamLength = 0
                         // llama.cpp enters a blocking JNI completion call. A coroutine timeout
                         // alone cannot interrupt that native call, so stop it from an independent
                         // watchdog and preserve the tokens already streamed to the transcript.
@@ -810,12 +954,20 @@ class ConversationEngine internal constructor(
                                     )
                                 }
                                 streamedDisplay.append(token)
+                                // Refresh the visible transcript during decoding rather than
+                                // waiting for a complete speech clause to be emitted.
+                                if (streamedDisplay.length - lastUiStreamLength >= 8 ||
+                                    token.contains('\n') ||
+                                    lastUiStreamLength == 0
+                                ) {
+                                    callbacks?.onStreamingText(streamedDisplay.toString())
+                                    lastUiStreamLength = streamedDisplay.length
+                                }
                                 if (liveTtsStreaming) {
                                     chunker.appendToken(token).forEach { chunk ->
                                         val spokenChunk = cleanTextForSpeech(chunk)
                                         if (spokenChunk.isNotBlank()) {
                                             sentenceChannel.trySend(spokenChunk)
-                                            callbacks?.onStreamingText(streamedDisplay.toString())
                                         }
                                     }
                                 }

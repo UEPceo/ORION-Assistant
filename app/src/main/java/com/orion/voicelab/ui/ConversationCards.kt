@@ -75,7 +75,11 @@ internal fun OrionConversationTurnCard(
             } else if (!isUser && turn.latency != null) {
                 val lat = turn.latency
                 Text(
-                    text = "voz→respuesta ${lat.endToSpeechStartMs} ms · LLM ${lat.llmTotalMs} ms · TTS ${lat.ttsSynthMs} ms",
+                    text = if (lat.asrMs == 0L && lat.ttsSynthMs == 0L) {
+                        "primer token ${lat.llmFirstTokenMs} ms · LLM ${lat.llmTotalMs} ms · ${"%.1f".format(Locale.ROOT, lat.llmTokensPerSec)} tok/s"
+                    } else {
+                        "voz→respuesta ${lat.endToSpeechStartMs} ms · LLM ${lat.llmTotalMs} ms · TTS ${lat.ttsSynthMs} ms"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary
                 )
