@@ -48,4 +48,14 @@ class SelfImprovementEngineTest {
         assertTrue(gate.acceptedForReview)
         assertTrue(gate.note.contains("revisión humana"))
     }
+    @Test fun candidateMissingBaselineDomainIsRejected() {
+        val baselineRows = samples(count = 6) + samples(SelfImprovementTaskDomain.VOICE, count = 6, start = 100L)
+        val candidateRows = samples(count = 6, start = 200L)
+        val baseline = SelfImprovementEngine.evaluate(baselineRows, 300L)
+        val candidate = SelfImprovementEngine.evaluate(candidateRows, 400L)
+        val gate = SelfImprovementEngine.compareBeforeAfter(baseline, candidate)
+        assertFalse(gate.acceptedForReview)
+        assertTrue(gate.regressions.any { it.contains("VOICE") })
+    }
+
 }
