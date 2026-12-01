@@ -1,4 +1,4 @@
-# ORION 0.8.1 — Recuperación automática de modelos y diagnóstico exportable (Android / Jetpack Compose)
+# ORION 0.8.4 — Estado actual, estabilidad y diagnóstico (Android / Jetpack Compose)
 
 > **Guía maestra para ingeniería y continuidad:** [docs/ORION_MASTER_ENGINEERING_GUIDE.md](docs/ORION_MASTER_ENGINEERING_GUIDE.md). Leer antes de iniciar cambios de arquitectura o capacidades.
 
@@ -23,14 +23,15 @@
 - Se conserva el orden TTS → ASR → LLM, el progreso, la cancelación, la reanudación de descargas parciales y la verificación de integridad existente.
 - Una descarga fallida no bloquea los demás módulos de la aplicación: muestra el error y permite reintentar.
 
-## Fase 0.8.2 — Estabilización de salida de voz (en desarrollo)
+## Estabilidad de conversación y memoria — estado remoto 0.8.4
 
-- Los writes PCM parciales se completan; los resultados cero/negativos y excepciones se consideran fallos de reproducción.
-- La salida serializa las operaciones de AudioTrack y drena el buffer final antes de cerrar una sesión normal.
-- Los errores de TTS/audio se registran y la respuesta generada se conserva en texto.
-- Se añadieron pruebas automatizadas de escritura PCM, cancelación y errores: **447 pruebas CI, 0 fallos** (incluye 10 nuevas pruebas de AudioPlaybackEngine).
-- El APK debug se compiló y subió como artefacto CI; la compilación minificada R8/JNI sigue pendiente.
-- No se modifica la interfaz durante esta fase. La validación física de diez turnos consecutivos, audio íntegro y diagnóstico de cierres sigue pendiente.
+- Main: `6c4705005cb2a6457bfac6b613116b531b548f69`, versionName 0.8.4 / versionCode 16.
+- CI del SHA exacto: Unit/Robolectric y R8/JNI `46596086058` success; debug APK `46596086210` success; CodeQL `46596086062` success.
+- El conteo histórico de 447 tests corresponde a un build anterior; no se presenta como el total del SHA actual.
+- APK debug de main: 96,332,595 bytes; SHA-256 `8141249ddd3ca75fa825048756fabbc92c8ffd34099d16b1b33a237569e2658a`. Build de pruebas, no release.
+- La revisión de startup detectó que LLM se cargaba después de ASR/TTS y podía rechazar por RAM dejando motores nativos retenidos. Se prepara un port limpio desde main que carga LLM primero y hace rollback de cargas parciales, incluida cancelación, con serialización de startup.
+- Rama: `fix/orion-startup-rollback-mainline-2026-12-01`, HEAD `174d5c87c2eff1076e0cfb54848bbc5ce55addab`. Tres pruebas de regresión añadidas; CI aún pendiente.
+- No se cambia UI ni el umbral de memoria. Validación física de diez turnos, TTS, interrupción, segundo plano y reinicio repetido de llamadas sigue pendiente.
 - Seguimiento: [Roadmap de estabilidad](docs/ORION_STABILITY_ROADMAP.md).
 
 ## Estabilidad y diagnóstico de memoria
