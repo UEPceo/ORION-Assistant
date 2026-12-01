@@ -216,3 +216,43 @@ object SelfImprovementFeedbackBridge {
         snapshot.domainFeedback.mapValues { (domain, aggregate) -> fromDomainAggregate(domain, aggregate) }
 
 }
+
+/** Offline test-only style evaluation utility. No examples are persisted or sent externally. */
+data class TaskClassificationExample(val input: String, val expected: SelfImprovementTaskDomain)
+data class TaskClassificationBenchmark(
+    val total: Int,
+    val correct: Int,
+    val accuracy: Double,
+    val precisionByDomain: Map<SelfImprovementTaskDomain, Double>,
+    val recallByDomain: Map<SelfImprovementTaskDomain, Double>,
+    val confusion: Map<SelfImprovementTaskDomain, Map<SelfImprovementTaskDomain, Int>>
+)
+
+object SelfImprovementClassifierBenchmark {
+    fun evaluate(examples: List<TaskClassificationExample>): TaskClassificationBenchmark {
+        require(examples.isNotEmpty())
+        val matrix = SelfImprovementTaskDomain.values().associateWith { expected ->
+            SelfImprovementTaskDomain.values().associateWith { predicted -> if (expected == predicted) 0 else 0 }
+        }.mapValues { (_, row) -> row.toMutableMap() }.toMutableMap()
+        var correct = 0
+        examples.forEach { sample ->
+            val predicted = SelfImprovementTaskClassifier.classify(sample.input)
+            if (predicted == sample.expected) correct++
+            matrix.getValue(sample.expected)[predicted] = matrix.getValue(sample.expected).getValue(predicted) + 1
+        }
+        val precision = SelfImprovementTaskDomain.values().associateWith { domain ->
+            val truePositive = matrix.getValue(domain).getValue(domain)
+            val predictedCount = matrix.values.sumOf { it.getValue(domain) }
+            if (predictedCount == 0) 0.0 else truePositive.toDouble() / predictedCount
+        }
+        val recall = SelfImprovementTaskDomain.values().associateWith { domain ->
+            val truePositive = matrix.getValue(domain).getValue(domain)
+            val actualCount = matrix.getValue(domain).values.sum()
+            if (actualCount == 0) 0.0 else truePositive.toDouble() / actualCount
+        }
+        return TaskClassificationBenchmark(
+            examples.size, correct, correct.toDouble() / examples.size,
+            precision, recall, matrix.mapValues { it.value.toMap() }
+        )
+    }
+}
