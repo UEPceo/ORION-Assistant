@@ -168,7 +168,7 @@ object WebSearchIntentPolicy {
     private val explicitPrefixes = listOf(
         "busca en internet", "busca en la web", "búscalo en internet",
         "búscalo en la web", "investiga en internet", "investiga en la web",
-        "consulta internet", "consulta la web", "busca online", "búscame",
+        "consulta internet", "consulta la web", "busca online", "búscame", "buscame",
         "investiga", "consulta", "search the web", "search online",
         "look this up", "look it up online"
     )
@@ -196,7 +196,9 @@ object WebSearchIntentPolicy {
         "últimos", "ultimos", "vigente", "mañana", "esta semana", "este mes",
         "precio", "cotización", "cotizacion", "noticias", "pronóstico",
         "pronostico", "tiempo en ", "temperatura en ", "horario de ",
-        "abierto ahora", "resultados de ", "clasificación de ", "version actual"
+        "abierto ahora", "resultados de ", "clasificación de ", "version actual",
+        "weather in ", "temperature in ", "forecast", "latest ", "current ",
+        "price of ", "news about ", "who won ", "score of "
     )
 
     private val localOrPersonalTerms = listOf(
