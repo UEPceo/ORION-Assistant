@@ -236,21 +236,21 @@ class ConversationEngine internal constructor(
                     val llmLoadMs = languageModel.load()
                     notifyModelLoadStates()
                     if (!isSessionValid(sessionEpoch)) {
-                        releaseLoadedModels()
+                        releaseLoadedModelsInternal()
                         return@launch
                     }
 
                     val asrLoadMs = speechRecognizer.load()
                     notifyModelLoadStates()
                     if (!isSessionValid(sessionEpoch)) {
-                        releaseLoadedModels()
+                        releaseLoadedModelsInternal()
                         return@launch
                     }
 
                     val ttsLoadMs = speechSynthesizer.load()
                     notifyModelLoadStates()
                     if (!isSessionValid(sessionEpoch)) {
-                        releaseLoadedModels()
+                        releaseLoadedModelsInternal()
                         return@launch
                     }
 
@@ -258,7 +258,7 @@ class ConversationEngine internal constructor(
                     activeVad.reset()
 
                     if (!isSessionValid(sessionEpoch)) {
-                        releaseLoadedModels()
+                        releaseLoadedModelsInternal()
                         return@launch
                     }
 
@@ -290,7 +290,7 @@ class ConversationEngine internal constructor(
                         if (routingStarted && callSessionEpoch.get() == sessionEpoch) {
                             audioRoutingController?.stopCallRouting()
                         }
-                        releaseLoadedModels()
+                        releaseLoadedModelsInternal()
                         return@launch
                     }
 
@@ -418,7 +418,7 @@ class ConversationEngine internal constructor(
                         if (routingStarted) audioRoutingController?.stopCallRouting()
                         // Capture rejection is a startup failure even if endCall() changed
                         // the session epoch while the input backend was initializing.
-                        releaseLoadedModels()
+                        releaseLoadedModelsInternal()
                         if (stillCurrent) {
                             val msg = "No se pudo iniciar la captura de micrófono."
                             callbacks?.onErrorRecorded(msg)
@@ -441,7 +441,7 @@ class ConversationEngine internal constructor(
                     }
                     // A cancelled startup may already have allocated one or more native
                     // engines. The mutex prevents a replacement startup from racing this rollback.
-                    releaseLoadedModels()
+                    releaseLoadedModelsInternal()
                     notifyModelLoadStates()
                     throw e
                 } catch (e: Exception) {
@@ -458,7 +458,7 @@ class ConversationEngine internal constructor(
                     if (stillCurrent) {
                         if (routingStarted) audioRoutingController?.stopCallRouting()
                     }
-                    releaseLoadedModels()
+                    releaseLoadedModelsInternal()
                     notifyModelLoadStates()
                     val msg = "No se pudo iniciar la llamada: ${e.message ?: "error desconocido"}"
                     if (stillCurrent) {
@@ -1098,6 +1098,24 @@ class ConversationEngine internal constructor(
     }
 
     fun releaseLoadedModels() {
+        if (startupMutex.tryLock()) {
+            try {
+                if (!callRequested.get()) releaseLoadedModelsInternal()
+            } finally {
+                startupMutex.unlock()
+            }
+        } else {
+            // Defer RAM release until startup rollback completes. A newer call may
+            // claim the session while this job waits, so re-check before unloading.
+            scope.launch {
+                startupMutex.withLock {
+                    if (!callRequested.get()) releaseLoadedModelsInternal()
+                }
+            }
+        }
+    }
+
+    private fun releaseLoadedModelsInternal() {
         vad?.release()
         vad = null
         speechRecognizer.release()
@@ -1109,8 +1127,13 @@ class ConversationEngine internal constructor(
     }
 
     fun shutdown() {
-        endCall(unloadModels = true)
-        scope.cancel()
+        endCall(unloadModels = false)
+        scope.launch {
+            startupMutex.withLock {
+                releaseLoadedModelsInternal()
+            }
+            scope.cancel()
+        }
     }
 
     private fun isSessionValid(sessionEpoch: Long): Boolean =
