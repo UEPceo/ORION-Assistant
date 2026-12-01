@@ -29,8 +29,13 @@ object TaskPerformanceStore {
         return retained
     }
 
-    fun evaluate(context: Context, nowMs: Long = System.currentTimeMillis()): SelfImprovementSnapshot =
-        SelfImprovementEngine.evaluate(snapshot(context, nowMs), nowMs)
+    fun evaluate(context: Context, nowMs: Long = System.currentTimeMillis()): SelfImprovementSnapshot {
+        val feedbackByTurn = ResponseFeedbackStore.feedbackByTurn(context, nowMs)
+        val ratedObservations = snapshot(context, nowMs).map { observation ->
+            observation.copy(explicitlyHelpful = feedbackByTurn[observation.turnId])
+        }
+        return SelfImprovementEngine.evaluate(ratedObservations, nowMs)
+    }
 
     @Synchronized
     fun clear(context: Context) {
