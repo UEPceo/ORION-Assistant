@@ -1,5 +1,6 @@
 package com.orion.voicelab
 
+import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
@@ -374,13 +375,32 @@ object OrionCrashDiagnostics {
         }.getOrDefault("")
     }
 
+    /**
+     * Captures numeric process/device memory counters at the exact trim callback.
+     * No prompts, transcripts, or user content are recorded.
+     */
     fun recordMemoryPressure(context: Context, level: Int) {
-        record(context.applicationContext, "MEMORY", "onTrimMemory level=$level")
+        val appContext = context.applicationContext
+        record(appContext, "MEMORY", "event=trim level=$level ${readMemorySnapshot(appContext)}")
     }
 
     fun recordLowMemory(context: Context) {
-        record(context.applicationContext, "MEMORY", "onLowMemory")
+        val appContext = context.applicationContext
+        record(appContext, "MEMORY", "event=low_memory ${readMemorySnapshot(appContext)}")
     }
+
+    private fun readMemorySnapshot(context: Context): String = runCatching {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val info = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        val pssKb = Debug.getPss()
+        val nativeHeapMb = Debug.getNativeHeapAllocatedSize() / (1024L * 1024L)
+        val totalMb = info.totalMem / (1024L * 1024L)
+        val availableMb = info.availMem / (1024L * 1024L)
+        val thresholdMb = info.threshold / (1024L * 1024L)
+        "total_mb=$totalMb available_mb=$availableMb threshold_mb=$thresholdMb " +
+            "low_memory=${info.lowMemory} process_pss_kb=$pssKb native_heap_mb=$nativeHeapMb"
+    }.getOrElse { "snapshot=unavailable error_type=${it.javaClass.simpleName.take(60)}" }
 
     private fun record(context: Context, type: String, message: String, error: Throwable? = null) {
         synchronized(writeLock) {
