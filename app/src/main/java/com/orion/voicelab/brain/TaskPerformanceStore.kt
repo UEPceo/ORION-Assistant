@@ -29,6 +29,9 @@ object TaskPerformanceStore {
         return retained
     }
 
+    fun evaluate(context: Context, nowMs: Long = System.currentTimeMillis()): SelfImprovementSnapshot =
+        SelfImprovementEngine.evaluate(snapshot(context, nowMs), nowMs)
+
     @Synchronized
     fun clear(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ROWS).apply()
