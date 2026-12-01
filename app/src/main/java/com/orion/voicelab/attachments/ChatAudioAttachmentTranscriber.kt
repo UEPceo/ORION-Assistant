@@ -133,6 +133,7 @@ object ChatAudioAttachmentTranscriber {
                     }
                 }
                 when (val index = codec.dequeueOutputBuffer(info, TIMEOUT_US)) {
+                    MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
                     MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         val outFormat = codec.outputFormat
                         if (outFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
