@@ -46,13 +46,20 @@ jobs:
             echo "ORION_GITHUB_CLIENT_ID=$ORION_GITHUB_CLIENT_ID" >> "$GITHUB_ENV"
           fi
 
+          ORION_DEBUG_STORE_PASSWORD="${ORION_DEBUG_STORE_PASSWORD:-}"
+          ORION_DEBUG_KEY_ALIAS="${ORION_DEBUG_KEY_ALIAS:-}"
+          ORION_DEBUG_KEY_PASSWORD="${ORION_DEBUG_KEY_PASSWORD:-}"
+          ORION_DEBUG_KEYSTORE_BASE64="${ORION_DEBUG_KEYSTORE_BASE64:-}"
           signing_values=("$ORION_DEBUG_KEYSTORE_BASE64" "$ORION_DEBUG_STORE_PASSWORD" "$ORION_DEBUG_KEY_ALIAS" "$ORION_DEBUG_KEY_PASSWORD")
           configured_count=0
           for value in "${signing_values[@]}"; do
             [[ -n "$value" ]] && configured_count=$((configured_count + 1))
           done
 
-          if [[ "$configured_count" -eq 0 ]]; then
+          if [[ "$configured_count" -ne 4 ]]; then
+            if [[ "$configured_count" -gt 0 ]]; then
+              echo "::warning::Incomplete ORION_DEBUG_* secrets detected; using the stable repository debug key instead."
+            fi
             # Debug-only certificate committed as base64 so every CI runner signs with
             # the same identity. This is intentionally NOT a release/Play signing key.
             KEYSTORE_PATH="$RUNNER_TEMP/orion-ci-debug.keystore"
@@ -70,9 +77,6 @@ jobs:
               echo "::error::The checked-in debug signing keystore is missing or invalid."
               exit 1
             fi
-          elif [[ "$configured_count" -ne 4 ]]; then
-            echo "::error::Configure all four ORION_DEBUG_* signing secrets together, or leave all four empty."
-            exit 1
           else
             KEYSTORE_PATH="$RUNNER_TEMP/orion-ci-debug.keystore"
             # GitHub secrets may be pasted with line breaks or spaces from mobile terminals.
