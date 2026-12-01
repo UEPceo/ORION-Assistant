@@ -146,6 +146,8 @@ import com.orion.voicelab.data.PhoneContactEntry
 import com.orion.voicelab.data.TaskItem
 import com.orion.voicelab.data.TranscriptEntry
 import com.orion.voicelab.data.VoiceLabUiState
+import com.orion.voicelab.avatar.AlexAvatarAssets
+import com.orion.voicelab.avatar.AlexAvatarMode
 import com.orion.voicelab.ui.theme.OrionNavyGlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -1517,6 +1519,38 @@ fun OrionPresenceStage(
                     textAlign = TextAlign.Center
                 )
             }
+        }
+        AlexAvatarModeCard()
+    }
+}
+
+@Composable
+private fun AlexAvatarModeCard() {
+    val context = LocalContext.current
+    var selected by rememberSaveable { mutableStateOf(AlexAvatarAssets.selectedMode(context)) }
+    val assetStatus = remember { AlexAvatarAssets.status(context) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Alex · Apariencia", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = selected == AlexAvatarMode.TWO_D, onClick = {
+                    selected = AlexAvatarMode.TWO_D
+                    AlexAvatarAssets.setMode(context, selected)
+                }, label = { Text("2D · Ligero") })
+                FilterChip(selected = selected == AlexAvatarMode.THREE_D, onClick = {
+                    selected = AlexAvatarMode.THREE_D
+                    AlexAvatarAssets.setMode(context, selected)
+                }, label = { Text("3D · Modelo") })
+            }
+            Text(text = when (selected) {
+                AlexAvatarMode.TWO_D -> "2D seleccionado. El avatar animado de Alex se conectará a esta vista cuando se incorpore el recurso visual."
+                AlexAvatarMode.THREE_D -> if (assetStatus.installed) "Modelo 3D guardado (" + (assetStatus.sizeBytes / (1024 * 1024)) + " MB). Renderizador pendiente de integración."
+                    else "3D seleccionado. La descarga única se habilitará al incorporar la URL verificada del modelo GLB de Alex."
+            }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
