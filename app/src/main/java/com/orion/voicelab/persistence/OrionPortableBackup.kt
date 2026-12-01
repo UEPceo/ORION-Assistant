@@ -57,6 +57,7 @@ object OrionPortableBackup {
         val oldKey = OrionDatabaseEncryption.getOrCreatePassphrase(app)
         var newKey: ByteArray? = null
         var replaced = false
+        var databaseTouched = false
         var roomClosed = false
         try {
             val input = app.contentResolver.openInputStream(source) ?: error("No se pudo abrir el respaldo.")
@@ -80,14 +81,17 @@ object OrionPortableBackup {
             if (dbFile.exists()) dbFile.copyTo(rollback, overwrite = true)
             replacement.delete()
             importedDb.copyTo(replacement, overwrite = true)
-            if (dbFile.exists()) check(dbFile.delete()) { "No se pudo sustituir la base de datos actual." }
+            if (dbFile.exists()) {
+                check(dbFile.delete()) { "No se pudo sustituir la base de datos actual." }
+                databaseTouched = true
+            }
             check(replacement.renameTo(dbFile)) { "No se pudo activar la base restaurada." }
             replaced = true
             OrionDatabaseEncryption.storePassphraseForCurrentInstall(app, newKey!!)
             check(isValidDatabase(dbFile, newKey!!)) { "Falló la verificación posterior a la restauración." }
             rollback.delete()
         } catch (failure: Throwable) {
-            if (replaced) {
+            if (replaced || databaseTouched) {
                 dbFile.delete()
                 if (rollback.exists()) check(rollback.renameTo(dbFile)) {
                     "FALLO CRÍTICO: conserva el archivo .restore-rollback para recuperar los datos."
