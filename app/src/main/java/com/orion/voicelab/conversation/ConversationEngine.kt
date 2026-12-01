@@ -864,6 +864,7 @@ class ConversationEngine internal constructor(
                         reportTurnDiagnostic(myGeneration, "llm_generation_started")
                         val generationStartedAtMs = clockMs()
                         val firstTokenDiagnosticReported = AtomicBoolean(false)
+                        var lastUiStreamLength = 0
                         // llama.cpp enters a blocking JNI completion call. A coroutine timeout
                         // alone cannot interrupt that native call, so stop it from an independent
                         // watchdog and preserve the tokens already streamed to the transcript.
@@ -908,12 +909,20 @@ class ConversationEngine internal constructor(
                                     )
                                 }
                                 streamedDisplay.append(token)
+                                // Refresh the visible transcript during decoding rather than
+                                // waiting for a complete speech clause to be emitted.
+                                if (streamedDisplay.length - lastUiStreamLength >= 8 ||
+                                    token.contains('\n') ||
+                                    lastUiStreamLength == 0
+                                ) {
+                                    callbacks?.onStreamingText(streamedDisplay.toString())
+                                    lastUiStreamLength = streamedDisplay.length
+                                }
                                 if (liveTtsStreaming) {
                                     chunker.appendToken(token).forEach { chunk ->
                                         val spokenChunk = cleanTextForSpeech(chunk)
                                         if (spokenChunk.isNotBlank()) {
                                             sentenceChannel.trySend(spokenChunk)
-                                            callbacks?.onStreamingText(streamedDisplay.toString())
                                         }
                                     }
                                 }
