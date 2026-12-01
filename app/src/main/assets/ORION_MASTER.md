@@ -96,3 +96,9 @@ Estado: PR #158 está siendo rebasado sobre main tras las fusiones #156 y #157. 
 - La heurística es aproximada y no debe usarse como único fundamento de una decisión. Casos multi-intención y ambigüedad requieren corpus de evaluación y precisión/recall.
 - La clasificación causal y benchmark offline se están desarrollando en PR #167 y #168; la atribución persistente de feedback a dominio en PR #169.
 - El feedback es evidencia de experiencia del usuario, no verificación factual automática. No inferir causalidad del rating.
+
+
+### 13.2 Observación pasiva de resultados
+- PR #181 añade un registro local acotado de turnos completados: ID opaco, dominio aproximado, finalización, duración y fecha.
+- Máximo 250 observaciones y 30 días de retención; se deduplican por ID. No persiste prompts, respuestas, transcripciones, adjuntos ni contenido de usuario.
+- La observación de éxito no equivale a calidad factual. Las métricas se usan como baseline y deben combinarse con valoraciones explícitas y evaluación controlada.
