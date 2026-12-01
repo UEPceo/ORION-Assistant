@@ -13,6 +13,9 @@ import com.orion.voicelab.attachments.ChatAudioAttachmentTranscriber
 import com.orion.voicelab.asr.MoonshineSpeechRecognitionEngine
 import com.orion.voicelab.audio.AudioRoutingController
 import com.orion.voicelab.conversation.ConversationEngine
+import com.orion.voicelab.brain.TaskPerformanceStore
+import com.orion.voicelab.brain.TaskPerformanceObservation
+import com.orion.voicelab.brain.SelfImprovementTaskClassifier
 import com.orion.voicelab.connectors.github.GitHubApiClient
 import com.orion.voicelab.engineering.CodeEngineeringSession
 import com.orion.voicelab.engineering.CodeEngineeringSessionAuthority
@@ -950,6 +953,8 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
 
             override suspend fun onAssistantTurnCommitted(turn: ConversationTurn) {
                 voiceConfirmTtsSignal?.complete(Unit)
+                val precedingUserText = _uiState.value.conversationTurns.lastOrNull { it.role == ChatRole.USER }?.text.orEmpty()
+                val taskDomain = SelfImprovementTaskClassifier.classify(precedingUserText)
                 withContext(Dispatchers.IO) {
                     persistenceMutex.withLock {
                         val convId = if (activeConversationIdSnapshot > 0L) {
@@ -974,6 +979,16 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                             conversationId = convId,
                             text = turn.text,
                             latency = latency
+                        )
+                        TaskPerformanceStore.record(
+                            context = appContext,
+                            observation = TaskPerformanceObservation(
+                                turnId = turn.id.toString(),
+                                domain = taskDomain,
+                                completed = true,
+                                latencyMs = latency.responseDurationMs.takeIf { it > 0L } ?: latency.llmTotalMs,
+                                recordedAtMs = System.currentTimeMillis()
+                            )
                         )
                         val summary = conversationRepository.getConversationSummary(convId)
                         latestConversationSummary = summary?.summaryText.orEmpty()
