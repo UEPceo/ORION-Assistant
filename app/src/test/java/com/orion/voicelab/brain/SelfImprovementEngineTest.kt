@@ -73,4 +73,28 @@ class SelfImprovementEngineTest {
         assertEquals(SelfImprovementTaskDomain.CONVERSATION, SelfImprovementTaskClassifier.classify("Estoy hablando de la actualidad"))
     }
 
+    @Test fun benchmarkReportsAccuracyAndDomainPrecisionRecall() {
+        val examples = listOf(
+            TaskClassificationExample("Corrige este bug", SelfImprovementTaskDomain.CODING),
+            TaskClassificationExample("Planifica los pasos", SelfImprovementTaskDomain.PLANNING),
+            TaskClassificationExample("Investiga fuentes", SelfImprovementTaskDomain.KNOWLEDGE),
+            TaskClassificationExample("Explica por qué falla", SelfImprovementTaskDomain.REASONING),
+            TaskClassificationExample("Transcribe audio", SelfImprovementTaskDomain.VOICE),
+            TaskClassificationExample("Abre el conector", SelfImprovementTaskDomain.TOOL_USE),
+            TaskClassificationExample("Escribe un poema", SelfImprovementTaskDomain.CREATIVE),
+            TaskClassificationExample("Hola", SelfImprovementTaskDomain.CONVERSATION),
+            TaskClassificationExample("", SelfImprovementTaskDomain.OTHER)
+        )
+        val result = SelfImprovementClassifierBenchmark.evaluate(examples)
+        assertEquals(9, result.total)
+        assertEquals(1.0, result.accuracy, 0.0001)
+        assertEquals(1.0, result.precisionByDomain.getValue(SelfImprovementTaskDomain.CODING), 0.0001)
+        assertEquals(1.0, result.recallByDomain.getValue(SelfImprovementTaskDomain.REASONING), 0.0001)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun benchmarkRejectsEmptyDataset() {
+        SelfImprovementClassifierBenchmark.evaluate(emptyList())
+    }
+
 }
