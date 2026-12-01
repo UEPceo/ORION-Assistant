@@ -57,6 +57,7 @@ object OrionPortableBackup {
         val oldKey = OrionDatabaseEncryption.getOrCreatePassphrase(app)
         var newKey: ByteArray? = null
         var replaced = false
+        var roomClosed = false
         try {
             val input = app.contentResolver.openInputStream(source) ?: error("No se pudo abrir el respaldo.")
             input.use { decryptArchive(it, importedDb, importedKey, password) }
@@ -72,6 +73,7 @@ object OrionPortableBackup {
             }
 
             OrionDatabase.closeForBackup()
+            roomClosed = true
             File(dbFile.absolutePath + "-wal").delete()
             File(dbFile.absolutePath + "-shm").delete()
             rollback.delete()
@@ -92,6 +94,10 @@ object OrionPortableBackup {
                 }
             }
             runCatching { OrionDatabaseEncryption.storePassphraseForCurrentInstall(app, oldKey) }
+            if (roomClosed) throw OrionRestoreRequiresRestartException(
+                "La restauración no se completó; se ha conservado o recuperado la base anterior. Reinicia ORION para reabrirla.",
+                failure
+            )
             throw failure
         } finally {
             oldKey.fill(0)
@@ -152,7 +158,9 @@ object OrionPortableBackup {
             init(Cipher.DECRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(128, iv))
         }
         var manifest = false; var dbFound = false; var keyFound = false
-        ZipInputStream(CipherInputStream(raw, cipher)).use { zip ->
+        val decrypted = CipherInputStream(raw, cipher)
+        val zip = ZipInputStream(decrypted)
+        try {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 when (entry.name) {
@@ -184,6 +192,12 @@ object OrionPortableBackup {
                 }
                 zip.closeEntry()
             }
+            // Force AES-GCM to consume and authenticate the trailing tag, even if the
+            // ZIP end-of-central-directory record was reached before ciphertext EOF.
+            val authBuffer = ByteArray(8192)
+            while (decrypted.read(authBuffer) != -1) { }
+        } finally {
+            zip.close()
         }
         check(manifest && dbFound && keyFound) { "El respaldo está incompleto o dañado." }
     }
@@ -230,3 +244,6 @@ object OrionPortableBackup {
         return out.toByteArray()
     }
 }
+
+
+class OrionRestoreRequiresRestartException(message: String, cause: Throwable) : Exception(message, cause)
