@@ -4,6 +4,7 @@
 - Two selectable presentations: 2D (default, lightweight) and 3D (on-demand asset).
 - Preference is persisted in app-private SharedPreferences.
 - The current presence stage is still the animated ORION orb; Alex's 2D portrait/animation is not yet attached.
+- Visual preference control (Performance / Balanced / Quality) is persisted separately. It maps target FPS, render scale, texture scale, shadows and anti-aliasing parameters for the future renderer.
 - 3D selection currently reports the asset/renderer status. It does not pretend a model is available.
 
 ## Model delivery
