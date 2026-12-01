@@ -39,4 +39,20 @@ class SpeechSentenceChunkerTest {
         assertEquals("y esta es la continuación.", chunker.appendToken("y esta es la continuación.").single())
     }
 
+
+    @Test fun defaultChunkerEmitsBoundedClausesForEarlierSpeech() {
+        val chunker = SpeechSentenceChunker()
+        val source = ("ORION debe poder responder con naturalidad y empezar a hablar antes " +
+            "de terminar una respuesta demasiado larga. ").repeat(3)
+        val emitted = chunker.appendToken(source)
+        val tail = chunker.flush()
+        val chunks = emitted + listOfNotNull(tail)
+
+        assertTrue("Expected early chunks before the final flush", emitted.size >= 2)
+        assertTrue("Default speech chunks must stay bounded: $chunks", chunks.all { it.length <= 96 })
+        assertEquals(
+            source.trim().replace(Regex("\\s+"), " "),
+            chunks.joinToString(" ").replace(Regex("\\s+"), " ")
+        )
+    }
 }
