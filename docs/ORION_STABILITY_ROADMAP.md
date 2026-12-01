@@ -193,7 +193,7 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 ## Auditoría 2026-12-01 — rollback de modelos nativos al iniciar conversación
 
 - Base remota: `main` en `6c4705005cb2a6457bfac6b613116b531b548f69`, ORION 0.8.4 / versionCode 16. No se restauró ninguna versión previa.
-- CI de ese SHA: quality `46596086058` (Unit/Robolectric y R8/JNI, ambos jobs success), debug APK `46596086210` success y CodeQL `46596086062` success.
+- CI de ese SHA: quality `46596086058` (Unit/Robolectric: **732 tests, 0 failures/errors/skips**; R8/JNI success), debug APK `46596086210` success y CodeQL `46596086062` success. Resultados de pruebas artifact `15462605199`.
 - APK debug de main descargado desde artifact `15461746952`, tamaño 96,332,595 bytes; SHA-256 `8141249ddd3ca75fa825048756fabbc92c8ffd34099d16b1b33a237569e2658a`. Es build debug, no release ni validación física.
 - La PR #154 detectó que el arranque en main cargaba ASR → TTS → LLM. El preflight de RAM del LLM podía rechazar la carga después de reservar memoria nativa de ASR/TTS; el catch no liberaba esos motores. PR #154 tiene CI verde, pero su base era el commit `3b9d195`, anterior al main actual, y no se fusionó.
 - Se creó una rama limpia desde el HEAD actual: `fix/orion-startup-rollback-mainline-2026-12-01`. Cambios: LLM primero; serialización de startup/rollback con Mutex; liberar motores parcialmente cargados tras fallo, cancelación, invalidez de sesión, rechazo de routing/captura y excepción; sin cambiar umbrales de RAM ni UI.
