@@ -53,6 +53,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -129,6 +131,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -1101,17 +1105,29 @@ private fun ConversationChatComposer(
             scope.launch {
                 readingAttachments = true
                 attachmentError = null
-                val failures = mutableListOf<String>()
-                val result = selectedUris.take(4).mapNotNull { uri ->
-                    runCatching { onReadChatAttachment(uri) }
-                        .onFailure { error ->
+                try {
+                    val availableSlots = (4 - attachments.size).coerceAtLeast(0)
+                    val failures = mutableListOf<String>()
+                    val result = mutableListOf<ChatAttachment>()
+                    selectedUris.take(availableSlots).forEach { uri ->
+                        try {
+                            result += onReadChatAttachment(uri)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
                             failures += error.message ?: "No se pudo leer un archivo."
                         }
-                        .getOrNull()
+                    }
+                    attachments = (attachments + result).take(4)
+                    attachmentError = when {
+                        selectedUris.size > availableSlots ->
+                            "Se han omitido archivos: el máximo es de 4 adjuntos por mensaje."
+                        failures.isNotEmpty() -> failures.first()
+                        else -> null
+                    }
+                } finally {
+                    readingAttachments = false
                 }
-                attachments = (attachments + result).take(4)
-                attachmentError = failures.firstOrNull()
-                readingAttachments = false
             }
         }
     }
@@ -1119,6 +1135,16 @@ private fun ConversationChatComposer(
         state.conversationState == ConversationState.LISTENING &&
         !readingAttachments &&
         (draft.isNotBlank() || attachments.isNotEmpty())
+    val sendMessage: () -> Unit = {
+        if (canSend) {
+            val payload = ChatAttachmentReader.buildMessage(draft, attachments)
+            if (onSendTextMessage(payload)) {
+                draft = ""
+                attachments = emptyList()
+                attachmentError = null
+            }
+        }
+    }
 
     Surface(
         modifier = modifier,
@@ -1132,16 +1158,31 @@ private fun ConversationChatComposer(
         ) {
             if (attachments.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "Adjuntos preparados · ${attachments.size}/4",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                     attachments.forEach { attachment ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(attachment.displayName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (attachment.note != null) {
-                                    Text(attachment.note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                } else {
-                                    Text("Contenido de texto listo para enviar", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val sizeLabel = attachment.sizeBytes?.let { bytes ->
+                                    if (bytes >= 1024L * 1024L) "${bytes / (1024L * 1024L)} MB" else "${(bytes / 1024L).coerceAtLeast(1)} KB"
                                 }
+                                val statusLabel = when {
+                                    attachment.note != null -> attachment.note
+                                    attachment.extractedText.isNotBlank() -> "Texto extraído · ${attachment.extractedText.length} caracteres"
+                                    else -> "Adjunto preparado"
+                                }
+                                Text(
+                                    listOfNotNull(statusLabel, sizeLabel).joinToString(" · "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (attachment.note != null) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                             IconButton(onClick = { attachments = attachments.filterNot { it.id == attachment.id } }) {
                                 Icon(Icons.Filled.Close, contentDescription = "Quitar ${attachment.displayName}")
@@ -1157,7 +1198,9 @@ private fun ConversationChatComposer(
                 placeholder = { Text("Escribe un mensaje para ORION…") },
                 enabled = !state.isCallActive || state.conversationState == ConversationState.LISTENING,
                 minLines = 1,
-                maxLines = 4
+                maxLines = 4,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { sendMessage() })
             )
             if (attachmentError != null) {
                 Text(attachmentError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
@@ -1174,17 +1217,10 @@ private fun ConversationChatComposer(
                 ) {
                     Icon(Icons.Filled.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (readingAttachments) "Leyendo…" else "Adjuntar")
+                    Text(if (readingAttachments) "Leyendo…" else "Adjuntar · ${attachments.size}/4")
                 }
                 Button(
-                    onClick = {
-                        val payload = ChatAttachmentReader.buildMessage(draft, attachments)
-                        if (onSendTextMessage(payload)) {
-                            draft = ""
-                            attachments = emptyList()
-                            attachmentError = null
-                        }
-                    },
+                    onClick = sendMessage,
                     enabled = canSend,
                     modifier = Modifier.testTag("conversation_send_button")
                 ) {
