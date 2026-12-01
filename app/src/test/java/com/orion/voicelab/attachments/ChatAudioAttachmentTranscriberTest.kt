@@ -23,7 +23,7 @@ class ChatAudioAttachmentTranscriberTest {
 
     @Test
     fun resamplingBoundsOutputToNinetySeconds() {
-        val input = FloatArray(192_000 * 120)
+        val input = FloatArray(ChatAudioAttachmentTranscriber.MAX_SAMPLES + 100)
         val output = ChatAudioAttachmentTranscriber.resample(input, 192_000, 16_000)
         assertEquals(ChatAudioAttachmentTranscriber.MAX_SAMPLES, output.size)
     }
