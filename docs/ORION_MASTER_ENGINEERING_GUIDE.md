@@ -590,3 +590,15 @@ Usar siempre etiquetas diferenciadas:
 - Commit de código antes de las actualizaciones documentales: `f7f4539cb94c1cd44e4f3e7c5ad402cc322ae6a2`; las pruebas están en `da8b5027bbc583bc2b4e7e84e04a3e1f364aaebc`. CI de la rama pendiente. No se declara compilación/test aprobados ni APK de esta rama.
 - Validación física en Galaxy SM-A176B: pendiente. La evidencia de baja RAM (2,718 MB disponibles frente a ~2,814 MB estimados) procede del informe previo y motiva el cambio; no demuestra que este parche resuelva el comportamiento en dispositivo.
 - Siguiente: ejecutar CI en SHA exacto, revisar resultados y APK; inspeccionar las rutas de rollback; mantener draft hasta completar reinicio repetido de llamadas y memoria en dispositivo.
+
+
+## 23. Automejora supervisada, clasificación y métricas (01-12-2026)
+
+- PR #177: clasificador detallado local con señales multi-intención y confianza heurística; no calibrada.
+- PR #187: benchmark offline de 24 ejemplos sintéticos; útil como regresión inicial, no como evaluación representativa.
+- PR #186: feedback explícito por turno, razones estructuradas, local y sin texto libre.
+- PR #188: observaciones de turno exitoso (ID, dominio, completado, latencia, fecha); máximo 250 / 30 días; no conserva prompts, respuesta, adjuntos ni transcript. Rating se enlaza mediante ID y solo afecta métricas.
+- PR #190: dashboard de diagnóstico con refresco y borrado local confirmado; pendiente CI.
+- El circuito es supervisado: no actualiza pesos ni se auto-modifica. Métricas requieren volumen y comparación; no inferir causalidad del rating.
+- Integradas #153 búsqueda web, #155 adjuntos, #156 avatar modes, #157 reasoning, #176 startup rollback, #177 classifier, #186 feedback y #187 benchmark; #188 observación local. #190 pendiente.
+- Validación CI verde de cada merge; validación física en Galaxy SM-A176B sigue pendiente para inicio/llamada, memoria, audio, avatar, adjuntos y comportamiento sostenido.
