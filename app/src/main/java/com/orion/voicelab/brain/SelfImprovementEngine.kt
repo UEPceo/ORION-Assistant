@@ -176,4 +176,22 @@ object SelfImprovementFeedbackBridge {
             averageLatencyMs = snapshot.averageResponseDurationMs.coerceAtLeast(0L)
         )
     }
+    fun fromDomainAggregate(domain: SelfImprovementTaskDomain, aggregate: DomainFeedbackAggregate): DomainPerformance {
+        require(aggregate.sampleCount >= 0 && aggregate.helpfulCount >= 0 && aggregate.unhelpfulCount >= 0)
+        require(aggregate.helpfulCount + aggregate.unhelpfulCount == aggregate.sampleCount)
+        return DomainPerformance(
+            domain = domain,
+            sampleCount = aggregate.sampleCount,
+            completedCount = aggregate.sampleCount,
+            ratedCount = aggregate.sampleCount,
+            helpfulCount = aggregate.helpfulCount,
+            completionRate = if (aggregate.sampleCount == 0) 0.0 else 1.0,
+            helpfulRate = if (aggregate.sampleCount == 0) null else aggregate.helpfulCount.toDouble() / aggregate.sampleCount,
+            averageLatencyMs = aggregate.averageResponseDurationMs.coerceAtLeast(0L)
+        )
+    }
+
+    fun domainMetrics(snapshot: UsageFeedbackSnapshot): Map<SelfImprovementTaskDomain, DomainPerformance> =
+        snapshot.domainFeedback.mapValues { (domain, aggregate) -> fromDomainAggregate(domain, aggregate) }
+
 }
