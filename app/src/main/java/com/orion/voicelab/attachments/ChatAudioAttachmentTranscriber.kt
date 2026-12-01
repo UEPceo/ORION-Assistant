@@ -120,6 +120,8 @@ object ChatAudioAttachmentTranscriber {
             var idleCycles = 0
             val maxIdleCycles = 12_000
             var encoding = android.media.AudioFormat.ENCODING_PCM_16BIT
+            var decodedRate = sourceRate
+            var decodedChannels = channels
             while (!outputEnded) {
                 if (!isActive()) throw CancellationException("Transcripción cancelada")
                 if (!inputEnded) {
@@ -140,6 +142,14 @@ object ChatAudioAttachmentTranscriber {
                     MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> Unit
                     MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         val outFormat = codec.outputFormat
+                        if (outFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                            decodedRate = outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                            require(decodedRate in 8_000..192_000) { "Frecuencia de audio decodificada no compatible." }
+                        }
+                        if (outFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                            decodedChannels = outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                            require(decodedChannels in 1..8) { "Número de canales decodificados no compatible." }
+                        }
                         if (outFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
                             encoding = outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
                         }
@@ -154,8 +164,8 @@ object ChatAudioAttachmentTranscriber {
                         if (buffer != null && info.size > 0) {
                             buffer.position(info.offset)
                             buffer.limit(info.offset + info.size)
-                            appendMono(mono, buffer.slice(), channels, encoding)
-                            require(mono.size.toLong() * 1_000L / sourceRate <= MAX_DURATION_MS) {
+                            appendMono(mono, buffer.slice(), decodedChannels, encoding)
+                            require(mono.size.toLong() * 1_000L / decodedRate <= MAX_DURATION_MS) {
                                 "El audio supera los 90 segundos permitidos."
                             }
                         }
@@ -164,7 +174,7 @@ object ChatAudioAttachmentTranscriber {
                     }
                 }
             }
-            return resample(mono.release(), sourceRate, TARGET_RATE)
+            return resample(mono.release(), decodedRate, TARGET_RATE)
         } finally {
             try { codec?.stop() } catch (_: Exception) { }
             try { codec?.release() } catch (_: Exception) { }
@@ -177,7 +187,8 @@ object ChatAudioAttachmentTranscriber {
         val width = when (encoding) {
             android.media.AudioFormat.ENCODING_PCM_8BIT -> 1
             android.media.AudioFormat.ENCODING_PCM_16BIT -> 2
-            android.media.AudioFormat.ENCODING_PCM_FLOAT -> 4
+            android.media.AudioFormat.ENCODING_PCM_FLOAT, android.media.AudioFormat.ENCODING_PCM_32BIT -> 4
+            android.media.AudioFormat.ENCODING_PCM_24BIT_PACKED -> 3
             else -> error("Codificación PCM del dispositivo no compatible.")
         }
         val frameSize = width * channels
@@ -187,7 +198,16 @@ object ChatAudioAttachmentTranscriber {
                 sum += when (encoding) {
                     android.media.AudioFormat.ENCODING_PCM_8BIT -> ((bytes.get().toInt() and 255) - 128) / 128f
                     android.media.AudioFormat.ENCODING_PCM_16BIT -> bytes.short / 32768f
-                    else -> bytes.float.coerceIn(-1f, 1f)
+                    android.media.AudioFormat.ENCODING_PCM_FLOAT -> bytes.float.coerceIn(-1f, 1f)
+                    android.media.AudioFormat.ENCODING_PCM_32BIT -> (bytes.int / 2_147_483_648.0).toFloat()
+                    android.media.AudioFormat.ENCODING_PCM_24BIT_PACKED -> {
+                        val b0 = bytes.get().toInt() and 255
+                        val b1 = bytes.get().toInt() and 255
+                        val b2 = bytes.get().toInt()
+                        val value = (b2 shl 16) or (b1 shl 8) or b0
+                        (if (value and 0x800000 != 0) value or -0x1000000 else value) / 8_388_608f
+                    }
+                    else -> 0f
                 }
             }
             target.append((sum / channels).coerceIn(-1f, 1f))
