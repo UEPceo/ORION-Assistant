@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -114,6 +116,9 @@ class ConversationEngine internal constructor(
     }
 
     private val scope = CoroutineScope(SupervisorJob() + workerDispatcher)
+    // Serialize model startup and rollback so a cancelled start cannot release resources
+    // underneath a newer call that is loading the same native engines.
+    private val startupMutex = Mutex()
     private val inputEngine: VoiceInputController = inputFactory?.invoke() ?: VoiceInputEngine(
         sampleRate = sampleRate,
         windowSamples = SileroVoiceActivityDetector.VAD_WINDOW,
@@ -223,168 +228,205 @@ class ConversationEngine internal constructor(
         )
 
         startJob = scope.launch {
-            var routingStarted = false
-            try {
-                val asrLoadMs = speechRecognizer.load()
-                notifyModelLoadStates()
-                if (!isSessionValid(sessionEpoch)) return@launch
-
-                val ttsLoadMs = speechSynthesizer.load()
-                notifyModelLoadStates()
-                if (!isSessionValid(sessionEpoch)) return@launch
-
-                val llmLoadMs = languageModel.load()
-                notifyModelLoadStates()
-                if (!isSessionValid(sessionEpoch)) return@launch
-
-                val activeVad = vad ?: vadFactory().also { vad = it }
-                activeVad.reset()
-
-                if (!isSessionValid(sessionEpoch)) return@launch
-
-                telemetry = telemetry.copy(
-                    asrLoadMs = if (asrLoadMs > 0) asrLoadMs else telemetry.asrLoadMs,
-                    ttsLoadMs = if (ttsLoadMs > 0) ttsLoadMs else telemetry.ttsLoadMs,
-                    llmLoadMs = if (llmLoadMs > 0) llmLoadMs else telemetry.llmLoadMs
-                )
-                callbacks?.onTelemetryUpdated(telemetry)
-                callbacks?.onModelsInRamChanged(true)
-
-                val initialRoute = audioRoutingController?.startCallRouting { route ->
-                    updateAudioHardware { it.copy(audioOutputRoute = route) }
-                } ?: audioHardware.audioOutputRoute
-                routingStarted = audioRoutingController != null
-                updateAudioHardware { it.copy(audioOutputRoute = initialRoute) }
-
-                val promoted = synchronized(sessionTransitionLock) {
+            startupMutex.withLock {
+                var routingStarted = false
+                try {
+                    // Admit the largest native allocation first, before ASR/TTS consume RAM.
+                    // The LLM memory policy reserves headroom for the remaining engines.
+                    val llmLoadMs = languageModel.load()
+                    notifyModelLoadStates()
                     if (!isSessionValid(sessionEpoch)) {
-                        false
-                    } else {
-                        echoSuppressUntilMs = 0L
-                        bargeInGate.reset()
-                        callActive.set(true)
-                        true
+                        releaseLoadedModelsInternal()
+                        return@launch
                     }
-                }
-                if (!promoted) {
-                    if (routingStarted && callSessionEpoch.get() == sessionEpoch) {
-                        audioRoutingController?.stopCallRouting()
+
+                    val asrLoadMs = speechRecognizer.load()
+                    notifyModelLoadStates()
+                    if (!isSessionValid(sessionEpoch)) {
+                        releaseLoadedModelsInternal()
+                        return@launch
                     }
-                    return@launch
-                }
 
-                val started = inputEngine.start(object : VoiceInputEngine.Listener {
-                    private var lastSpeechFlag = false
+                    val ttsLoadMs = speechSynthesizer.load()
+                    notifyModelLoadStates()
+                    if (!isSessionValid(sessionEpoch)) {
+                        releaseLoadedModelsInternal()
+                        return@launch
+                    }
 
-                    override fun onCaptureStarted(capabilities: AudioCaptureCapabilities) {
-                        if (!isSessionValid(sessionEpoch) || !callActive.get()) {
-                            inputEngine.stop()
-                            return
+                    val activeVad = vad ?: vadFactory().also { vad = it }
+                    activeVad.reset()
+
+                    if (!isSessionValid(sessionEpoch)) {
+                        releaseLoadedModelsInternal()
+                        return@launch
+                    }
+
+                    telemetry = telemetry.copy(
+                        asrLoadMs = if (asrLoadMs > 0) asrLoadMs else telemetry.asrLoadMs,
+                        ttsLoadMs = if (ttsLoadMs > 0) ttsLoadMs else telemetry.ttsLoadMs,
+                        llmLoadMs = if (llmLoadMs > 0) llmLoadMs else telemetry.llmLoadMs
+                    )
+                    callbacks?.onTelemetryUpdated(telemetry)
+                    callbacks?.onModelsInRamChanged(true)
+
+                    val initialRoute = audioRoutingController?.startCallRouting { route ->
+                        updateAudioHardware { it.copy(audioOutputRoute = route) }
+                    } ?: audioHardware.audioOutputRoute
+                    routingStarted = audioRoutingController != null
+                    updateAudioHardware { it.copy(audioOutputRoute = initialRoute) }
+
+                    val promoted = synchronized(sessionTransitionLock) {
+                        if (!isSessionValid(sessionEpoch)) {
+                            false
+                        } else {
+                            echoSuppressUntilMs = 0L
+                            bargeInGate.reset()
+                            callActive.set(true)
+                            true
                         }
-                        reportTurnDiagnostic(turnGeneration.get(), "audio_capture_started", "sample_rate=${capabilities.sampleRateHz}")
-                        updateAudioHardware {
-                            it.copy(
-                                isCapturing = true,
-                                isMuted = inputEngine.isMuted,
-                                audioSourceName = capabilities.audioSourceName,
-                                sampleRateHz = capabilities.sampleRateHz,
-                                aecAvailable = capabilities.aecAvailable,
-                                aecActive = capabilities.aecActive,
-                                nsAvailable = capabilities.nsAvailable,
-                                nsActive = capabilities.nsActive
+                    }
+                    if (!promoted) {
+                        if (routingStarted && callSessionEpoch.get() == sessionEpoch) {
+                            audioRoutingController?.stopCallRouting()
+                        }
+                        releaseLoadedModelsInternal()
+                        return@launch
+                    }
+
+                    val started = inputEngine.start(object : VoiceInputEngine.Listener {
+                        private var lastSpeechFlag = false
+
+                        override fun onCaptureStarted(capabilities: AudioCaptureCapabilities) {
+                            if (!isSessionValid(sessionEpoch) || !callActive.get()) {
+                                inputEngine.stop()
+                                return
+                            }
+                            reportTurnDiagnostic(turnGeneration.get(), "audio_capture_started", "sample_rate=${capabilities.sampleRateHz}")
+                            updateAudioHardware {
+                                it.copy(
+                                    isCapturing = true,
+                                    isMuted = inputEngine.isMuted,
+                                    audioSourceName = capabilities.audioSourceName,
+                                    sampleRateHz = capabilities.sampleRateHz,
+                                    aecAvailable = capabilities.aecAvailable,
+                                    aecActive = capabilities.aecActive,
+                                    nsAvailable = capabilities.nsAvailable,
+                                    nsActive = capabilities.nsActive
+                                )
+                            }
+                            updateState(
+                                ConversationState.LISTENING,
+                                "En llamada · Escuchando en español…"
                             )
                         }
-                        updateState(
-                            ConversationState.LISTENING,
-                            "En llamada · Escuchando en español…"
-                        )
-                    }
 
-                    override fun onAudioFrame(samples: FloatArray, rmsNormalized: Float) {
-                        if (!callActive.get() || callSessionEpoch.get() != sessionEpoch) return
-                        callbacks?.onAudioLevel(rmsNormalized)
+                        override fun onAudioFrame(samples: FloatArray, rmsNormalized: Float) {
+                            if (!callActive.get() || callSessionEpoch.get() != sessionEpoch) return
+                            callbacks?.onAudioLevel(rmsNormalized)
 
-                        val now = clockMs()
-                        if (now < echoSuppressUntilMs) {
-                            return
-                        }
+                            val now = clockMs()
+                            if (now < echoSuppressUntilMs) {
+                                return
+                            }
 
-                        val currentVad = vad ?: return
-                        currentVad.acceptWaveform(samples)
-                        val speechNow = currentVad.isSpeechDetected()
+                            val currentVad = vad ?: return
+                            currentVad.acceptWaveform(samples)
+                            val speechNow = currentVad.isSpeechDetected()
 
-                        if (speechNow != lastSpeechFlag) {
-                            lastSpeechFlag = speechNow
-                            callbacks?.onSpeechDetectedChanged(speechNow)
-                        }
+                            if (speechNow != lastSpeechFlag) {
+                                lastSpeechFlag = speechNow
+                                callbacks?.onSpeechDetectedChanged(speechNow)
+                            }
 
-                        val currentState = _state.value
-                        when (currentState) {
-                            ConversationState.SPEAKING, ConversationState.PROCESSING -> {
-                                // Interrupt on a short run of user energy while ORION is audible.
-                                // Silero remains responsible for segmenting the words for ASR.
-                                val accepted = bargeInGate.observe(
-                                    rmsNormalized = rmsNormalized,
-                                    eligible = currentState.allowsVoiceBargeIn(playbackEngine.isPlaying),
-                                    muted = inputEngine.isMuted
-                                )
-                                if (accepted) {
-                                    reportTurnDiagnostic(
-                                        turnGeneration.get(),
-                                        "voice_barge_in",
-                                        "state=speaking;playback_active=true;gate_frames=6"
+                            val currentState = _state.value
+                            when (currentState) {
+                                ConversationState.SPEAKING, ConversationState.PROCESSING -> {
+                                    // Interrupt on a short run of user energy while ORION is audible.
+                                    // Silero remains responsible for segmenting the words for ASR.
+                                    val accepted = bargeInGate.observe(
+                                        rmsNormalized = rmsNormalized,
+                                        eligible = currentState.allowsVoiceBargeIn(playbackEngine.isPlaying),
+                                        muted = inputEngine.isMuted
                                     )
-                                    interruptInternal(fromVoiceBargeIn = true)
-                                } else if (!currentState.allowsVoiceBargeIn(playbackEngine.isPlaying)) {
+                                    if (accepted) {
+                                        reportTurnDiagnostic(
+                                            turnGeneration.get(),
+                                            "voice_barge_in",
+                                            "state=speaking;playback_active=true;gate_frames=6"
+                                        )
+                                        interruptInternal(fromVoiceBargeIn = true)
+                                    } else if (!currentState.allowsVoiceBargeIn(playbackEngine.isPlaying)) {
+                                        currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
+                                    }
+                                }
+
+                                ConversationState.LISTENING, ConversationState.INTERRUPTED -> {
+                                    bargeInGate.reset()
+                                    val segments = currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
+                                    if (segments.isNotEmpty()) {
+                                        reportTurnDiagnostic(turnGeneration.get() + 1L, "vad_segment_ready", "segments=${segments.size};samples=${segments.last().size};state=${_state.value}")
+                                    }
+                                    if (segments.isNotEmpty() &&
+                                        _state.value != ConversationState.PROCESSING &&
+                                        !turnInFlight.get()
+                                    ) {
+                                        val segment = segments.last()
+                                        val speechEndedMs = clockMs()
+                                        startTurnPipeline(segment, speechEndedMs, sessionEpoch)
+                                    }
+                                }
+
+                                ConversationState.IDLE, ConversationState.ERROR -> {
                                     currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
                                 }
                             }
+                        }
 
-                            ConversationState.LISTENING, ConversationState.INTERRUPTED -> {
-                                bargeInGate.reset()
-                                val segments = currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
-                                if (segments.isNotEmpty()) {
-                                    reportTurnDiagnostic(turnGeneration.get() + 1L, "vad_segment_ready", "segments=${segments.size};samples=${segments.last().size};state=${_state.value}")
-                                }
-                                if (segments.isNotEmpty() &&
-                                    _state.value != ConversationState.PROCESSING &&
-                                    !turnInFlight.get()
-                                ) {
-                                    val segment = segments.last()
-                                    val speechEndedMs = clockMs()
-                                    startTurnPipeline(segment, speechEndedMs, sessionEpoch)
-                                }
-                            }
+                        override fun onError(message: String) {
+                            if (callSessionEpoch.get() != sessionEpoch) return
+                            callActive.set(false)
+                            callRequested.set(false)
+                            turnInFlight.set(false)
+                            audioRoutingController?.stopCallRouting()
+                            updateAudioHardware { it.copy(isCapturing = false, isPlaying = false) }
+                            reportTurnDiagnostic(turnGeneration.get(), "audio_capture_failed")
+                            callbacks?.onErrorRecorded("Error de audio: $message")
+                            updateState(ConversationState.ERROR, "Error de audio: $message")
+                            callbacks?.onCallEnded()
+                        }
 
-                            ConversationState.IDLE, ConversationState.ERROR -> {
-                                currentVad.drainSegments(MIN_SEGMENT_SAMPLES)
+                        override fun onCaptureStopped() {
+                            reportTurnDiagnostic(turnGeneration.get(), "audio_capture_stopped")
+                            updateAudioHardware { it.copy(isCapturing = false) }
+                            callbacks?.onSpeechDetectedChanged(false)
+                            callbacks?.onAudioLevel(0f)
+                        }
+                    })
+
+                    if (!started) {
+                        reportTurnDiagnostic(turnGeneration.get(), "audio_capture_start_rejected")
+                        val stillCurrent = synchronized(sessionTransitionLock) {
+                            if (callSessionEpoch.get() == sessionEpoch) {
+                                callActive.set(false)
+                                callRequested.set(false)
+                                true
+                            } else {
+                                false
                             }
                         }
+                        if (routingStarted) audioRoutingController?.stopCallRouting()
+                        // Capture rejection is a startup failure even if endCall() changed
+                        // the session epoch while the input backend was initializing.
+                        releaseLoadedModelsInternal()
+                        if (stillCurrent) {
+                            val msg = "No se pudo iniciar la captura de micrófono."
+                            callbacks?.onErrorRecorded(msg)
+                            updateState(ConversationState.ERROR, msg)
+                            callbacks?.onCallEnded()
+                        }
                     }
-
-                    override fun onError(message: String) {
-                        if (callSessionEpoch.get() != sessionEpoch) return
-                        callActive.set(false)
-                        callRequested.set(false)
-                        turnInFlight.set(false)
-                        audioRoutingController?.stopCallRouting()
-                        updateAudioHardware { it.copy(isCapturing = false, isPlaying = false) }
-                        reportTurnDiagnostic(turnGeneration.get(), "audio_capture_failed")
-                        callbacks?.onErrorRecorded("Error de audio: $message")
-                        updateState(ConversationState.ERROR, "Error de audio: $message")
-                        callbacks?.onCallEnded()
-                    }
-
-                    override fun onCaptureStopped() {
-                        reportTurnDiagnostic(turnGeneration.get(), "audio_capture_stopped")
-                        updateAudioHardware { it.copy(isCapturing = false) }
-                        callbacks?.onSpeechDetectedChanged(false)
-                        callbacks?.onAudioLevel(0f)
-                    }
-                })
-
-                if (!started) {
-                    reportTurnDiagnostic(turnGeneration.get(), "audio_capture_start_rejected")
+                } catch (e: CancellationException) {
                     val stillCurrent = synchronized(sessionTransitionLock) {
                         if (callSessionEpoch.get() == sessionEpoch) {
                             callActive.set(false)
@@ -394,49 +436,36 @@ class ConversationEngine internal constructor(
                             false
                         }
                     }
+                    if (stillCurrent && routingStarted) {
+                        audioRoutingController?.stopCallRouting()
+                    }
+                    // A cancelled startup may already have allocated one or more native
+                    // engines. The mutex prevents a replacement startup from racing this rollback.
+                    releaseLoadedModelsInternal()
+                    notifyModelLoadStates()
+                    throw e
+                } catch (e: Exception) {
+                    val stillCurrent = synchronized(sessionTransitionLock) {
+                        if (callSessionEpoch.get() == sessionEpoch) {
+                            callActive.set(false)
+                            callRequested.set(false)
+                            turnInFlight.set(false)
+                            true
+                        } else {
+                            false
+                        }
+                    }
                     if (stillCurrent) {
                         if (routingStarted) audioRoutingController?.stopCallRouting()
-                        val msg = "No se pudo iniciar la captura de micrófono."
+                    }
+                    releaseLoadedModelsInternal()
+                    notifyModelLoadStates()
+                    val msg = "No se pudo iniciar la llamada: ${e.message ?: "error desconocido"}"
+                    if (stillCurrent) {
                         callbacks?.onErrorRecorded(msg)
                         updateState(ConversationState.ERROR, msg)
                         callbacks?.onCallEnded()
                     }
-                }
-            } catch (e: CancellationException) {
-                val stillCurrent = synchronized(sessionTransitionLock) {
-                    if (callSessionEpoch.get() == sessionEpoch) {
-                        callActive.set(false)
-                        callRequested.set(false)
-                        true
-                    } else {
-                        false
-                    }
-                }
-                if (stillCurrent && routingStarted) {
-                    audioRoutingController?.stopCallRouting()
-                }
-                notifyModelLoadStates()
-                throw e
-            } catch (e: Exception) {
-                val stillCurrent = synchronized(sessionTransitionLock) {
-                    if (callSessionEpoch.get() == sessionEpoch) {
-                        callActive.set(false)
-                        callRequested.set(false)
-                        turnInFlight.set(false)
-                        true
-                    } else {
-                        false
-                    }
-                }
-                if (stillCurrent) {
-                    if (routingStarted) audioRoutingController?.stopCallRouting()
-                }
-                notifyModelLoadStates()
-                val msg = "No se pudo iniciar la llamada: ${e.message ?: "error desconocido"}"
-                if (stillCurrent) {
-                    callbacks?.onErrorRecorded(msg)
-                    updateState(ConversationState.ERROR, msg)
-                    callbacks?.onCallEnded()
                 }
             }
         }
@@ -1069,6 +1098,24 @@ class ConversationEngine internal constructor(
     }
 
     fun releaseLoadedModels() {
+        if (startupMutex.tryLock()) {
+            try {
+                if (!callRequested.get()) releaseLoadedModelsInternal()
+            } finally {
+                startupMutex.unlock()
+            }
+        } else {
+            // Defer RAM release until startup rollback completes. A newer call may
+            // claim the session while this job waits, so re-check before unloading.
+            scope.launch {
+                startupMutex.withLock {
+                    if (!callRequested.get()) releaseLoadedModelsInternal()
+                }
+            }
+        }
+    }
+
+    private fun releaseLoadedModelsInternal() {
         vad?.release()
         vad = null
         speechRecognizer.release()
