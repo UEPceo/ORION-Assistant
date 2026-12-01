@@ -791,6 +791,40 @@ class VoiceLabUnitTest {
     }
 
     @Test
+    fun `startup releases models when microphone capture is rejected`() = runBlocking {
+        val llm = FakeLanguageModel()
+        val asr = FakeSpeechRecognizer()
+        val tts = FakeSpeechSynthesizer()
+        val engine = ConversationEngine(
+            speechRecognizer = asr,
+            languageModel = llm,
+            speechSynthesizer = tts,
+            playbackEngine = FakeAudioOutputSink(),
+            vadFactory = { FakeVad() },
+            clockMs = { 100L },
+            inputFactory = { FakeVoiceInputController(startSucceeds = false) }
+        )
+        val ended = CountDownLatch(1)
+        engine.attachCallbacks(object : ConversationEngine.Callbacks {
+            override fun onStateChanged(state: ConversationState, statusText: String) {}
+            override fun onSpeechDetectedChanged(detected: Boolean) {}
+            override fun onAudioLevel(level: Float) {}
+            override fun onTurnsUpdated(turns: List<ConversationTurn>) {}
+            override fun onStreamingText(text: String) {}
+            override fun onTelemetryUpdated(telemetry: CallTelemetry) {}
+            override fun onModelsInRamChanged(loaded: Boolean) {}
+            override fun onErrorRecorded(message: String) {}
+            override fun onCallEnded() { ended.countDown() }
+        })
+        engine.startCall()
+        assertTrue(ended.await(3, TimeUnit.SECONDS))
+        assertFalse(llm.isLoaded())
+        assertFalse(asr.isLoaded())
+        assertFalse(tts.isLoaded())
+        engine.shutdown()
+    }
+
+    @Test
     fun `cancelled startup releases already loaded native models before next start`() = runBlocking {
         val asrGate = CompletableDeferred<Unit>()
         val asrEntered = CountDownLatch(1)
@@ -1626,7 +1660,9 @@ class VoiceLabUnitTest {
         assertEquals(android.media.AudioManager.MODE_NORMAL, modeNow)
     }
 
-    private class FakeVoiceInputController : VoiceInputController {
+    private class FakeVoiceInputController(
+        private val startSucceeds: Boolean = true
+    ) : VoiceInputController {
         override val isRunning: Boolean get() = active
         override val isMuted: Boolean get() = muted
         private var active = false
@@ -1638,6 +1674,7 @@ class VoiceLabUnitTest {
         }
 
         override fun start(listener: VoiceInputEngine.Listener): Boolean {
+            if (!startSucceeds) return false
             active = true
             this.listener = listener
             listener.onCaptureStarted(
