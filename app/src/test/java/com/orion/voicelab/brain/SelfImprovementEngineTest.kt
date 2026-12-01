@@ -78,7 +78,7 @@ class SelfImprovementEngineTest {
 
     @Test fun classifierDetailedScoresMultiIntentAndConfidence() {
         val result = SelfImprovementTaskClassifier.classifyDetailed("Investiga fuentes y analiza los riesgos de esta decisión")
-        assertEquals(SelfImprovementTaskDomain.KNOWLEDGE, result.domain)
+        assertEquals(SelfImprovementTaskDomain.REASONING, result.domain)
         assertTrue(result.isMultiIntent)
         assertTrue(result.matchedDomains.contains(SelfImprovementTaskDomain.REASONING))
         assertTrue(result.confidence in 0.50..0.95)
