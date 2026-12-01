@@ -45,7 +45,7 @@ object AlexAvatarAssets {
     fun status(context: Context): AlexAvatarAssetStatus {
         val file = modelFile(context)
         val valid = file.isFile && file.length() in 4..MAX_MODEL_BYTES &&
-            runCatching { file.inputStream().use { input -> input.readNBytes(4).contentEquals(byteArrayOf(0x67,0x6c,0x54,0x46)) } }.getOrDefault(false)
+            runCatching { file.inputStream().use { input -> readGlbHeader(input) } }.getOrDefault(false)
         return if (valid) AlexAvatarAssetStatus(true, file.length(), "Modelo GLB instalado · reutilizable sin conexión")
         else AlexAvatarAssetStatus(false, message = "Falta el modelo 3D optimizado de Alex")
     }
@@ -92,7 +92,7 @@ object AlexAvatarAssets {
                     }
                 }
             }
-            check(temporary.length() >= 4 && temporary.inputStream().use { it.readNBytes(4).contentEquals(byteArrayOf(0x67,0x6c,0x54,0x46)) }) {
+            check(temporary.length() >= 4 && temporary.inputStream().use { readGlbHeader(it) }) {
                 "El archivo no es un GLB válido."
             }
             if (!expectedSha256.isNullOrBlank()) {
@@ -109,7 +109,7 @@ object AlexAvatarAssets {
         }
     }
 
-    /** Conservative RAM gate; rendering must still observe Android memory-pressure callbacks. */
+    private fun readGlbHeader(input: java.io.InputStream): Boolean {\n        val expected = byteArrayOf(0x67, 0x6c, 0x54, 0x46)\n        val actual = ByteArray(4)\n        var offset = 0\n        while (offset < actual.size) {\n            val count = input.read(actual, offset, actual.size - offset)\n            if (count <= 0) return false\n            offset += count\n        }\n        return actual.contentEquals(expected)\n    }\n\n    /** Conservative RAM gate; rendering must still observe Android memory-pressure callbacks. */
     fun canActivate3d(availableRamMb: Long, modelSizeBytes: Long): Boolean {
         val estimatedNativeAndGpuMb = (modelSizeBytes / (1024L * 1024L) * 3L).coerceAtLeast(96L)
         return availableRamMb >= 900L && estimatedNativeAndGpuMb <= MAX_ESTIMATED_RUNTIME_MB
