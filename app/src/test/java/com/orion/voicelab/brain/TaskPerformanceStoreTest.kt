@@ -47,4 +47,25 @@ class TaskPerformanceStoreTest {
         }
         assertEquals(TaskPerformanceStore.MAX_OBSERVATIONS, TaskPerformanceStore.snapshot(app, now).size)
     }
+    @Test fun snapshotEvaluatesAggregateByDomain() {
+        val now = 1_800_000_000_000L
+        repeat(6) { index ->
+            TaskPerformanceStore.record(
+                app,
+                TaskPerformanceObservation("r-$index", SelfImprovementTaskDomain.REASONING, true, null, 800, now),
+                now
+            )
+        }
+        repeat(5) { index ->
+            TaskPerformanceStore.record(
+                app,
+                TaskPerformanceObservation("v-$index", SelfImprovementTaskDomain.VOICE, true, null, 1_200, now),
+                now
+            )
+        }
+        val snapshot = TaskPerformanceStore.evaluate(app, now)
+        assertEquals(11, snapshot.totalSamples)
+        assertEquals(1.0, snapshot.byDomain.getValue(SelfImprovementTaskDomain.REASONING).completionRate, 0.0001)
+        assertEquals(800L, snapshot.byDomain.getValue(SelfImprovementTaskDomain.REASONING).averageLatencyMs)
+    }
 }
