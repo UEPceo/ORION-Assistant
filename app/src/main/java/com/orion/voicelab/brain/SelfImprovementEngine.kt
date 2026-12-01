@@ -141,22 +141,43 @@ object SelfImprovementEngine {
 }
 
 /** Deterministic coarse classification; raw request text is not retained or returned. */
+data class TaskIntentClassification(
+    val domain: SelfImprovementTaskDomain,
+    val confidence: Double,
+    val matchedDomains: Set<SelfImprovementTaskDomain>,
+    val isMultiIntent: Boolean
+)
+
+/** Deterministic intent scoring; request text is neither returned nor retained. */
 object SelfImprovementTaskClassifier {
-    fun classify(requestText: String): SelfImprovementTaskDomain {
+    private val cueGroups = linkedMapOf(
+        SelfImprovementTaskDomain.CODING to listOf("codigo", "programa", "bug", "compila", "github", "pull request", "kotlin", "java", "refactor"),
+        SelfImprovementTaskDomain.PLANNING to listOf("planifica", "plan", "pasos", "organiza", "agenda", "workflow", "prioriza", "roadmap"),
+        SelfImprovementTaskDomain.KNOWLEDGE to listOf("busca", "investiga", "fuente", "noticia", "web", "consulta", "verifica", "documenta", "comprueba"),
+        SelfImprovementTaskDomain.REASONING to listOf("razona", "analiza", "compara", "causa", "decision", "riesgo", "audita", "explica", "error", "por que", "porque", "problema", "evalua"),
+        SelfImprovementTaskDomain.VOICE to listOf("llamada", "voz", "audio", "habla", "transcribe", "tts", "asr", "microfono", "escucha"),
+        SelfImprovementTaskDomain.TOOL_USE to listOf("herramienta", "conector", "enviar", "ejecuta", "abre", "adjunta", "archivo", "automatiza"),
+        SelfImprovementTaskDomain.CREATIVE to listOf("imagina", "escribe", "cuento", "poema", "disena", "crea", "redacta")
+    )
+
+    fun classify(requestText: String): SelfImprovementTaskDomain = classifyDetailed(requestText).domain
+
+    fun classifyDetailed(requestText: String): TaskIntentClassification {
         val normalized = java.text.Normalizer.normalize(requestText.lowercase(), java.text.Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
-        fun matches(vararg terms: String) = terms.any { Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized) }
-        return when {
-            matches("codigo", "programa", "bug", "compila", "github", "pull request") -> SelfImprovementTaskDomain.CODING
-            matches("planifica", "plan", "pasos", "organiza", "agenda", "workflow") -> SelfImprovementTaskDomain.PLANNING
-            matches("busca", "investiga", "fuente", "actual", "noticia", "web", "consulta") -> SelfImprovementTaskDomain.KNOWLEDGE
-            matches("razona", "analiza", "compara", "causa", "decision", "riesgo", "audita") -> SelfImprovementTaskDomain.REASONING
-            matches("llamada", "voz", "audio", "habla", "transcribe", "tts", "asr") -> SelfImprovementTaskDomain.VOICE
-            matches("herramienta", "conector", "enviar", "ejecuta", "abre", "adjunta") -> SelfImprovementTaskDomain.TOOL_USE
-            matches("imagina", "escribe", "cuento", "poema", "disena", "crea") -> SelfImprovementTaskDomain.CREATIVE
-            normalized.isBlank() -> SelfImprovementTaskDomain.OTHER
-            else -> SelfImprovementTaskDomain.CONVERSATION
-        }
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
+        if (normalized.isBlank()) return TaskIntentClassification(SelfImprovementTaskDomain.OTHER, 1.0, emptySet(), false)
+        val scores = cueGroups.mapValues { (_, cues) ->
+            cues.count { cue -> Regex("\\b" + Regex.escape(cue) + "\\b").containsMatchIn(normalized) }
+        }.filterValues { it > 0 }
+        if (scores.isEmpty()) return TaskIntentClassification(SelfImprovementTaskDomain.CONVERSATION, 0.65, emptySet(), false)
+        val sorted = scores.entries.sortedWith(compareByDescending<Map.Entry<SelfImprovementTaskDomain, Int>> { it.value }.thenBy { it.key.name })
+        val best = sorted.first()
+        val secondScore = sorted.getOrNull(1)?.value ?: 0
+        val total = scores.values.sum()
+        val confidence = (0.50 + (best.value - secondScore).toDouble() / (total + 1.0)).coerceIn(0.50, 0.95)
+        return TaskIntentClassification(best.key, confidence, scores.keys, scores.size > 1)
     }
 }
 
