@@ -89,4 +89,34 @@ class ResponseFeedbackStoreTest {
         assertFalse(raw.contains("old"))
         assertNull(ResponseFeedbackStore.feedbackFor(app, "unknown", now))
     }
+    @Test
+    fun feedbackCanBeAggregatedByTaskDomainWithoutStoringRequestText() {
+        val now = 1_800_000_000_000L
+        repeat(5) { index ->
+            ResponseFeedbackStore.record(
+                app, "reason-$index", helpful = index < 3, responseDurationMs = 700L + index,
+                domain = SelfImprovementTaskDomain.REASONING, nowMs = now
+            )
+        }
+        repeat(3) { index ->
+            ResponseFeedbackStore.record(
+                app, "voice-$index", helpful = false, responseDurationMs = 1_100L,
+                domain = SelfImprovementTaskDomain.VOICE, nowMs = now
+            )
+        }
+        val snapshot = ResponseFeedbackStore.snapshot(app, now)
+        val reasoning = snapshot.domainFeedback.getValue(SelfImprovementTaskDomain.REASONING)
+        val voice = snapshot.domainFeedback.getValue(SelfImprovementTaskDomain.VOICE)
+        assertEquals(5, reasoning.sampleCount)
+        assertEquals(3, reasoning.helpfulCount)
+        assertEquals(0.6, reasoning.helpfulRate, 0.001)
+        assertEquals(3, voice.sampleCount)
+        assertEquals(0, voice.helpfulCount)
+        assertEquals(1_100L, voice.averageResponseDurationMs)
+        assertEquals(8, snapshot.sampleCount)
+        val raw = app.getSharedPreferences("orion_response_feedback", 0).getString("entries", "").orEmpty()
+        assertFalse(raw.contains("requestText"))
+        assertFalse(raw.contains("transcript"))
+    }
+
 }
