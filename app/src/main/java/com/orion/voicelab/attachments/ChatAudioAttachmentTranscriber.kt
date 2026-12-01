@@ -21,6 +21,7 @@ object ChatAudioAttachmentTranscriber {
     const val MAX_BYTES = 8L * 1024L * 1024L
     const val MAX_DURATION_MS = 90_000L
     const val MAX_SAMPLES = TARGET_RATE * 90
+    private const val MAX_DECODED_SAMPLES = 4_320_000 // 18 MiB of Float PCM; supports 90 s at 48 kHz
     private const val TIMEOUT_US = 10_000L
 
     suspend fun transcribe(context: Context, uri: Uri, recognizer: SpeechRecognitionEngine): ChatAttachment =
@@ -149,9 +150,6 @@ object ChatAudioAttachmentTranscriber {
                             buffer.position(info.offset)
                             buffer.limit(info.offset + info.size)
                             appendMono(mono, buffer.slice(), channels, encoding)
-                            require(mono.size.toLong() * TARGET_RATE / sourceRate <= MAX_SAMPLES) {
-                                "El audio supera los 90 segundos permitidos."
-                            }
                         }
                         outputEnded = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                         codec.releaseOutputBuffer(index, false)
@@ -175,7 +173,10 @@ object ChatAudioAttachmentTranscriber {
             else -> error("Codificación PCM del dispositivo no compatible.")
         }
         val frameSize = width * channels
-        while (bytes.remaining() >= frameSize && target.size < MAX_SAMPLES * 6) {
+        while (bytes.remaining() >= frameSize) {
+            check(target.size < MAX_DECODED_SAMPLES) {
+                "El audio supera el límite seguro de memoria de decodificación. Prueba con un archivo de menor duración o frecuencia."
+            }
             var sum = 0f
             repeat(channels) {
                 sum += when (encoding) {
