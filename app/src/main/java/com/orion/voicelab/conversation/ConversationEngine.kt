@@ -818,7 +818,7 @@ class ConversationEngine internal constructor(
                 if (!callActive.get() ||
                     callSessionEpoch.get() != sessionEpoch ||
                     turnGeneration.get() != myGeneration ||
-                    llmResult.cancelled
+                    (llmResult.cancelled && !generationTimedOut.get())
                 ) {
                     reportTurnDiagnostic(
                         myGeneration,
