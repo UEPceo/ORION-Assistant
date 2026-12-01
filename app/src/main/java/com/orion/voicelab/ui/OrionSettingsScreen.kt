@@ -959,7 +959,12 @@ private fun BackupRestoreSection(context: android.content.Context) {
                                 kotlinx.coroutines.delay(1200)
                                 android.os.Process.killProcess(android.os.Process.myPid())
                             } else {
-                                status = "No se pudo restaurar: ${result.exceptionOrNull()?.message ?: "error desconocido"}"
+                                val failure = result.exceptionOrNull()
+                                status = "No se pudo restaurar: ${failure?.message ?: "error desconocido"}"
+                                if (failure is com.orion.voicelab.persistence.OrionRestoreRequiresRestartException) {
+                                    kotlinx.coroutines.delay(1800)
+                                    android.os.Process.killProcess(android.os.Process.myPid())
+                                }
                             }
                         }
                     }
