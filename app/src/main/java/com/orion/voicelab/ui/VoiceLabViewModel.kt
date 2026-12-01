@@ -603,11 +603,27 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             IDs únicos; dependencias existentes y sin ciclos. Cada paso debe tener criterio de finalización verificable.
             $availablePlanningContract
         """.trimIndent()
-        val generated = languageModel.generateReply(
-            systemPrompt = systemPrompt,
-            history = listOf(ChatMessage(ChatRole.USER, userText.take(2_000)))
-        ) { }
-        if (generated.cancelled || generated.text.isBlank()) return null
+        val timeoutMs = languageModel.generationTimeoutMs(userText).coerceIn(60_000L, 90_000L)
+        val generationFinished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val generationWatchdog = viewModelScope.launch(Dispatchers.IO) {
+            delay(timeoutMs)
+            if (generationFinished.compareAndSet(false, true)) {
+                languageModel.cancelGeneration()
+            }
+        }
+        val generated = try {
+            languageModel.generateReply(
+                systemPrompt = systemPrompt,
+                history = listOf(ChatMessage(ChatRole.USER, userText.take(2_000)))
+            ) { }
+        } finally {
+            generationFinished.set(true)
+            generationWatchdog.cancel()
+        }
+        if (generated.cancelled) {
+            return "No he podido terminar de estructurar el plan dentro del tiempo disponible. No se ha ejecutado ni guardado ninguna acción."
+        }
+        if (generated.text.isBlank()) return null
         val rawJson = generated.text.trim()
             .removePrefix("```json")
             .removePrefix("```")
