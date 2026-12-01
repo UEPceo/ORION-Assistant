@@ -81,6 +81,8 @@ data class VoiceLabUiState(
     val callDurationSeconds: Long = 0L,
     val conversationTurns: List<ConversationTurn> = emptyList(),
     val streamingAssistantText: String = "",
+    val isStandaloneChatGenerating: Boolean = false,
+    val standaloneChatStatus: String = "",
     val availableVoices: List<VoiceProfile> = emptyList(),
     val selectedVoiceId: String = "sharvard_f",
     val voiceDownloadingId: String? = null,
