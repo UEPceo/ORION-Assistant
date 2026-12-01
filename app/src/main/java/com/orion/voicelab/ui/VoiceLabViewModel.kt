@@ -122,6 +122,8 @@ import com.orion.voicelab.tasks.TaskRepository
 import com.orion.voicelab.tts.SherpaOnnxSpeechSynthesizer
 import com.orion.voicelab.tts.FishAudioSpeechSynthesizer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -332,25 +334,60 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         speechSynthesizer = speechSynthesizer,
         audioRoutingController = audioRoutingController,
         turnContextResolver = { userText, recentHistory ->
-            val masterFileContext = withContext(Dispatchers.IO) {
-                OrionMasterFile.PERMANENT_IDENTITY_CONTEXT + "\n\n" +
-                    OrionMasterFile.promptContext(appContext, userText)
-            }
-            val episodicEvidence = if (latestIdentity.memoryEnabled) {
-                withContext(Dispatchers.IO) {
-                    try {
-                        conversationRepository.retrieveHistoricalEpisodes(
-                            query = userText,
-                            excludedConversationId = activeConversationIdSnapshot,
-                            limit = 24
-                        )
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        emptyList()
+            // These independent retrievals previously ran serially. Start them together so
+            // database, knowledge and local-file latency overlap instead of accumulating.
+            latestTurnBrainContext = null
+            val (masterFileContext, episodicEvidence, turnBrainContext, selfKnowledgeContext) =
+                coroutineScope {
+                    val masterFile = async(Dispatchers.IO) {
+                        OrionMasterFile.PERMANENT_IDENTITY_CONTEXT + "\n\n" +
+                            OrionMasterFile.promptContext(appContext, userText)
                     }
+                    val episodes = async(Dispatchers.IO) {
+                        if (!latestIdentity.memoryEnabled) {
+                            emptyList()
+                        } else {
+                            try {
+                                conversationRepository.retrieveHistoricalEpisodes(
+                                    query = userText,
+                                    excludedConversationId = activeConversationIdSnapshot,
+                                    limit = 12
+                                )
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                        }
+                    }
+                    val brain = async(Dispatchers.IO) {
+                        try {
+                            brainRuntime.retrieve(userText)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                    val selfKnowledge = async(Dispatchers.IO) {
+                        OrionSelfKnowledgeAdvisor.compose(
+                            userQuery = userText,
+                            state = _uiState.value,
+                            diagnosticLog = if (OrionSelfKnowledgeAdvisor.shouldReadDiagnostics(userText)) {
+                                OrionCrashDiagnostics.readRecentDiagnostics(appContext)
+                            } else {
+                                ""
+                            },
+                            context = appContext
+                        )
+                    }
+                    QuadContextParts(
+                        masterFile.await(),
+                        episodes.await(),
+                        brain.await(),
+                        selfKnowledge.await()
+                    )
                 }
-            } else emptyList()
             val baseContext = ContextPromptBuilder.buildTurnContext(
                 identity = latestIdentity,
                 allMemories = latestMemories,
@@ -362,16 +399,6 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 activeTasks = latestTasks,
                 episodicEvidence = episodicEvidence
             )
-            latestTurnBrainContext = null
-            val turnBrainContext = withContext(Dispatchers.IO) {
-                try {
-                    brainRuntime.retrieve(userText)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
-                }
-            }
             val creativeSkill = CreativeSkillRouter.route(userText)
             val mediaStatus = when (creativeSkill) {
                 CreativeSkill.IMAGE_GENERATION -> configuredMediaRuntime().imageGenerationStatus()
@@ -385,16 +412,6 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                 skill = creativeSkill,
                 activeRole = latestSelectedCoworker?.roleTitle,
                 mediaStatus = mediaStatus
-            )
-            val selfKnowledgeContext = OrionSelfKnowledgeAdvisor.compose(
-                userQuery = userText,
-                state = _uiState.value,
-                diagnosticLog = if (OrionSelfKnowledgeAdvisor.shouldReadDiagnostics(userText)) {
-                    OrionCrashDiagnostics.readRecentDiagnostics(appContext)
-                } else {
-                    ""
-                },
-                context = appContext
             )
             val modelGuidance = ModelProfilePromptComposer.compose(
                 LanguageModelProfileCatalog.byId(languageModel.profileId) ?: LanguageModelProfileCatalog.profiles.first()
@@ -559,21 +576,31 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
 
     private suspend fun generatePlanProposalResponse(userText: String): String? {
         if (!languageModel.isLoaded()) return null
+        val availablePlanningContract = PlanningPromptComposer.compose(userText, connectorRuntime.registry)
         val systemPrompt = """
-            Eres el generador estructurado de planes de ORION. Tu única salida debe ser un objeto JSON válido, sin Markdown ni bloques de código.
-            Convierte la solicitud del usuario en un plan de consultas de SOLO LECTURA. No ejecutes nada y no inventes capacidades.
-            Máximo 8 pasos. Usa solo kind=CONNECTOR_READ y risk=LOW; requiresApproval=false.
-            Conectores y operaciones exactas disponibles:
-            - GMAIL: search_messages (requiere query), get_message (requiere message_id), read_latest_message (query opcional).
-            - GITHUB: list_repositories (limit opcional), get_issue (repository y number), list_commits (repository), list_workflow_runs (repository), list_files (repository; path opcional), list_issues (repository; state opcional).
-            - GOOGLE_MAPS: search_place (destination). Esta operación abre Maps cuando el usuario ejecute el plan.
-            - PESCAIA: search_public (query).
-            No propongas escrituras, envíos, llamadas, borrados, compras, navegación ni operaciones distintas de la lista.
+            Eres el planificador estructurado de ORION. Devuelve únicamente JSON válido, sin Markdown.
+            Diseña un plan útil, concreto y ejecutable para la petición. Máximo 8 pasos. No inventes datos,
+            fechas, herramientas, resultados ni permisos. Si no se puede resolver con las capacidades reales,
+            devuelve steps=[] y no finjas que has preparado trabajo ejecutable.
+            Tipos permitidos:
+            1) CONNECTOR_READ: solo operaciones de lectura registradas y disponibles. risk=LOW,
+               requiresApproval=false. Usa connectorId y connectorOperation exactos.
+            2) LOCAL_CREATE_TASK: crear una tarea local. risk=MEDIUM, requiresApproval=true.
+               connectorArguments: title obligatorio; description, notes, category y priority opcionales.
+            3) LOCAL_CREATE_NOTE: crear una nota local. risk=MEDIUM, requiresApproval=true.
+               connectorArguments: content obligatorio; title y category opcionales.
+            4) CONNECTOR_WRITE: únicamente operaciones explícitamente permitidas en el contrato de herramienta
+               y con aprobación contextual. No inventes operaciones de escritura.
+            Las escrituras locales nunca se ejecutan al generar este JSON: se guardan como propuesta pendiente
+            y deben ser revisadas y aprobadas por el usuario antes de aplicarse.
+            No incluyas recordatorios si no puedes proporcionar un reminderAtMs futuro exacto y explícito.
+            No envíes correos, publiques, llames, compres, borres ni modifiques servicios externos.
             No incluyas contraseñas, tokens, credenciales ni datos de autenticación.
-            Si la petición no se puede resolver con esas consultas, devuelve un JSON con steps vacío.
             Esquema:
-            {"goal":"objetivo breve","budget":{"maxSteps":8,"maxRetriesPerStep":1,"maxDurationMs":120000},"steps":[{"id":"s1","kind":"CONNECTOR_READ","title":"...","rationale":"...","risk":"LOW","dependsOn":[],"requiresApproval":false,"connectorId":"GITHUB","connectorOperation":"list_repositories","connectorArguments":{"limit":"5"}}]}
-            Los argumentos deben ser cadenas y estar completos usando solo datos de la solicitud; no uses variables ni supongas que un paso puede consumir automáticamente la salida de otro. IDs únicos. Las dependencias deben referirse a IDs existentes y no crear ciclos.
+            {"goal":"objetivo breve","budget":{"maxSteps":8,"maxRetriesPerStep":1,"maxDurationMs":120000},"steps":[{"id":"s1","kind":"LOCAL_CREATE_TASK","title":"Preparar agenda de reunión","rationale":"Convertir el siguiente paso acordado en una tarea revisable","risk":"MEDIUM","dependsOn":[],"requiresApproval":true,"connectorArguments":{"title":"Preparar agenda de reunión","description":"Definir objetivo, temas y decisiones pendientes"}}]}
+            Los argumentos deben ser cadenas. No uses variables salvo referencias de salida declaradas en dependsOn.
+            IDs únicos; dependencias existentes y sin ciclos. Cada paso debe tener criterio de finalización verificable.
+            $availablePlanningContract
         """.trimIndent()
         val generated = languageModel.generateReply(
             systemPrompt = systemPrompt,
@@ -589,7 +616,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             is PlanProposalParseResult.Valid -> {
                 try {
                     withContext(Dispatchers.IO) { planExecutionService.create(parsed.plan) }
-                    "He preparado y guardado un borrador de plan con ${parsed.plan.steps.size} consultas. No he ejecutado ninguna acción. Revísalo en Ajustes → Planes y ejecuciones guardadas; podrás autorizar su ejecución cuando las conexiones necesarias estén disponibles."
+                    "He preparado y guardado un plan con ${parsed.plan.steps.size} pasos revisables. No se ha ejecutado ninguna escritura. Revísalo en Ajustes → Planes y ejecuciones guardadas y aprueba únicamente los pasos que quieras aplicar."
                 } catch (error: Exception) {
                     "He podido estructurar el plan, pero no guardarlo: ${error.message ?: error::class.java.simpleName}. No se ha ejecutado nada."
                 }
