@@ -6,8 +6,8 @@ import com.orion.voicelab.data.ConversationTurn
 import com.orion.voicelab.data.TurnLatencyMetrics
 
 class SpeechSentenceChunker(
-    private val minClauseChars: Int = 36,
-    private val maxClauseChars: Int = 96
+    private val minClauseChars: Int = 24,
+    private val maxClauseChars: Int = 72
 ) {
     private val buffer = StringBuilder()
 
