@@ -97,5 +97,42 @@ class SelfImprovementEngineTest {
         assertEquals(SelfImprovementTaskDomain.OTHER, blank.domain)
         assertEquals(1.0, blank.confidence, 0.0001)
     }
+@Test fun benchmarkReportsAccuracyAndDomainPrecisionRecall() {
+        val examples = listOf(
+            TaskClassificationExample("Corrige este bug", SelfImprovementTaskDomain.CODING),
+            TaskClassificationExample("Planifica los pasos", SelfImprovementTaskDomain.PLANNING),
+            TaskClassificationExample("Investiga fuentes", SelfImprovementTaskDomain.KNOWLEDGE),
+            TaskClassificationExample("Explica por qué falla", SelfImprovementTaskDomain.REASONING),
+            TaskClassificationExample("Analiza el error", SelfImprovementTaskDomain.REASONING),
+            TaskClassificationExample("Compara dos alternativas", SelfImprovementTaskDomain.REASONING),
+            TaskClassificationExample("Audita riesgos", SelfImprovementTaskDomain.REASONING),
+            TaskClassificationExample("Corrige Kotlin", SelfImprovementTaskDomain.CODING),
+            TaskClassificationExample("Refactoriza el código", SelfImprovementTaskDomain.CODING),
+            TaskClassificationExample("Escribe un script", SelfImprovementTaskDomain.CODING),
+            TaskClassificationExample("Organiza la agenda", SelfImprovementTaskDomain.PLANNING),
+            TaskClassificationExample("Prioriza el roadmap", SelfImprovementTaskDomain.PLANNING),
+            TaskClassificationExample("Busca en la web", SelfImprovementTaskDomain.KNOWLEDGE),
+            TaskClassificationExample("Comprueba las fuentes", SelfImprovementTaskDomain.KNOWLEDGE),
+            TaskClassificationExample("Escucha el audio", SelfImprovementTaskDomain.VOICE),
+            TaskClassificationExample("Activa el micrófono", SelfImprovementTaskDomain.VOICE),
+            TaskClassificationExample("Adjunta el archivo", SelfImprovementTaskDomain.TOOL_USE),
+            TaskClassificationExample("Automatiza la tarea", SelfImprovementTaskDomain.TOOL_USE),
+            TaskClassificationExample("Transcribe audio", SelfImprovementTaskDomain.VOICE),
+            TaskClassificationExample("Abre el conector", SelfImprovementTaskDomain.TOOL_USE),
+            TaskClassificationExample("Escribe un poema", SelfImprovementTaskDomain.CREATIVE),
+            TaskClassificationExample("Redacta un texto creativo", SelfImprovementTaskDomain.CREATIVE),
+            TaskClassificationExample("Hola", SelfImprovementTaskDomain.CONVERSATION),
+            TaskClassificationExample("", SelfImprovementTaskDomain.OTHER)
+        )
+        val result = SelfImprovementClassifierBenchmark.evaluate(examples)
+        assertEquals(24, result.total)
+        assertTrue("Benchmark accuracy ${result.accuracy}", result.accuracy >= 0.90)
+        assertEquals(1.0, result.precisionByDomain.getValue(SelfImprovementTaskDomain.CODING), 0.0001)
+        assertEquals(1.0, result.recallByDomain.getValue(SelfImprovementTaskDomain.REASONING), 0.0001)
+    }
 
+@Test(expected = IllegalArgumentException::class)
+    fun benchmarkRejectsEmptyDataset() {
+        SelfImprovementClassifierBenchmark.evaluate(emptyList())
+    }
 }
