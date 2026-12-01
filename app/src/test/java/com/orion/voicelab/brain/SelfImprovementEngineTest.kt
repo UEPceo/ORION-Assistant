@@ -76,4 +76,26 @@ class SelfImprovementEngineTest {
         assertEquals(900L, bridged.averageLatencyMs)
     }
 
+    @Test fun classifierDetailedScoresMultiIntentAndConfidence() {
+        val result = SelfImprovementTaskClassifier.classifyDetailed("Investiga fuentes y analiza los riesgos de esta decisión")
+        assertEquals(SelfImprovementTaskDomain.REASONING, result.domain)
+        assertTrue(result.isMultiIntent)
+        assertTrue(result.matchedDomains.contains(SelfImprovementTaskDomain.REASONING))
+        assertTrue(result.confidence in 0.50..0.95)
+    }
+
+    @Test fun classifierConfidenceDropsForAmbiguousMultiDomainRequests() {
+        val result = SelfImprovementTaskClassifier.classifyDetailed("Investiga y analiza el problema")
+        assertTrue(result.isMultiIntent)
+        assertTrue(result.confidence < 0.80)
+    }
+
+    @Test fun classifierDistinguishesConversationFromBlankInput() {
+        val casual = SelfImprovementTaskClassifier.classifyDetailed("Hola, ¿qué tal?")
+        val blank = SelfImprovementTaskClassifier.classifyDetailed("  ")
+        assertEquals(SelfImprovementTaskDomain.CONVERSATION, casual.domain)
+        assertEquals(SelfImprovementTaskDomain.OTHER, blank.domain)
+        assertEquals(1.0, blank.confidence, 0.0001)
+    }
+
 }
