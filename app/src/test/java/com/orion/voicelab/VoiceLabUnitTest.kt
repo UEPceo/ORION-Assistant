@@ -714,11 +714,16 @@ class VoiceLabUnitTest {
     @Test
     fun `conversation engine handles load failures, single turn, barge-in interruption and session reset`() = runBlocking {
         // 1. Model load failure transitions cleanly to ERROR and notifies recorded errors
-        val badAsr = FakeSpeechRecognizer(loadFailure = IllegalStateException("Modelo ASR ausente"))
+        val badLlm = FakeLanguageModel()
+        val badTts = FakeSpeechSynthesizer()
+        val badAsr = FakeSpeechRecognizer(
+            loadFailure = IllegalStateException("Modelo ASR ausente"),
+            onLoad = { assertTrue("LLM must be admitted before ASR allocates native memory", badLlm.isLoaded()) }
+        )
         val badEngine = ConversationEngine(
             speechRecognizer = badAsr,
-            languageModel = FakeLanguageModel(),
-            speechSynthesizer = FakeSpeechSynthesizer(),
+            languageModel = badLlm,
+            speechSynthesizer = badTts,
             playbackEngine = FakeAudioOutputSink(),
             vadFactory = { FakeVad() },
             clockMs = { 100L },
@@ -746,6 +751,9 @@ class VoiceLabUnitTest {
         assertEquals(ConversationState.ERROR, badEngine.state.value)
         assertFalse(badEngine.isCallActive())
         assertTrue(errors.any { it.contains("Modelo ASR ausente") })
+        assertFalse("LLM must be unloaded after partial startup failure", badLlm.isLoaded())
+        assertFalse("TTS must not remain loaded after partial startup failure", badTts.isLoaded())
+        assertFalse("ASR must be unloaded after partial startup failure", badAsr.isLoaded())
         badEngine.shutdown()
 
         // 2. Full turn orchestration + duplicate frame protection + reset + barge-in interrupt
@@ -1583,7 +1591,8 @@ class VoiceLabUnitTest {
 
     private class FakeSpeechRecognizer(
         private val loadFailure: Exception? = null,
-        private val transcription: String = "Hola ORION"
+        private val transcription: String = "Hola ORION",
+        private val onLoad: (() -> Unit)? = null
     ) : SpeechRecognitionEngine {
         private var loaded = false
         val transcribeCalls = AtomicInteger(0)
@@ -1591,6 +1600,7 @@ class VoiceLabUnitTest {
         override fun isLoaded(): Boolean = loaded
 
         override suspend fun load(): Long {
+            onLoad?.invoke()
             loadFailure?.let { throw it }
             loaded = true
             return 15L
