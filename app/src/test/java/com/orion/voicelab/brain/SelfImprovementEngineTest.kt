@@ -66,4 +66,11 @@ class SelfImprovementEngineTest {
         assertEquals(900L, bridged.averageLatencyMs)
     }
 
+    @Test fun recognizesNaturalCausalRequestsAndKeepsChitchatUnclassified() {
+        assertEquals(SelfImprovementTaskDomain.REASONING, SelfImprovementTaskClassifier.classify("¿Por qué no funciona?"))
+        assertEquals(SelfImprovementTaskDomain.REASONING, SelfImprovementTaskClassifier.classify("Explícame el error y sus causas"))
+        assertEquals(SelfImprovementTaskDomain.CONVERSATION, SelfImprovementTaskClassifier.classify("Buenas, ¿qué tal?"))
+        assertEquals(SelfImprovementTaskDomain.CONVERSATION, SelfImprovementTaskClassifier.classify("Estoy hablando de la actualidad"))
+    }
+
 }
