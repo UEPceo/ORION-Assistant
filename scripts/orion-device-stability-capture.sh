@@ -43,7 +43,9 @@ cleanup() {
   adb logcat -d -v threadtime -s AndroidRuntime libc ActivityManager ActivityTaskManager > "$OUT/crash-snapshot.txt" 2>&1 || true
   echo "Capture complete: $OUT"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 for ((i=0; i<DURATION_MINUTES*2; i++)); do
   printf '\n[%s] sample %d\n' "$(date -u +%FT%TZ)" "$i" >> "$OUT/memory-samples.txt"
