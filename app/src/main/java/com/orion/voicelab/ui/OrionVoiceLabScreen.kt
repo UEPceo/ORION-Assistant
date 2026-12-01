@@ -564,13 +564,11 @@ fun OrionVoiceLabScreen(
                                 state = state,
                                 onCreateNewConversation = {
                                     viewModel.createNewConversation()
-                                    viewModel.openActiveCallScreen()
-                                    selectedTab = OrionTab.CALL
+                                    selectedTab = OrionTab.CHAT
                                 },
                                 onSelectConversation = { id ->
                                     viewModel.selectConversation(id)
-                                    viewModel.openActiveCallScreen()
-                                    selectedTab = OrionTab.CALL
+                                    selectedTab = OrionTab.CHAT
                                 },
                                 onDeleteConversation = viewModel::deleteConversation
                             )
