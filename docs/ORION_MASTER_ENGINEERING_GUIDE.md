@@ -602,3 +602,12 @@ Usar siempre etiquetas diferenciadas:
 - El circuito es supervisado: no actualiza pesos ni se auto-modifica. Métricas requieren volumen y comparación; no inferir causalidad del rating.
 - Integradas #153 búsqueda web, #155 adjuntos, #156 avatar modes, #157 reasoning, #176 startup rollback, #177 classifier, #186 feedback y #187 benchmark; #188 observación local. #190 pendiente.
 - Validación CI verde de cada merge; validación física en Galaxy SM-A176B sigue pendiente para inicio/llamada, memoria, audio, avatar, adjuntos y comportamiento sostenido.
+
+
+## 24. APK update signing continuity (01-12-2026)
+
+- The currently distributed CI debug APK from PR #127 (commit `615973c3`, run `46494034690`) was signed by the runner-generated debug key because the `ORION_DEBUG_KEYSTORE_BASE64` secret failed decoding. Workflow log confirms fallback.
+- The current CI APK from run `46602921380` was likewise generated with a runner key. Certificate SHA-1 fingerprints extracted from APKs differ: previous `f80953229b0b29abf202df22b6808621f680c8ab`; later `e778713623cc432f4bdb52cb28a4f07fcc005b16`. These fingerprints are not interchangeable for Android update installs.
+- Private key for the old ephemeral signature is not present in the repository or artifact and cannot be recovered from the APK. Same applicationId + different signer means Android rejects in-place install; uninstall/reinstall is required, which clears private app data. Current app manifest has `allowBackup=false` and no backup/export path. Do not instruct the user to uninstall until confirming data preservation needs.
+- A new stable PKCS12 key is generated outside the public repository for future builds. Configure all four repository secrets (base64 keystore, store password, alias, key password) and keep the keystore private; never commit it. The new key cannot retroactively match the old ephemeral certificate.
+- Release delivery is blocked on confirming the install/data-loss path. The current APK is technically installable, but it is not an in-place update signer for the previously distributed artifact.
