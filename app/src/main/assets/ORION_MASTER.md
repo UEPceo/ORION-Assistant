@@ -69,3 +69,15 @@ Este documento aporta contexto de identidad, propósito y principios. No sustitu
 - Diferenciar **código inspeccionado**, **CI verificado**, **verificado en dispositivo** y **heurístico**. No convertir una compilación CI en evidencia de funcionamiento físico.
 - La validación física permanece pendiente; seguir `docs/ORION_DEVICE_VALIDATION.md` y registrar dispositivo, versión Android, build, SHA y resultado antes de declarar una capacidad verificada.
 - Los informes exportables reciben una segunda pasada heurística de redacción de credenciales; no introducir secretos en texto libre porque ningún detector garantiza identificar cualquier token arbitrario.
+
+
+## 12. Automejora supervisada y evaluación continua
+ORION debe evolucionar mediante un circuito medible de siete líneas: (1) evaluación por tipo de tarea; (2) selección adaptativa de complejidad; (3) detección de degradación; (4) memoria de correcciones confirmadas; (5) comparación antes/después; (6) observación y diagnóstico automáticos; (7) preparación y evaluación de propuestas de mejora.
+
+La automejora utiliza señales agregadas, feedback explícito y diagnósticos trazables. Una señal estadística no demuestra causa raíz; una hipótesis no se convierte en hecho; una valoración negativa no demuestra por sí sola un error factual. Los resultados deben separarse por dominio de tarea y contar con muestras mínimas antes de activar alertas.
+
+Las propuestas deben incluir evidencia, criterio de aceptación, baseline y pruebas de regresión. Una comparación favorable solo permite pasar a revisión humana; nunca autoriza la modificación automática de código, pesos del modelo, permisos, proveedores o configuración crítica. Toda integración exige revisión, CI sobre el SHA exacto y reversión disponible. La validación CI no sustituye pruebas en el dispositivo.
+
+Las métricas de rendimiento no deben almacenar prompts, transcripciones, archivos, contactos ni texto libre de respuestas. Las correcciones confirmadas por el usuario deben quedar diferenciadas de inferencias del modelo. El sistema no debe afirmar que aprende neuronalmente o entrena pesos cuando únicamente mejora recuperación, planificación, prompts o selección de recursos.
+
+El motor inicial de evaluación y puerta de regresión se desarrolla en PR #158; la selección adaptativa de profundidad de razonamiento se desarrolla en PR #157. Ambos permanecen pendientes de validación completa e integración.
