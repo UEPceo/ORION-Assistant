@@ -185,6 +185,8 @@ private fun DiagnosticLine(
         style = MaterialTheme.typography.bodySmall,
         color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
     )
+}
+
 @Composable
 private fun SelfImprovementMetricsCard() {
     val context = LocalContext.current
@@ -251,6 +253,4 @@ private fun SelfImprovementMetricsCard() {
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } }
         )
     }
-}
-
 }
