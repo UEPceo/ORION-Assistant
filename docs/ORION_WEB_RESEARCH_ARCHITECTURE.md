@@ -85,9 +85,14 @@ F. Añadir defensas SSRF, prompt injection, límites, caché y cancelación.
 G. Ejecutar suite de pruebas, CI y validación física en SM-A176B.
 H. Solo después declarar búsqueda web operativa.
 
-## Estado de implementación
+## Estado de implementación en ORION 0.8.5
 
-- Permiso Android INTERNET: presente; no prueba de búsqueda funcional.
-- Diseño RAG y evidencia/procedencia: documentado en ORION_BRAIN_ARCHITECTURE.md.
-- Búsqueda web automática y recuperación de páginas: pendiente de verificar e integrar como capacidad end-to-end.
-- Proveedor web operativo en el Samsung SM-A176B: no confirmado.
+- Permiso Android INTERNET: presente.
+- Proveedor de descubrimiento: DuckDuckGo HTML, sin clave API; implementación existente en DuckDuckGoKnowledgeSource.
+- Lectura de páginas: SafeWebPageReader con HTTPS, comprobación de direcciones públicas, fijación de IP, redirecciones limitadas, límites de bytes/tiempo y extracción sin ejecutar JavaScript.
+- Integración con el cerebro: OrionBrainRuntime registra DuckDuckGoKnowledgeSource y VoiceLabViewModel recupera evidencia antes de generar la respuesta.
+- Activación automática: implementada en WebSearchIntentPolicy para preguntas, explicaciones y solicitudes de datos recientes; se mantienen excluidas las consultas de memoria personal/local.
+- Clasificación: lista conservadora de fuentes oficiales, técnicas, revisadas por pares y secundarias reputadas.
+- Citas: BrainPromptComposer incorpora URL, editor, título y metadatos al contexto y exige referencias [n] en la respuesta.
+- Pendiente de validar: ejecución real de la búsqueda en red desde Android, cambios de HTML/captcha del proveedor, calidad de resultados, latencia, pruebas de seguridad completas y presentación visual de enlaces en la interfaz del chat.
+- Proveedor web operativo en el Samsung SM-A176B: no confirmado hasta realizar prueba física end-to-end.
