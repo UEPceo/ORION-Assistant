@@ -99,6 +99,14 @@ class BrainCoreTest {
     }
 
     @Test
+    fun trustedSecondaryAndPeerReviewedPublishersAreClassified() {
+        assertEquals(EvidenceAuthority.REPUTABLE_SECONDARY, WebAuthorityClassifier.classify("www.bbc.com"))
+        assertEquals(EvidenceAuthority.REPUTABLE_SECONDARY, WebAuthorityClassifier.classify("reuters.com"))
+        assertEquals(EvidenceAuthority.PEER_REVIEWED, WebAuthorityClassifier.classify("pubmed.ncbi.nlm.nih.gov"))
+        assertEquals(EvidenceAuthority.UNKNOWN, WebAuthorityClassifier.classify("example.org"))
+    }
+
+    @Test
     fun unknownSearchSnippetsCannotVerifyGeneralClaims() {
         val snippets = listOf("a", "b").map { host ->
             KnowledgeEvidence(
