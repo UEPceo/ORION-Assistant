@@ -15,7 +15,10 @@ class SelfImprovementReviewComposerTest {
     @Test fun packetCombinesAggregateSignalsAndReviewGate() {
         val baseline = snapshot(1, true, 1_000)
         val current = snapshot(100, false, 1_500)
-        val feedback = UsageFeedbackSnapshot(12, 4, 8, 1.0 / 3.0, 1_500)
+        val feedback = UsageFeedbackSnapshot(
+            12, 4, 8, 1.0 / 3.0, 1_500,
+            domainFeedback = mapOf(SelfImprovementTaskDomain.REASONING to DomainFeedbackAggregate(6, 2, 4, 1_400))
+        )
         val findings = listOf(
             DiagnosticFinding("OR-1", "LLM", "LLM: timeout #1", "event1", ImprovementPriority.MEDIUM, true),
             DiagnosticFinding("OR-2", "LLM", "LLM: timeout #2", "event2", ImprovementPriority.MEDIUM, true)
@@ -24,6 +27,8 @@ class SelfImprovementReviewComposerTest {
         assertEquals(1, packet.degradationSignals.size)
         assertFalse(packet.candidateComparison!!.acceptedForReview)
         assertEquals(12, packet.feedback!!.sampleCount)
+        assertEquals(1, packet.feedbackByDomain.size)
+        assertEquals(2, packet.feedbackByDomain.getValue(SelfImprovementTaskDomain.REASONING).helpfulCount)
         assertEquals(1, packet.hypotheses.size)
         assertEquals(2, packet.diagnosticFindings.size)
     }
