@@ -489,8 +489,9 @@ class ConversationEngine internal constructor(
             try {
                 startupMutex.withLock {
                     if (!languageModel.isLoaded()) languageModel.load()
+                    notifyModelLoadStates()
                 }
-                if (turnGeneration.get() != myGeneration || callActive.get()) return@launch
+                if (turnGeneration.get() != myGeneration || callActive.get() || callRequested.get()) return@launch
 
                 val userTurn = session.addUserMessage(clean, audioMs = 0L, decodeMs = 0L)
                 callbacks?.onTurnsUpdated(session.turnsSnapshot())
