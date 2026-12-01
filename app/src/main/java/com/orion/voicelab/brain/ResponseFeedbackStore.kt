@@ -26,7 +26,16 @@ data class ResponseFeedbackEntry(
     val domain: SelfImprovementTaskDomain? = null
 )
 
-data class DomainFeedbackAggregate(\n    val sampleCount: Int,\n    val helpfulCount: Int,\n    val unhelpfulCount: Int,\n    val averageResponseDurationMs: Long\n) {\n    val helpfulRate: Double get() = if (sampleCount == 0) 0.0 else helpfulCount.toDouble() / sampleCount\n}\n\ndata class UsageFeedbackSnapshot(
+data class DomainFeedbackAggregate(
+    val sampleCount: Int,
+    val helpfulCount: Int,
+    val unhelpfulCount: Int,
+    val averageResponseDurationMs: Long
+) {
+    val helpfulRate: Double get() = if (sampleCount == 0) 0.0 else helpfulCount.toDouble() / sampleCount
+}
+
+data class UsageFeedbackSnapshot(
     val sampleCount: Int,
     val helpfulCount: Int,
     val unhelpfulCount: Int,
