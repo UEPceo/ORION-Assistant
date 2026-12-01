@@ -1127,13 +1127,8 @@ class ConversationEngine internal constructor(
     }
 
     fun shutdown() {
-        endCall(unloadModels = false)
-        scope.launch {
-            startupMutex.withLock {
-                releaseLoadedModelsInternal()
-            }
-            scope.cancel()
-        }
+        endCall(unloadModels = true)
+        scope.cancel()
     }
 
     private fun isSessionValid(sessionEpoch: Long): Boolean =
