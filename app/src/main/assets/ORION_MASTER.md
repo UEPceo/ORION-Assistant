@@ -89,10 +89,11 @@ Las propuestas deben incluir evidencia, criterio de aceptación, baseline y prue
 
 Las métricas no deben almacenar prompts, transcripciones, archivos, contactos ni texto libre. Correcciones confirmadas por el usuario se distinguen de inferencias del modelo. No afirmar aprendizaje neuronal cuando únicamente mejora recuperación, planificación, prompts o selección de recursos.
 
-Estado: PR #158 está siendo rebasado sobre main tras las fusiones #156 y #157. El motor y sus tests son una base, no la integración completa con turnos reales, UI ni benchmarks end-to-end.
+Estado: PR #159 (motor de evaluación) y PR #170 (clasificador + puente de feedback) están fusionados. La integración con turnos reales, benchmarks representativos y UI de métricas sigue en desarrollo; el circuito todavía no es autónomo.
 
 ### 13.1 Evaluación por dominios y feedback explícito
-- PR #165 incorpora un clasificador local de intención por dominios y un bridge de feedback explícito agregado. No almacena el texto de la petición.
-- La heurística es aproximada y no debe usarse como único fundamento de una decisión. Casos multi-intención y ambigüedad requieren corpus de evaluación y precisión/recall.
-- La clasificación causal y benchmark offline se están desarrollando en PR #167 y #168; la atribución persistente de feedback a dominio en PR #169.
+- PR #170 incorpora el clasificador local y el bridge de feedback agregado. No almacena el texto de la petición.
+- PR #177 propone una clasificación detallada con dominios coincidentes, indicador multi-intención y confianza heurística; la confianza se limita para entradas ambiguas y no está calibrada.
+- PR #171–#175 cubren paquetes de revisión, refinamiento de clasificación, benchmark offline, agregación por dominio y UI de valoración; están en validación, algunos checks han fallado y deben estabilizarse antes de integrar.
+- El benchmark offline es pequeño y no representativo. Casos multi-intención requieren corpus más amplio y medición de precisión/recall.
 - El feedback es evidencia de experiencia del usuario, no verificación factual automática. No inferir causalidad del rating.
