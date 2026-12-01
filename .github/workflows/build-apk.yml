@@ -133,7 +133,7 @@ jobs:
 
       - name: Upload debug APK
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.signing.outputs.artifact_name }}
           path: app/build/outputs/apk/debug/*.apk
@@ -142,7 +142,7 @@ jobs:
 
       - name: Upload build log after failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ORION-build-diagnostics
           path: build.log

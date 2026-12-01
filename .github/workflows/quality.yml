@@ -70,7 +70,7 @@ jobs:
           exit 1
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ORION-test-reports
           path: |
@@ -137,7 +137,7 @@ jobs:
           grep -Eq 'lib/arm64-v8a/[^ ]+\.so' release-apk-contents.txt
           grep -Eq 'lib/x86_64/[^ ]+\.so' release-apk-contents.txt
       - name: Upload minified release smoke artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ORION-release-minified-smoke
           path: |
