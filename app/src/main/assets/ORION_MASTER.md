@@ -69,3 +69,12 @@ Este documento aporta contexto de identidad, propósito y principios. No sustitu
 - Diferenciar **código inspeccionado**, **CI verificado**, **verificado en dispositivo** y **heurístico**. No convertir una compilación CI en evidencia de funcionamiento físico.
 - La validación física permanece pendiente; seguir `docs/ORION_DEVICE_VALIDATION.md` y registrar dispositivo, versión Android, build, SHA y resultado antes de declarar una capacidad verificada.
 - Los informes exportables reciben una segunda pasada heurística de redacción de credenciales; no introducir secretos en texto libre porque ningún detector garantiza identificar cualquier token arbitrario.
+
+
+## 12. Razonamiento adaptativo y comprensión de intención
+- El compositor de razonamiento selecciona tres niveles deterministas: STANDARD, ANALYTICAL y DEEP. La selección se realiza localmente, sin cargar otro modelo ni reservar memoria de inferencia adicional.
+- La detección normaliza acentos y puntuación para reconocer peticiones en español natural, incluidas preguntas causales, explicaciones, errores, comparaciones, decisiones y restricciones, aunque no estén formuladas como órdenes explícitas.
+- El nivel DEEP añade descomposición del problema, análisis causal cuando procede, comprobación adversarial, casos límite y revisión de modos de fallo. No debe aplicarse a saludos ni tareas simples.
+- La salida debe contener conclusiones, evidencias, supuestos, alternativas e incertidumbre; no debe revelar una cadena de pensamiento privada.
+- La heurística es una primera capa de enrutamiento, no una medición real de inteligencia ni un entrenamiento neuronal. Su calidad debe evaluarse con ejemplos de regresión y pruebas de uso real.
+- Estado de implementación: PR #157 abierto y pendiente de CI/revisión. No declarar esta mejora integrada en una versión distribuida hasta su validación y fusión.
