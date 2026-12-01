@@ -270,8 +270,8 @@ class TelephonyAndRoomRobolectricTest {
                 setColumnNames(cols.toList())
                 setResults(
                     arrayOf(
-                        arrayOf(101L, "María López", "+34 600 11 22 33", ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE, null, 1),
-                        arrayOf(102L, "Ángel Pérez", "611-222-333", ContactsContract.CommonDataKinds.Phone.TYPE_WORK, null, 0)
+                        arrayOf<Any?>(101L, "María López", "+34 600 11 22 33", ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE, null, 1),
+                        arrayOf<Any?>(102L, "Ángel Pérez", "611-222-333", ContactsContract.CommonDataKinds.Phone.TYPE_WORK, null, 0)
                     )
                 )
             }
@@ -292,7 +292,7 @@ class TelephonyAndRoomRobolectricTest {
             )
             setResults(
                 arrayOf(
-                    arrayOf(202L, "Lucía Gómez", "+34 655 44 33 22", ContactsContract.CommonDataKinds.Phone.TYPE_HOME, null)
+                    arrayOf<Any?>(202L, "Lucía Gómez", "+34 655 44 33 22", ContactsContract.CommonDataKinds.Phone.TYPE_HOME, null)
                 )
             )
         }
