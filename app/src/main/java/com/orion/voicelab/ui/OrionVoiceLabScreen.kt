@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import com.orion.voicelab.attachments.ChatAttachmentReader
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.ContactsContract
@@ -135,7 +137,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orion.voicelab.R
 import com.orion.voicelab.attachments.ChatAttachment
-import com.orion.voicelab.attachments.ChatAttachmentReader
 import com.orion.voicelab.data.ConversationState
 import com.orion.voicelab.data.DeviceMetrics
 import com.orion.voicelab.data.ListeningState
@@ -146,9 +147,7 @@ import com.orion.voicelab.data.TaskItem
 import com.orion.voicelab.data.TranscriptEntry
 import com.orion.voicelab.data.VoiceLabUiState
 import com.orion.voicelab.ui.theme.OrionNavyGlow
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.sin
@@ -458,7 +457,8 @@ fun OrionVoiceLabScreen(
                                     onResolveTaskTemporalChoice = viewModel::resolveTemporalChoice,
                                     onDismissTaskPrompt = viewModel::dismissPendingTaskPrompt,
                                     onCopyReport = onCopyReportClicked,
-                                    onSendTextMessage = viewModel::sendTextMessage
+                                    onSendTextMessage = viewModel::sendTextMessage,
+                                    onReadChatAttachment = viewModel::readChatAttachment
                                 )
                             } else {
                                 ContactsAgendaScreen(
@@ -797,7 +797,8 @@ private fun VirtualCallScreen(
     onResolveTaskTemporalChoice: (Int) -> Unit,
     onDismissTaskPrompt: () -> Unit,
     onCopyReport: () -> Unit,
-    onSendTextMessage: (String) -> Boolean
+    onSendTextMessage: (String) -> Boolean,
+    onReadChatAttachment: suspend (Uri) -> ChatAttachment
 ) {
     val listState = rememberLazyListState()
     LaunchedEffect(
@@ -935,6 +936,7 @@ private fun VirtualCallScreen(
                 ConversationChatComposer(
                     state = state,
                     onSendTextMessage = onSendTextMessage,
+                    onReadChatAttachment = onReadChatAttachment,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1053,6 +1055,7 @@ private fun VirtualCallScreen(
             ConversationChatComposer(
                 state = state,
                 onSendTextMessage = onSendTextMessage,
+                onReadChatAttachment = onReadChatAttachment,
                 modifier = Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 12.dp, vertical = 4.dp)
             )
 
@@ -1082,6 +1085,7 @@ private fun VirtualCallScreen(
 private fun ConversationChatComposer(
     state: VoiceLabUiState,
     onSendTextMessage: (String) -> Boolean,
+    onReadChatAttachment: suspend (Uri) -> ChatAttachment,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -1097,19 +1101,16 @@ private fun ConversationChatComposer(
             scope.launch {
                 readingAttachments = true
                 attachmentError = null
-                val (result, errors) = withContext(Dispatchers.IO) {
-                    val failures = mutableListOf<String>()
-                    val prepared = selectedUris.take(4).mapNotNull { uri ->
-                        runCatching { ChatAttachmentReader.read(context, uri) }
-                            .onFailure { error ->
-                                failures += error.message ?: "No se pudo leer un archivo."
-                            }
-                            .getOrNull()
-                    }
-                    prepared to failures
+                val failures = mutableListOf<String>()
+                val result = selectedUris.take(4).mapNotNull { uri ->
+                    runCatching { onReadChatAttachment(uri) }
+                        .onFailure { error ->
+                            failures += error.message ?: "No se pudo leer un archivo."
+                        }
+                        .getOrNull()
                 }
                 attachments = (attachments + result).take(4)
-                attachmentError = errors.firstOrNull()
+                attachmentError = failures.firstOrNull()
                 readingAttachments = false
             }
         }

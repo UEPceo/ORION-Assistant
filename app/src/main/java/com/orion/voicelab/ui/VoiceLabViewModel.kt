@@ -7,6 +7,9 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.orion.voicelab.OrionCrashDiagnostics
+import com.orion.voicelab.attachments.ChatAttachment
+import com.orion.voicelab.attachments.ChatAttachmentReader
+import com.orion.voicelab.attachments.ChatAudioAttachmentTranscriber
 import com.orion.voicelab.asr.MoonshineSpeechRecognitionEngine
 import com.orion.voicelab.audio.AudioRoutingController
 import com.orion.voicelab.conversation.ConversationEngine
@@ -1562,6 +1565,30 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         audioRoutingController.setSpeakerEnabled(nextEnabled)
         settingsPreferences.edit().putBoolean("speaker_enabled", nextEnabled).apply()
         _uiState.update { it.copy(isSpeakerEnabled = nextEnabled) }
+    }
+
+    suspend fun readChatAttachment(uri: Uri): ChatAttachment {
+        val mime = appContext.contentResolver.getType(uri)?.lowercase().orEmpty()
+        val name = appContext.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index).orEmpty() else ""
+            } else ""
+        }.orEmpty()
+        val extension = name.substringAfterLast('.', "").lowercase()
+        val isAudio = mime.startsWith("audio/") ||
+            extension in setOf("mp3", "wav", "m4a", "aac", "ogg", "flac", "amr", "3gp")
+        return if (isAudio) {
+            ChatAudioAttachmentTranscriber.transcribe(appContext, uri, speechRecognizer)
+        } else {
+            withContext(Dispatchers.IO) { ChatAttachmentReader.read(appContext, uri) }
+        }
     }
 
     fun sendTextMessage(text: String): Boolean {
