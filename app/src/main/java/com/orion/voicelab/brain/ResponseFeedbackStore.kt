@@ -42,7 +42,8 @@ data class UsageFeedbackSnapshot(
     val helpfulRate: Double,
     val averageResponseDurationMs: Long,
     val reasonCounts: Map<ResponseFeedbackReason, Int> = emptyMap(),
-    val domainCounts: Map<SelfImprovementTaskDomain, Int> = emptyMap()
+    val domainCounts: Map<SelfImprovementTaskDomain, Int> = emptyMap(),
+    val domainFeedback: Map<SelfImprovementTaskDomain, DomainFeedbackAggregate> = emptyMap()
 ) {
     val hasEnoughFeedback: Boolean get() = sampleCount >= MINIMUM_SAMPLE_COUNT
 
@@ -121,7 +122,16 @@ object ResponseFeedbackStore {
             averageResponseDurationMs = if (durationSamples.isEmpty()) 0L
                 else durationSamples.map { it.responseDurationMs }.average().toLong(),
             reasonCounts = recent.mapNotNull { it.reason }.groupingBy { it }.eachCount(),
-            domainCounts = recent.mapNotNull { it.domain }.groupingBy { it }.eachCount()
+            domainCounts = recent.mapNotNull { it.domain }.groupingBy { it }.eachCount(),
+            domainFeedback = recent.filter { it.domain != null }.groupBy { it.domain!! }.mapValues { (_, rows) ->
+                val durationRows = rows.filter { it.responseDurationMs > 0L }
+                DomainFeedbackAggregate(
+                    sampleCount = rows.size,
+                    helpfulCount = rows.count { it.helpful },
+                    unhelpfulCount = rows.count { !it.helpful },
+                    averageResponseDurationMs = if (durationRows.isEmpty()) 0L else durationRows.map { it.responseDurationMs }.average().toLong()
+                )
+            }
         )
     }
 
