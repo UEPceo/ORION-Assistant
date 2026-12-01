@@ -100,6 +100,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -146,6 +147,10 @@ import com.orion.voicelab.data.PhoneContactEntry
 import com.orion.voicelab.data.TaskItem
 import com.orion.voicelab.data.TranscriptEntry
 import com.orion.voicelab.data.VoiceLabUiState
+import com.orion.voicelab.avatar.AlexAvatarAssets
+import com.orion.voicelab.avatar.AlexAvatarMode
+import com.orion.voicelab.avatar.AlexVisualPreference
+import com.orion.voicelab.avatar.AlexVisualSettings
 import com.orion.voicelab.ui.theme.OrionNavyGlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -1517,6 +1522,73 @@ fun OrionPresenceStage(
                     textAlign = TextAlign.Center
                 )
             }
+        }
+        AlexAvatarModeCard()
+    }
+}
+
+@Composable
+private fun AlexAvatarModeCard() {
+    val context = LocalContext.current
+    var selected by rememberSaveable { mutableStateOf(AlexAvatarAssets.selectedMode(context)) }
+    val assetStatus = remember { AlexAvatarAssets.status(context) }
+    var visualPreference by rememberSaveable { mutableStateOf(AlexVisualSettings.getPreference(context)) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Alex · Apariencia", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = selected == AlexAvatarMode.TWO_D, onClick = {
+                    selected = AlexAvatarMode.TWO_D
+                    AlexAvatarAssets.setMode(context, selected)
+                }, label = { Text("2D · Ligero") })
+                FilterChip(selected = selected == AlexAvatarMode.THREE_D, onClick = {
+                    selected = AlexAvatarMode.THREE_D
+                    AlexAvatarAssets.setMode(context, selected)
+                }, label = { Text("3D · Modelo") })
+            }
+            Text(text = when (selected) {
+                AlexAvatarMode.TWO_D -> "2D seleccionado. El avatar animado de Alex se conectará a esta vista cuando se incorpore el recurso visual."
+                AlexAvatarMode.THREE_D -> if (assetStatus.installed) "Modelo 3D guardado (" + (assetStatus.sizeBytes / (1024 * 1024)) + " MB). Renderizador pendiente de integración."
+                    else "3D seleccionado. La descarga única se habilitará al incorporar la URL verificada del modelo GLB de Alex."
+            }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Calidad visual · Rendimiento", style = MaterialTheme.typography.titleSmall)
+            Slider(
+                value = when (visualPreference) {
+                    AlexVisualPreference.PERFORMANCE -> 0f
+                    AlexVisualPreference.BALANCED -> 0.5f
+                    AlexVisualPreference.QUALITY -> 1f
+                },
+                onValueChange = { value ->
+                    visualPreference = when {
+                        value < 0.25f -> AlexVisualPreference.PERFORMANCE
+                        value > 0.75f -> AlexVisualPreference.QUALITY
+                        else -> AlexVisualPreference.BALANCED
+                    }
+                    AlexVisualSettings.setPreference(context, visualPreference)
+                },
+                valueRange = 0f..1f,
+                steps = 1
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Rendimiento", style = MaterialTheme.typography.labelSmall)
+                Text("Equilibrado", style = MaterialTheme.typography.labelSmall)
+                Text("Calidad", style = MaterialTheme.typography.labelSmall)
+            }
+            val profile = AlexVisualSettings.renderProfile(visualPreference)
+            Text(
+                text = when (visualPreference) {
+                    AlexVisualPreference.PERFORMANCE -> "Prioriza fluidez: " + profile.targetFps + " FPS objetivo, resolución reducida y sin sombras."
+                    AlexVisualPreference.BALANCED -> "Uso recomendado: " + profile.targetFps + " FPS objetivo y carga gráfica moderada."
+                    AlexVisualPreference.QUALITY -> "Prioriza detalle: hasta " + profile.targetFps + " FPS, resolución completa y sombras. Puede aumentar consumo y temperatura."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
         }
     }
 }
