@@ -225,15 +225,18 @@ class ConversationEngine internal constructor(
         startJob = scope.launch {
             var routingStarted = false
             try {
+                // Admit the largest native allocation first, while Android's available-RAM
+                // snapshot is not yet reduced by ASR/TTS residency. The LLM policy already
+                // reserves headroom for the rest of the app and the audio stack.
+                val llmLoadMs = languageModel.load()
+                notifyModelLoadStates()
+                if (!isSessionValid(sessionEpoch)) return@launch
+
                 val asrLoadMs = speechRecognizer.load()
                 notifyModelLoadStates()
                 if (!isSessionValid(sessionEpoch)) return@launch
 
                 val ttsLoadMs = speechSynthesizer.load()
-                notifyModelLoadStates()
-                if (!isSessionValid(sessionEpoch)) return@launch
-
-                val llmLoadMs = languageModel.load()
                 notifyModelLoadStates()
                 if (!isSessionValid(sessionEpoch)) return@launch
 
@@ -396,6 +399,9 @@ class ConversationEngine internal constructor(
                     }
                     if (stillCurrent) {
                         if (routingStarted) audioRoutingController?.stopCallRouting()
+                        // Startup is atomic from the user's perspective: do not leave
+                        // native models resident after microphone initialization fails.
+                        releaseLoadedModels()
                         val msg = "No se pudo iniciar la captura de micrófono."
                         callbacks?.onErrorRecorded(msg)
                         updateState(ConversationState.ERROR, msg)
@@ -430,6 +436,10 @@ class ConversationEngine internal constructor(
                 }
                 if (stillCurrent) {
                     if (routingStarted) audioRoutingController?.stopCallRouting()
+                    // A failure after one or more successful loads must roll back every
+                    // partially initialized native engine. Otherwise the next attempt
+                    // inherits the previous attempt's RAM footprint.
+                    releaseLoadedModels()
                 }
                 notifyModelLoadStates()
                 val msg = "No se pudo iniciar la llamada: ${e.message ?: "error desconocido"}"
