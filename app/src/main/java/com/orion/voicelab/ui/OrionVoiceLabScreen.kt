@@ -781,7 +781,6 @@ private fun TabSegmentButton(
 
 @Composable
 private fun VirtualCallScreen(
-    val context = LocalContext.current
     state: VoiceLabUiState,
     audioLevelFlow: StateFlow<Float>,
     playbackAudioLevelFlow: StateFlow<Float>,
@@ -810,6 +809,7 @@ private fun VirtualCallScreen(
     onSendTextMessage: (String) -> Boolean,
     onReadChatAttachment: suspend (Uri) -> ChatAttachment
 ) {
+    val context = LocalContext.current
     val listState = rememberLazyListState()
     LaunchedEffect(
         state.conversationTurns.size,
