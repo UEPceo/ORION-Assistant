@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -139,6 +140,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orion.voicelab.R
 import com.orion.voicelab.attachments.ChatAttachment
 import com.orion.voicelab.data.ConversationState
+import com.orion.voicelab.brain.ResponseFeedbackStore
+import com.orion.voicelab.brain.SelfImprovementTaskClassifier
+import com.orion.voicelab.brain.SelfImprovementTaskDomain
 import com.orion.voicelab.data.DeviceMetrics
 import com.orion.voicelab.data.ListeningState
 import com.orion.voicelab.data.MemoryCategory
@@ -805,6 +809,7 @@ private fun VirtualCallScreen(
     onSendTextMessage: (String) -> Boolean,
     onReadChatAttachment: suspend (Uri) -> ChatAttachment
 ) {
+    val context = LocalContext.current
     val listState = rememberLazyListState()
     LaunchedEffect(
         state.conversationTurns.size,
@@ -922,10 +927,27 @@ private fun VirtualCallScreen(
                             EmptyCallHintCard(modelsReady = state.areAllConversationalModelsReady)
                         }
                     } else {
-                        items(items = state.conversationTurns, key = { it.id }) { turn ->
+                        itemsIndexed(items = state.conversationTurns, key = { _, turn -> turn.id }) { index, turn ->
+                            val previousUserText = state.conversationTurns.take(index)
+                                .lastOrNull { it.role == com.orion.voicelab.data.ChatRole.USER }?.text
+                            val taskDomain = previousUserText?.let(SelfImprovementTaskClassifier::classify)
+                                ?: SelfImprovementTaskDomain.OTHER
+                            val existingFeedback = if (turn.role == com.orion.voicelab.data.ChatRole.ASSISTANT) {
+                                ResponseFeedbackStore.feedbackFor(context, turn.id.toString())
+                            } else null
                             OrionConversationTurnCard(
                                 turn = turn,
-                                assistantName = assistantDisplayName
+                                assistantName = assistantDisplayName,
+                                feedbackValue = existingFeedback,
+                                onFeedback = if (turn.role == com.orion.voicelab.data.ChatRole.ASSISTANT) { helpful ->
+                                    ResponseFeedbackStore.record(
+                                        context = context,
+                                        turnId = turn.id.toString(),
+                                        helpful = helpful,
+                                        responseDurationMs = turn.latency?.responseDurationMs ?: 0L,
+                                        domain = taskDomain
+                                    )
+                                } else null
                             )
                         }
                         if (state.streamingAssistantText.isNotBlank()) {
@@ -1006,12 +1028,29 @@ private fun VirtualCallScreen(
                         EmptyCallHintCard(modelsReady = state.areAllConversationalModelsReady)
                     }
                 } else {
-                    items(items = state.conversationTurns, key = { it.id }) { turn ->
-                        OrionConversationTurnCard(
-                            turn = turn,
-                            assistantName = assistantDisplayName
-                        )
-                    }
+                    itemsIndexed(items = state.conversationTurns, key = { _, turn -> turn.id }) { index, turn ->
+                            val previousUserText = state.conversationTurns.take(index)
+                                .lastOrNull { it.role == com.orion.voicelab.data.ChatRole.USER }?.text
+                            val taskDomain = previousUserText?.let(SelfImprovementTaskClassifier::classify)
+                                ?: SelfImprovementTaskDomain.OTHER
+                            val existingFeedback = if (turn.role == com.orion.voicelab.data.ChatRole.ASSISTANT) {
+                                ResponseFeedbackStore.feedbackFor(context, turn.id.toString())
+                            } else null
+                            OrionConversationTurnCard(
+                                turn = turn,
+                                assistantName = assistantDisplayName,
+                                feedbackValue = existingFeedback,
+                                onFeedback = if (turn.role == com.orion.voicelab.data.ChatRole.ASSISTANT) { helpful ->
+                                    ResponseFeedbackStore.record(
+                                        context = context,
+                                        turnId = turn.id.toString(),
+                                        helpful = helpful,
+                                        responseDurationMs = turn.latency?.responseDurationMs ?: 0L,
+                                        domain = taskDomain
+                                    )
+                                } else null
+                            )
+                        }
                     if (state.streamingAssistantText.isNotBlank()) {
                         item(key = "streaming_reply") {
                             OrionStreamingReplyCard(
