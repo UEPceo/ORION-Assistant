@@ -337,8 +337,7 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
             // These independent retrievals previously ran serially. Start them together so
             // database, knowledge and local-file latency overlap instead of accumulating.
             latestTurnBrainContext = null
-            val (masterFileContext, episodicEvidence, turnBrainContext, selfKnowledgeContext) =
-                coroutineScope {
+            val contextParts = coroutineScope {
                     val masterFile = async(Dispatchers.IO) {
                         OrionMasterFile.PERMANENT_IDENTITY_CONTEXT + "\n\n" +
                             OrionMasterFile.promptContext(appContext, userText)
@@ -381,13 +380,15 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
                             context = appContext
                         )
                     }
-                    QuadContextParts(
-                        masterFile.await(),
-                        episodes.await(),
-                        brain.await(),
-                        selfKnowledge.await()
+                    Pair(
+                        Pair(masterFile.await(), episodes.await()),
+                        Pair(brain.await(), selfKnowledge.await())
                     )
                 }
+            val masterFileContext = contextParts.first.first
+            val episodicEvidence = contextParts.first.second
+            val turnBrainContext = contextParts.second.first
+            val selfKnowledgeContext = contextParts.second.second
             val baseContext = ContextPromptBuilder.buildTurnContext(
                 identity = latestIdentity,
                 allMemories = latestMemories,
