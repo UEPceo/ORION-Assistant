@@ -155,11 +155,6 @@ android {
                 storePassword = ciDebugStorePassword
                 keyAlias = ciDebugKeyAlias
                 keyPassword = ciDebugKeyPassword
-            } else if (localDebugKeystore.isFile) {
-                storeFile = localDebugKeystore
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
             }
         }
         create("release") {
