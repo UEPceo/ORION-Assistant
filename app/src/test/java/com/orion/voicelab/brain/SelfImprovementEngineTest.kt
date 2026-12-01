@@ -58,4 +58,22 @@ class SelfImprovementEngineTest {
         assertTrue(gate.regressions.any { it.contains("VOICE") })
     }
 
+@Test fun classifiesRequestDomainsDeterministically() {
+        assertEquals(SelfImprovementTaskDomain.CODING, SelfImprovementTaskClassifier.classify("Revisa este bug de Kotlin"))
+        assertEquals(SelfImprovementTaskDomain.KNOWLEDGE, SelfImprovementTaskClassifier.classify("Investiga la normativa actual"))
+        assertEquals(SelfImprovementTaskDomain.REASONING, SelfImprovementTaskClassifier.classify("Compara las opciones y analiza riesgos"))
+        assertEquals(SelfImprovementTaskDomain.PLANNING, SelfImprovementTaskClassifier.classify("Organiza un plan de tareas"))
+        assertEquals(SelfImprovementTaskDomain.VOICE, SelfImprovementTaskClassifier.classify("Prueba el audio y transcribe"))
+        assertEquals(SelfImprovementTaskDomain.OTHER, SelfImprovementTaskClassifier.classify("   "))
+    }
+
+@Test fun explicitFeedbackSnapshotBridgesWithoutTurnData() {
+        val snapshot = UsageFeedbackSnapshot(12, 8, 4, 8.0 / 12.0, 900, mapOf(ResponseFeedbackReason.INACCURATE to 3))
+        val bridged = SelfImprovementFeedbackBridge.fromFeedbackSnapshot(snapshot)
+        assertEquals(12, bridged.sampleCount)
+        assertEquals(8, bridged.helpfulCount)
+        assertEquals(8.0 / 12.0, bridged.qualityScore, 0.001)
+        assertEquals(900L, bridged.averageLatencyMs)
+    }
+
 }
