@@ -27,7 +27,7 @@
 
 - Main: `6c4705005cb2a6457bfac6b613116b531b548f69`, versionName 0.8.4 / versionCode 16.
 - CI del SHA exacto: Unit/Robolectric y R8/JNI `46596086058` success; debug APK `46596086210` success; CodeQL `46596086062` success.
-- El conteo histórico de 447 tests corresponde a un build anterior; no se presenta como el total del SHA actual.
+- Reporte de CI del SHA actual de main: **732 tests, 0 failures, 0 errors, 0 skipped** (artifact de resultados `15462605199`).
 - APK debug de main: 96,332,595 bytes; SHA-256 `8141249ddd3ca75fa825048756fabbc92c8ffd34099d16b1b33a237569e2658a`. Build de pruebas, no release.
 - La revisión de startup detectó que LLM se cargaba después de ASR/TTS y podía rechazar por RAM dejando motores nativos retenidos. Se prepara un port limpio desde main que carga LLM primero y hace rollback de cargas parciales, incluida cancelación, con serialización de startup.
 - Rama: `fix/orion-startup-rollback-mainline-2026-12-01`, commit de código/pruebas `a5d8000c6489287c6be43a8314d5892bb23fd281`. Cuatro pruebas de regresión añadidas (ASR, TTS, rechazo de captura y cancelación); CI aún pendiente.
