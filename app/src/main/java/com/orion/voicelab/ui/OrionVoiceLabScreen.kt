@@ -136,7 +136,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orion.voicelab.R
 import com.orion.voicelab.attachments.ChatAttachment
-import com.orion.voicelab.attachments.ChatAttachmentReader
 import com.orion.voicelab.data.ConversationState
 import com.orion.voicelab.data.DeviceMetrics
 import com.orion.voicelab.data.ListeningState
@@ -147,9 +146,7 @@ import com.orion.voicelab.data.TaskItem
 import com.orion.voicelab.data.TranscriptEntry
 import com.orion.voicelab.data.VoiceLabUiState
 import com.orion.voicelab.ui.theme.OrionNavyGlow
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.sin
