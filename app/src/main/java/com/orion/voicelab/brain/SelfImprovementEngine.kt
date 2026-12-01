@@ -109,6 +109,12 @@ object SelfImprovementEngine {
     /** Passing this gate only permits human review; it never applies a candidate. */
     fun compareBeforeAfter(baseline: SelfImprovementSnapshot, candidate: SelfImprovementSnapshot): ImprovementGateResult {
         val regressions = mutableListOf<String>()
+        baseline.byDomain.forEach { (domain, before) ->
+            val after = candidate.byDomain[domain]
+            if (before.sampleCount >= MIN_DOMAIN_SAMPLES && (after == null || after.sampleCount < MIN_DOMAIN_SAMPLES)) {
+                regressions += "$domain: datos de evaluación insuficientes o ausentes en el candidato"
+            }
+        }
         val sharedDomains = baseline.byDomain.keys.intersect(candidate.byDomain.keys)
         sharedDomains.forEach { domain ->
             val before = baseline.byDomain.getValue(domain)
