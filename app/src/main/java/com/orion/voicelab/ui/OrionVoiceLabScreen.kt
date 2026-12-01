@@ -1042,16 +1042,21 @@ private fun VirtualCallScreen(
                             val existingFeedback = if (turn.role == com.orion.voicelab.data.ChatRole.ASSISTANT) {
                                 ResponseFeedbackStore.feedbackFor(context, turn.id.toString())
                             } else null
+                            val existingFeedbackReason = if (turn.role == com.orion.voicelab.data.ChatRole.ASSISTANT) {
+                                ResponseFeedbackStore.reasonFor(context, turn.id.toString())
+                            } else null
                             OrionConversationTurnCard(
                                 turn = turn,
                                 assistantName = assistantDisplayName,
                                 feedbackValue = existingFeedback,
-                                onFeedback = if (turn.role == com.orion.voicelab.data.ChatRole.ASSISTANT) { helpful ->
+                                feedbackReason = existingFeedbackReason,
+                                onFeedback = if (turn.role == com.orion.voicelab.data.ChatRole.ASSISTANT) { helpful, reason ->
                                     ResponseFeedbackStore.record(
                                         context = context,
                                         turnId = turn.id.toString(),
                                         helpful = helpful,
                                         responseDurationMs = turn.latency?.responseDurationMs ?: 0L,
+                                        reason = reason,
                                         domain = taskDomain
                                     )
                                 } else null
