@@ -863,7 +863,7 @@ class VoiceLabUnitTest {
         engine.startCall()
         assertTrue("ASR load should be reached after LLM admission", asrEntered.await(3, TimeUnit.SECONDS))
         assertTrue(llm.isLoaded())
-        engine.endCall()
+        engine.endCall(unloadModels = true)
         assertTrue("ASR loading should observe cancellation", asrCancelled.await(3, TimeUnit.SECONDS))
         assertTrue("Cancellation rollback should unload LLM", llmUnloaded.await(3, TimeUnit.SECONDS))
         assertFalse(llm.isLoaded())
