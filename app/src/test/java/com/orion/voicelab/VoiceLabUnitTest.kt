@@ -825,7 +825,7 @@ class VoiceLabUnitTest {
     }
 
     @Test
-    fun `cancelled startup releases already loaded native models before next start`() = runBlocking {
+    fun `cancelled startup rolls back and permits a clean retry`() = runBlocking {
         val asrGate = CompletableDeferred<Unit>()
         val asrEntered = CountDownLatch(1)
         val asrCancelled = CountDownLatch(1)
@@ -846,6 +846,20 @@ class VoiceLabUnitTest {
             clockMs = { 100L },
             inputFactory = { FakeVoiceInputController() }
         )
+        val listening = CountDownLatch(1)
+        engine.attachCallbacks(object : ConversationEngine.Callbacks {
+            override fun onStateChanged(state: ConversationState, statusText: String) {
+                if (state == ConversationState.LISTENING) listening.countDown()
+            }
+            override fun onSpeechDetectedChanged(detected: Boolean) {}
+            override fun onAudioLevel(level: Float) {}
+            override fun onTurnsUpdated(turns: List<ConversationTurn>) {}
+            override fun onStreamingText(text: String) {}
+            override fun onTelemetryUpdated(telemetry: CallTelemetry) {}
+            override fun onModelsInRamChanged(loaded: Boolean) {}
+            override fun onErrorRecorded(message: String) {}
+            override fun onCallEnded() {}
+        })
         engine.startCall()
         assertTrue("ASR load should be reached after LLM admission", asrEntered.await(3, TimeUnit.SECONDS))
         assertTrue(llm.isLoaded())
@@ -855,6 +869,15 @@ class VoiceLabUnitTest {
         assertFalse(llm.isLoaded())
         assertFalse(asr.isLoaded())
         assertFalse(tts.isLoaded())
+
+        // The serialized rollback must finish before the next startup reuses the engines.
+        asrGate.complete(Unit)
+        engine.startCall()
+        assertTrue("Retry should reach LISTENING", listening.await(3, TimeUnit.SECONDS))
+        assertTrue(llm.isLoaded())
+        assertTrue(asr.isLoaded())
+        assertTrue(tts.isLoaded())
+        engine.endCall()
         engine.shutdown()
     }
 
