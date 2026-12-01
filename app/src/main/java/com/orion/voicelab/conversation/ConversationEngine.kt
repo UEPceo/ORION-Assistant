@@ -797,7 +797,7 @@ class ConversationEngine internal constructor(
                             }
                             generationWatchdog.cancel()
                         }
-                        if (liveTtsStreaming && !generated.cancelled) {
+                        if (liveTtsStreaming && (!generated.cancelled || generationTimedOut.get())) {
                             chunker.flush()?.let { tail ->
                                 val spokenTail = cleanTextForSpeech(tail)
                                 if (spokenTail.isNotBlank()) {
