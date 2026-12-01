@@ -220,7 +220,7 @@ private fun SelfImprovementMetricsCard() {
             }
             if (feedback.reasonCounts.isNotEmpty()) {
                 Text("Motivos de feedback negativo", style = MaterialTheme.typography.labelMedium)
-                feedback.reasonCounts.entries.sortedByDescending { it.value }.forEach { (reason, count ->
+                feedback.reasonCounts.entries.sortedByDescending { it.value }.forEach { (reason, count) ->
                     DiagnosticLine(reason.label, count.toString())
                 }
             }
