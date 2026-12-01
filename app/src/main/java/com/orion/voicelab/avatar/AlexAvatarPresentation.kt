@@ -109,7 +109,19 @@ object AlexAvatarAssets {
         }
     }
 
-    private fun readGlbHeader(input: java.io.InputStream): Boolean {\n        val expected = byteArrayOf(0x67, 0x6c, 0x54, 0x46)\n        val actual = ByteArray(4)\n        var offset = 0\n        while (offset < actual.size) {\n            val count = input.read(actual, offset, actual.size - offset)\n            if (count <= 0) return false\n            offset += count\n        }\n        return actual.contentEquals(expected)\n    }\n\n    /** Conservative RAM gate; rendering must still observe Android memory-pressure callbacks. */
+    private fun readGlbHeader(input: java.io.InputStream): Boolean {\n        val expected = byteArrayOf(0x67, 0x6c, 0x54, 0x46)\n        val actual = ByteArray(4)\n        var offset = 0\n        while (offset < actual.size) {\n            val count = input.read(actual, offset, actual.size - offset)\n            if (count <= 0) return false\n            offset += count\n        }\n        return actual.contentEquals(expected)\n    }\n\n    private fun readGlbHeader(input: java.io.InputStream): Boolean {
+        val expected = byteArrayOf(0x67, 0x6c, 0x54, 0x46)
+        val actual = ByteArray(4)
+        var offset = 0
+        while (offset < actual.size) {
+            val count = input.read(actual, offset, actual.size - offset)
+            if (count <= 0) return false
+            offset += count
+        }
+        return actual.contentEquals(expected)
+    }
+
+    /** Conservative RAM gate; rendering must still observe Android memory-pressure callbacks. */
     fun canActivate3d(availableRamMb: Long, modelSizeBytes: Long): Boolean {
         val estimatedNativeAndGpuMb = (modelSizeBytes / (1024L * 1024L) * 3L).coerceAtLeast(96L)
         return availableRamMb >= 900L && estimatedNativeAndGpuMb <= MAX_ESTIMATED_RUNTIME_MB
