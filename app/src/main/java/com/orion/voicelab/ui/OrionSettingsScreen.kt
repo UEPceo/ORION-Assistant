@@ -168,6 +168,8 @@ fun OrionSettingsScreen(
             Text("Ajustes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
 
+        BackupRestoreSection(context = context)
+        
         SettingsSection(title = "Voz", subtitle = "") {
             state.availableVoices.forEach { voice ->
                 val selected = state.selectedVoiceId == voice.id
@@ -858,6 +860,115 @@ fun OrionSettingsScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+
+@Composable
+private fun BackupRestoreSection(context: android.content.Context) {
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("El respaldo incluye conversaciones, memoria, identidad, contactos, llamadas, tareas y planes almacenados en la base local.") }
+    var busy by remember { mutableStateOf(false) }
+    var pendingImport by remember { mutableStateOf<Uri?>(null) }
+    val exportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.orion.backup")
+    ) { uri ->
+        if (uri != null) {
+            val secret = password.toCharArray()
+            busy = true
+            status = "Creando copia cifrada…"
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        com.orion.voicelab.persistence.OrionPortableBackup.export(context, uri, secret)
+                    }
+                }
+                secret.fill('\u0000')
+                busy = false
+                status = result.fold(
+                    { "Copia de seguridad creada y cifrada correctamente." },
+                    { "No se pudo crear el respaldo: ${it.message ?: "error desconocido"}" }
+                )
+                password = ""
+            }
+        }
+    }
+    val importPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) pendingImport = uri }
+
+    SettingsSection(
+        title = "Copia de seguridad y restauración",
+        subtitle = "Protege tus conversaciones, memoria y configuración para recuperarlas después de reinstalar ORION o cambiar de dispositivo."
+    ) {
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Contraseña del respaldo") },
+            placeholder = { Text("Mínimo 10 caracteres") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            enabled = !busy
+        )
+        Text(
+            "Esta contraseña cifra el archivo independientemente de Android Keystore. Guárdala en un lugar seguro: ORION no puede recuperarla.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Button(
+            onClick = { exportPicker.launch("ORION-copia-seguridad.orionbak") },
+            enabled = !busy && password.length >= 10,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Exportar copia cifrada") }
+        OutlinedButton(
+            onClick = { importPicker.launch(arrayOf("application/vnd.orion.backup", "application/octet-stream", "*/*")) },
+            enabled = !busy && password.length >= 10,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Seleccionar copia para restaurar") }
+        if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        Text(status, style = MaterialTheme.typography.bodySmall, color = if (status.startsWith("No se pudo")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    val importUri = pendingImport
+    if (importUri != null) {
+        AlertDialog(
+            onDismissRequest = { pendingImport = null },
+            title = { Text("Confirmar restauración") },
+            text = { Text("La restauración sustituirá los datos locales actuales por los del respaldo seleccionado. Si termina correctamente, ORION se cerrará para reiniciar con la base recuperada. Asegúrate de haber exportado antes los datos actuales si también quieres conservarlos.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy && password.length >= 10,
+                    onClick = {
+                        val secret = password.toCharArray()
+                        pendingImport = null
+                        busy = true
+                        status = "Validando y restaurando la copia…"
+                        scope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    com.orion.voicelab.persistence.OrionPortableBackup.restore(context, importUri, secret)
+                                }
+                            }
+                            secret.fill('\u0000')
+                            busy = false
+                            password = ""
+                            if (result.isSuccess) {
+                                status = "Restauración correcta. ORION se cerrará; vuelve a abrir la aplicación."
+                                kotlinx.coroutines.delay(1200)
+                                android.os.Process.killProcess(android.os.Process.myPid())
+                            } else {
+                                status = "No se pudo restaurar: ${result.exceptionOrNull()?.message ?: "error desconocido"}"
+                            }
+                        }
+                    }
+                ) { Text("Restaurar y reiniciar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingImport = null }) { Text("Cancelar") }
+            }
+        )
     }
 }
 
