@@ -110,7 +110,7 @@ object ChatAudioAttachmentTranscriber {
             codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
             codec.configure(format, null, null, 0)
             codec.start()
-            val mono = ArrayList<Float>(min(sourceRate * 10, MAX_SAMPLES))
+            val mono = PcmBuffer(min(sourceRate * 10, MAX_SAMPLES), MAX_DECODED_SAMPLES)
             val info = MediaCodec.BufferInfo()
             var inputEnded = false
             var outputEnded = false
@@ -156,7 +156,7 @@ object ChatAudioAttachmentTranscriber {
                     }
                 }
             }
-            return resample(mono.toFloatArray(), sourceRate, TARGET_RATE)
+            return resample(mono.release(), sourceRate, TARGET_RATE)
         } finally {
             try { codec?.stop() } catch (_: Exception) { }
             try { codec?.release() } catch (_: Exception) { }
@@ -164,7 +164,7 @@ object ChatAudioAttachmentTranscriber {
         }
     }
 
-    private fun appendMono(target: MutableList<Float>, bytes: ByteBuffer, channels: Int, encoding: Int) {
+    private fun appendMono(target: PcmBuffer, bytes: ByteBuffer, channels: Int, encoding: Int) {
         bytes.order(ByteOrder.LITTLE_ENDIAN)
         val width = when (encoding) {
             android.media.AudioFormat.ENCODING_PCM_8BIT -> 1
@@ -174,9 +174,6 @@ object ChatAudioAttachmentTranscriber {
         }
         val frameSize = width * channels
         while (bytes.remaining() >= frameSize) {
-            check(target.size < MAX_DECODED_SAMPLES) {
-                "El audio supera el límite seguro de memoria de decodificación. Prueba con un archivo de menor duración o frecuencia."
-            }
             var sum = 0f
             repeat(channels) {
                 sum += when (encoding) {
@@ -185,7 +182,31 @@ object ChatAudioAttachmentTranscriber {
                     else -> bytes.float.coerceIn(-1f, 1f)
                 }
             }
-            target.add((sum / channels).coerceIn(-1f, 1f))
+            target.append((sum / channels).coerceIn(-1f, 1f))
+        }
+    }
+
+    private class PcmBuffer(initialCapacity: Int, private val maxCapacity: Int) {
+        private var values = FloatArray(initialCapacity.coerceAtLeast(1).coerceAtMost(maxCapacity))
+        var size: Int = 0
+            private set
+
+        fun append(value: Float) {
+            check(size < maxCapacity) {
+                "El audio supera el límite seguro de memoria de decodificación. Prueba con un archivo de menor duración o frecuencia."
+            }
+            if (size == values.size) {
+                val nextSize = min(maxCapacity, values.size * 2)
+                values = values.copyOf(nextSize)
+            }
+            values[size++] = value
+        }
+
+        fun release(): FloatArray {
+            val result = values.copyOf(size)
+            values = FloatArray(0)
+            size = 0
+            return result
         }
     }
 
