@@ -415,9 +415,11 @@ class ConversationEngine internal constructor(
                                 false
                             }
                         }
+                        if (routingStarted) audioRoutingController?.stopCallRouting()
+                        // Capture rejection is a startup failure even if endCall() changed
+                        // the session epoch while the input backend was initializing.
+                        releaseLoadedModels()
                         if (stillCurrent) {
-                            if (routingStarted) audioRoutingController?.stopCallRouting()
-                            releaseLoadedModels()
                             val msg = "No se pudo iniciar la captura de micrófono."
                             callbacks?.onErrorRecorded(msg)
                             updateState(ConversationState.ERROR, msg)
