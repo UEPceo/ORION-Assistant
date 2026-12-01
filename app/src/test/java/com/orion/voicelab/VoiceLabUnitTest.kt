@@ -712,6 +712,119 @@ class VoiceLabUnitTest {
     }
 
     @Test
+    fun `startup loads LLM first and releases partial engines when ASR fails`() = runBlocking {
+        val llm = FakeLanguageModel()
+        val asr = FakeSpeechRecognizer(
+            loadFailure = IllegalStateException("Modelo ASR ausente"),
+            onLoad = { assertTrue("LLM should load before ASR", llm.isLoaded()) }
+        )
+        val tts = FakeSpeechSynthesizer()
+        val engine = ConversationEngine(
+            speechRecognizer = asr,
+            languageModel = llm,
+            speechSynthesizer = tts,
+            playbackEngine = FakeAudioOutputSink(),
+            vadFactory = { FakeVad() },
+            clockMs = { 100L },
+            inputFactory = { FakeVoiceInputController() }
+        )
+        val ended = CountDownLatch(1)
+        val errors = CopyOnWriteArrayList<String>()
+        engine.attachCallbacks(object : ConversationEngine.Callbacks {
+            override fun onStateChanged(state: ConversationState, statusText: String) {}
+            override fun onSpeechDetectedChanged(detected: Boolean) {}
+            override fun onAudioLevel(level: Float) {}
+            override fun onTurnsUpdated(turns: List<ConversationTurn>) {}
+            override fun onStreamingText(text: String) {}
+            override fun onTelemetryUpdated(telemetry: CallTelemetry) {}
+            override fun onModelsInRamChanged(loaded: Boolean) {}
+            override fun onErrorRecorded(message: String) { errors.add(message) }
+            override fun onCallEnded() { ended.countDown() }
+        })
+        engine.startCall()
+        assertTrue(ended.await(3, TimeUnit.SECONDS))
+        assertTrue(errors.any { it.contains("Modelo ASR ausente") })
+        assertFalse("LLM should be unloaded after partial startup failure", llm.isLoaded())
+        assertFalse(asr.isLoaded())
+        assertFalse(tts.isLoaded())
+        engine.shutdown()
+    }
+
+    @Test
+    fun `startup rolls back LLM and ASR when TTS load fails`() = runBlocking {
+        val llm = FakeLanguageModel()
+        val asr = FakeSpeechRecognizer()
+        val tts = FakeSpeechSynthesizer(
+            loadFailure = IllegalStateException("Modelo TTS no disponible"),
+            onLoad = {
+                assertTrue("LLM must already be loaded", llm.isLoaded())
+                assertTrue("ASR must already be loaded", asr.isLoaded())
+            }
+        )
+        val engine = ConversationEngine(
+            speechRecognizer = asr,
+            languageModel = llm,
+            speechSynthesizer = tts,
+            playbackEngine = FakeAudioOutputSink(),
+            vadFactory = { FakeVad() },
+            clockMs = { 100L },
+            inputFactory = { FakeVoiceInputController() }
+        )
+        val ended = CountDownLatch(1)
+        engine.attachCallbacks(object : ConversationEngine.Callbacks {
+            override fun onStateChanged(state: ConversationState, statusText: String) {}
+            override fun onSpeechDetectedChanged(detected: Boolean) {}
+            override fun onAudioLevel(level: Float) {}
+            override fun onTurnsUpdated(turns: List<ConversationTurn>) {}
+            override fun onStreamingText(text: String) {}
+            override fun onTelemetryUpdated(telemetry: CallTelemetry) {}
+            override fun onModelsInRamChanged(loaded: Boolean) {}
+            override fun onErrorRecorded(message: String) {}
+            override fun onCallEnded() { ended.countDown() }
+        })
+        engine.startCall()
+        assertTrue(ended.await(3, TimeUnit.SECONDS))
+        assertFalse(llm.isLoaded())
+        assertFalse(asr.isLoaded())
+        assertFalse(tts.isLoaded())
+        engine.shutdown()
+    }
+
+    @Test
+    fun `cancelled startup releases already loaded native models before next start`() = runBlocking {
+        val asrGate = CompletableDeferred<Unit>()
+        val asrEntered = CountDownLatch(1)
+        val asrCancelled = CountDownLatch(1)
+        val llmUnloaded = CountDownLatch(1)
+        val llm = FakeLanguageModel(onUnload = { llmUnloaded.countDown() })
+        val asr = FakeSpeechRecognizer(
+            onLoad = { asrEntered.countDown() },
+            loadGate = asrGate,
+            onLoadCancelled = { asrCancelled.countDown() }
+        )
+        val tts = FakeSpeechSynthesizer()
+        val engine = ConversationEngine(
+            speechRecognizer = asr,
+            languageModel = llm,
+            speechSynthesizer = tts,
+            playbackEngine = FakeAudioOutputSink(),
+            vadFactory = { FakeVad() },
+            clockMs = { 100L },
+            inputFactory = { FakeVoiceInputController() }
+        )
+        engine.startCall()
+        assertTrue("ASR load should be reached after LLM admission", asrEntered.await(3, TimeUnit.SECONDS))
+        assertTrue(llm.isLoaded())
+        engine.endCall()
+        assertTrue("ASR loading should observe cancellation", asrCancelled.await(3, TimeUnit.SECONDS))
+        assertTrue("Cancellation rollback should unload LLM", llmUnloaded.await(3, TimeUnit.SECONDS))
+        assertFalse(llm.isLoaded())
+        assertFalse(asr.isLoaded())
+        assertFalse(tts.isLoaded())
+        engine.shutdown()
+    }
+
+    @Test
     fun `conversation engine handles load failures, single turn, barge-in interruption and session reset`() = runBlocking {
         // 1. Model load failure transitions cleanly to ERROR and notifies recorded errors
         val badAsr = FakeSpeechRecognizer(loadFailure = IllegalStateException("Modelo ASR ausente"))
@@ -1583,7 +1696,10 @@ class VoiceLabUnitTest {
 
     private class FakeSpeechRecognizer(
         private val loadFailure: Exception? = null,
-        private val transcription: String = "Hola ORION"
+        private val transcription: String = "Hola ORION",
+        private val onLoad: (() -> Unit)? = null,
+        private val loadGate: CompletableDeferred<Unit>? = null,
+        private val onLoadCancelled: (() -> Unit)? = null
     ) : SpeechRecognitionEngine {
         private var loaded = false
         val transcribeCalls = AtomicInteger(0)
@@ -1591,6 +1707,13 @@ class VoiceLabUnitTest {
         override fun isLoaded(): Boolean = loaded
 
         override suspend fun load(): Long {
+            onLoad?.invoke()
+            try {
+                loadGate?.await()
+            } catch (cancelled: CancellationException) {
+                onLoadCancelled?.invoke()
+                throw cancelled
+            }
             loadFailure?.let { throw it }
             loaded = true
             return 15L
@@ -1607,7 +1730,8 @@ class VoiceLabUnitTest {
     }
 
     private class FakeLanguageModel(
-        private var generationGate: CompletableDeferred<Unit> = CompletableDeferred<Unit>().apply { complete(Unit) }
+        private var generationGate: CompletableDeferred<Unit> = CompletableDeferred<Unit>().apply { complete(Unit) },
+        private val onUnload: (() -> Unit)? = null
     ) : LocalLanguageModel {
         override val modelDisplayName: String = "FakeQwen"
         override val modelLicense: String = "Apache 2.0"
@@ -1657,10 +1781,14 @@ class VoiceLabUnitTest {
 
         override fun unload() {
             loaded = false
+            onUnload?.invoke()
         }
     }
 
-    private class FakeSpeechSynthesizer : LocalSpeechSynthesizer {
+    private class FakeSpeechSynthesizer(
+        private val loadFailure: Exception? = null,
+        private val onLoad: (() -> Unit)? = null
+    ) : LocalSpeechSynthesizer {
         override val engineDisplayName: String = "FakePiper"
         override val engineLicense: String = "MIT"
         private var loaded = false
@@ -1675,6 +1803,8 @@ class VoiceLabUnitTest {
         override fun modelSizeMb(): Long = 24L
 
         override suspend fun load(): Long {
+            onLoad?.invoke()
+            loadFailure?.let { throw it }
             loaded = true
             return 10L
         }
