@@ -32,6 +32,7 @@ jobs:
           java-version: "17"
 
       - name: Configure optional connector credentials and stable CI signing
+        id: signing
         env:
           ORION_GITHUB_CLIENT_ID: ${{ secrets.ORION_GITHUB_CLIENT_ID || vars.ORION_GITHUB_CLIENT_ID }}
           ORION_DEBUG_KEYSTORE_BASE64: ${{ secrets.ORION_DEBUG_KEYSTORE_BASE64 }}
@@ -55,7 +56,9 @@ jobs:
           done
 
           if [[ "$configured_count" -eq 0 ]]; then
-            echo "::warning::Stable CI debug signing is not configured. Gradle will use its generated debug key; Gmail OAuth will not work in this CI APK until its signing certificate SHA-1 is registered with Google."
+            echo "stable=false" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=ORION-debug-apk-unstable-signing" >> "$GITHUB_OUTPUT"
+            echo "::warning::Stable CI debug signing is not configured. Gradle will use its generated debug key; this APK cannot reliably update an installation from another CI run."
           elif [[ "$configured_count" -ne 4 ]]; then
             echo "::error::Configure all four ORION_DEBUG_* signing secrets together, or leave all four empty."
             exit 1
@@ -65,13 +68,19 @@ jobs:
             # Remove whitespace before decoding; never print the secret or decoded keystore.
             KEYSTORE_BASE64="$(printf '%s' "$ORION_DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]')"
             if [[ -z "$KEYSTORE_BASE64" || ! "$KEYSTORE_BASE64" =~ ^[A-Za-z0-9+/]*={0,2}$ || $(("${#KEYSTORE_BASE64}" % 4)) -ne 0 ]]; then
-              echo "::warning::ORION_DEBUG_KEYSTORE_BASE64 is malformed. Continuing with Gradle's generated debug key; Gmail OAuth will remain unavailable in this CI APK until the PKCS12 secret is corrected."
+              echo "stable=false" >> "$GITHUB_OUTPUT"
+              echo "artifact_name=ORION-debug-apk-unstable-signing" >> "$GITHUB_OUTPUT"
+              echo "::warning::ORION_DEBUG_KEYSTORE_BASE64 is malformed. Continuing with Gradle's generated debug key; this artifact is not suitable for in-place updates across CI runs."
             elif printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH" &&
                  test -s "$KEYSTORE_PATH" &&
                  keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$ORION_DEBUG_STORE_PASSWORD" -alias "$ORION_DEBUG_KEY_ALIAS" | grep -E "Alias name:|SHA1:"; then
               echo "ORION_DEBUG_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+              echo "stable=true" >> "$GITHUB_OUTPUT"
+              echo "artifact_name=ORION-debug-apk-stable-signing" >> "$GITHUB_OUTPUT"
             else
-              echo "::warning::The configured PKCS12 keystore could not be decoded or opened. Continuing with Gradle's generated debug key; Gmail OAuth will remain unavailable in this CI APK until signing secrets are corrected."
+              echo "stable=false" >> "$GITHUB_OUTPUT"
+              echo "artifact_name=ORION-debug-apk-unstable-signing" >> "$GITHUB_OUTPUT"
+              echo "::warning::The configured PKCS12 keystore could not be decoded or opened. Continuing with Gradle's generated debug key; this artifact is not suitable for in-place updates across CI runs."
               rm -f "$KEYSTORE_PATH"
             fi
             unset KEYSTORE_BASE64
@@ -112,11 +121,21 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon --stacktrace --max-workers=2 assembleDebug 2>&1 | tee build.log
 
+      - name: Verify APK signature and report certificate
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
       - name: Upload debug APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: ORION-debug-apk
+          name: ${{ steps.signing.outputs.artifact_name }}
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
