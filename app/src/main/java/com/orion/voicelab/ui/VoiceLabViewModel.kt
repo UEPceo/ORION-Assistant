@@ -3352,12 +3352,15 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         cancelDelayedVoiceConfirmJob(clearPending = false)
         if (conversationEngine.isCallActive()) {
             endCall()
-        } else if (!conversationEngine.isBusy()) {
-            // No mantener varios modelos nativos residentes mientras la app está en segundo plano.
-            conversationEngine.releaseLoadedModels()
-        }
-        if (engine.isRunning) {
-            stopListening()
+        } else {
+            if (engine.isRunning) {
+                stopListening()
+            }
+            // Chat and voice share the native LLM. Never unload its context while a
+            // standalone chat generation is still running in the background.
+            if (!conversationEngine.isBusy() && !languageModel.isGenerating) {
+                conversationEngine.releaseLoadedModels()
+            }
         }
     }
 
