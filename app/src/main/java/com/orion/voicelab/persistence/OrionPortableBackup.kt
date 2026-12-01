@@ -8,6 +8,7 @@ import java.security.SecureRandom
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import java.util.zip.Deflater
 import javax.crypto.Cipher
 import javax.crypto.CipherInputStream
 import javax.crypto.CipherOutputStream
@@ -143,6 +144,8 @@ object OrionPortableBackup {
             init(Cipher.ENCRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(128, iv))
         }
         ZipOutputStream(CipherOutputStream(raw, cipher)).use { zip ->
+            // SQLCipher pages are already encrypted and do not compress meaningfully.
+            zip.setLevel(Deflater.NO_COMPRESSION)
             zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
             zip.write("format=1\ndatabase=SQLCipher\n".toByteArray(Charsets.UTF_8))
             zip.closeEntry()
