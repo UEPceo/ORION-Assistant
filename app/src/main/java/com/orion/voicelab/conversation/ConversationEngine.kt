@@ -586,7 +586,7 @@ class ConversationEngine internal constructor(
                         llmDecodeTokensPerSec = generated.decodeTokensPerSecond,
                         ttsSynthMs = 0L,
                         synthesizedAudioMs = 0L,
-                        endToSpeechStartMs = generated.totalMs,
+                        endToSpeechStartMs = generated.firstTokenMs,
                         responseDurationMs = generated.totalMs
                     )
                     val assistantTurn = session.addAssistantMessage(reply, latency)
