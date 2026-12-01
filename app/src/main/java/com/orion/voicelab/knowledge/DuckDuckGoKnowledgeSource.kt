@@ -168,20 +168,84 @@ object WebSearchIntentPolicy {
     private val explicitPrefixes = listOf(
         "busca en internet", "busca en la web", "búscalo en internet",
         "búscalo en la web", "investiga en internet", "investiga en la web",
-        "consulta internet", "consulta la web", "busca online",
-        "search the web", "search online", "look this up", "look it up online"
+        "consulta internet", "consulta la web", "busca online", "búscame",
+        "investiga", "consulta", "search the web", "search online",
+        "look this up", "look it up online"
+    )
+
+    private val informationStarters = listOf(
+        "que ", "qué ", "quien ", "quién ", "quienes ", "quiénes ",
+        "cual ", "cuál ", "cuales ", "cuáles ", "como ", "cómo ",
+        "cuando ", "cuándo ", "donde ", "dónde ", "por que ", "por qué ",
+        "cuanto ", "cuánto ", "cuanta ", "cuánta ", "cuantos ", "cuántos ",
+        "cuantas ", "cuántas ", "explica ", "explícame ", "explicame ",
+        "dime ", "cuéntame ", "cuentame ", "háblame de ", "hablame de ",
+        "información sobre ", "informacion sobre ", "datos sobre ",
+        "necesito saber ", "quiero saber ", "me puedes decir ",
+        "puedes decirme ", "podrías decirme ", "podrias decirme ",
+        "cuál es ", "cuál fue ", "quién es ", "quién fue "
+    )
+
+    private val freshnessTerms = listOf(
+        "hoy", "ahora", "actual", "actualidad", "último", "ultima", "última",
+        "últimos", "ultimos", "vigente", "mañana", "esta semana", "este mes",
+        "precio", "cotización", "cotizacion", "noticias", "pronóstico",
+        "pronostico", "tiempo en ", "temperatura en ", "horario de ",
+        "abierto ahora", "resultados de ", "clasificación de ", "version actual"
+    )
+
+    private val localOrPersonalTerms = listOf(
+        "qué recuerdas de mí", "que recuerdas de mi", "qué sabes de mí",
+        "que sabes de mi", "mi archivo maestro", "nuestro archivo maestro",
+        "esta conversación", "esta conversacion", "conversaciones anteriores",
+        "mis recuerdos", "mi memoria", "mis contactos", "mi agenda",
+        "mis tareas", "mi historial", "lo que te enseñé", "lo que te enseñe"
     )
 
     fun requiresWebSearch(text: String): Boolean = searchTerms(text) != null
 
-    /** Removes the command prefix and common direct identifiers before sending a query. */
+    /**
+     * Searches factual/informational requests automatically, while keeping personal-memory
+     * and local-device requests inside ORION. Explicit web-search commands always take priority.
+     */
     fun searchTerms(text: String): String? {
         var value = text.trim()
-        val prefix = explicitPrefixes.firstOrNull { value.startsWith(it, ignoreCase = true) } ?: return null
-        value = value.drop(prefix.length).trimStart(' ', ':', ',', ';')
-        value = value.replace(Regex("[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("(?<!\\w)(?:\\+?\\d[\\d\\s().-]{7,}\\d)(?!\\w)"), " ")
-            .replace(Regex("\\s+"), " ").trim()
+        if (value.length < 3) return null
+        val normalized = value.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+        val explicitPrefix = explicitPrefixes.firstOrNull {
+            normalized.startsWith(it)
+        }
+        if (explicitPrefix == null) {
+            if (localOrPersonalTerms.any(normalized::contains)) return null
+            val startsWithQuestion = normalized.startsWith("¿") ||
+                informationStarters.any(normalized::startsWith)
+            val asksForFreshData = freshnessTerms.any(normalized::contains)
+            val asksForExplanation = normalized.startsWith("enséñame ") ||
+                normalized.startsWith("enseñame ") ||
+                normalized.startsWith("describe ") ||
+                normalized.startsWith("define ") ||
+                normalized.startsWith("resume ") ||
+                normalized.startsWith("resúmeme ") ||
+                normalized.startsWith("compara ") ||
+                normalized.startsWith("dame información") ||
+                normalized.startsWith("dame informacion")
+            val hasQuestionMark = normalized.contains("?") || normalized.contains("¿")
+            if (!startsWithQuestion && !asksForFreshData && !asksForExplanation && !hasQuestionMark) {
+                return null
+            }
+        } else {
+            value = value.drop(explicitPrefix.length).trimStart(' ', ':', ',', ';')
+        }
+
+        // Do not transmit direct contact identifiers as part of a search query.
+        value = value.replace(
+            Regex("[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE),
+            " "
+        ).replace(
+            Regex("(?<!\\w)(?:\\+?\\d[\\d\\s().-]{7,}\\d)(?!\\w)"),
+            " "
+        ).replace(Regex("\\s+"), " ").trim()
+
         return value.takeIf { it.length >= 3 }?.take(240)
     }
 }
