@@ -184,6 +184,8 @@ object WebSearchIntentPolicy {
         "necesito saber ", "quiero saber ", "me puedes decir ",
         "puedes decirme ", "podrías decirme ", "podrias decirme ",
         "cuál es ", "cuál fue ", "quién es ", "quién fue ",
+        "necesito que me digas ", "necesito que me diga ",
+        "need you to tell me ", "can you tell me ", "could you tell me ",
         "what ", "who ", "where ", "when ", "why ", "how ", "which ",
         "tell me about ", "explain ", "define ", "describe ", "how much ",
         "how many ", "what is ", "what are ", "who is ", "who are "
