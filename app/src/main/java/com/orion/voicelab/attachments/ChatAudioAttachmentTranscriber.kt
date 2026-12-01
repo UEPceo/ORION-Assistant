@@ -8,6 +8,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.orion.voicelab.asr.SpeechRecognitionEngine
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -57,7 +59,8 @@ object ChatAudioAttachmentTranscriber {
                         }
                     }
                 }
-                val samples = decode(temp)
+                val job = currentCoroutineContext()[Job]
+                val samples = decode(temp) { job?.isActive != false }
                 require(samples.isNotEmpty()) { "No se encontró audio decodificable." }
                 require(recognizer.isLoaded()) { "El modelo de voz de ORION no está cargado." }
                 val result = recognizer.transcribe(samples, TARGET_RATE)
@@ -82,7 +85,7 @@ object ChatAudioAttachmentTranscriber {
             }
         }
 
-    private fun decode(file: File): FloatArray {
+    private fun decode(file: File, isActive: () -> Boolean): FloatArray {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -118,6 +121,7 @@ object ChatAudioAttachmentTranscriber {
             val maxIdleCycles = 12_000
             var encoding = android.media.AudioFormat.ENCODING_PCM_16BIT
             while (!outputEnded) {
+                if (!isActive()) throw CancellationException("Transcripción cancelada")
                 if (!inputEnded) {
                     val index = codec.dequeueInputBuffer(TIMEOUT_US)
                     if (index >= 0) {
@@ -151,6 +155,9 @@ object ChatAudioAttachmentTranscriber {
                             buffer.position(info.offset)
                             buffer.limit(info.offset + info.size)
                             appendMono(mono, buffer.slice(), channels, encoding)
+                            require(mono.size.toLong() * 1_000L / sourceRate <= MAX_DURATION_MS) {
+                                "El audio supera los 90 segundos permitidos."
+                            }
                         }
                         outputEnded = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                         codec.releaseOutputBuffer(index, false)
