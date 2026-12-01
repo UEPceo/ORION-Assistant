@@ -120,6 +120,7 @@ class SelfImprovementEngineTest {
             TaskClassificationExample("Transcribe audio", SelfImprovementTaskDomain.VOICE),
             TaskClassificationExample("Abre el conector", SelfImprovementTaskDomain.TOOL_USE),
             TaskClassificationExample("Escribe un poema", SelfImprovementTaskDomain.CREATIVE),
+            TaskClassificationExample("Redacta un texto creativo", SelfImprovementTaskDomain.CREATIVE),
             TaskClassificationExample("Hola", SelfImprovementTaskDomain.CONVERSATION),
             TaskClassificationExample("", SelfImprovementTaskDomain.OTHER)
         )
