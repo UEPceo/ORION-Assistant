@@ -2632,7 +2632,7 @@ private fun StandaloneChatScreen(
                 }
             }
             itemsIndexed(state.conversationTurns, key = { _, turn -> turn.id }) { _, turn ->
-                ConversationTurnCard(
+                OrionConversationTurnCard(
                     turn = turn,
                     assistantName = state.assistantIdentity.assistantName.ifBlank { "ORION" },
                     feedbackValue = null,
