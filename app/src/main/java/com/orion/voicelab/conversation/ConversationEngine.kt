@@ -252,6 +252,7 @@ class ConversationEngine internal constructor(
                 if (!isSessionValid(sessionEpoch)) {
                     releaseLoadedModels()
                     return@launch
+                }
 
                 val activeVad = vad ?: vadFactory().also { vad = it }
                 activeVad.reset()
