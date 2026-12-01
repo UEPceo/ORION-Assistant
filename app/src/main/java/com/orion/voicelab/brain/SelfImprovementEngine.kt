@@ -133,3 +133,41 @@ object SelfImprovementEngine {
         )
     }
 }
+
+/** Deterministic coarse classification; raw request text is not retained or returned. */
+object SelfImprovementTaskClassifier {
+    fun classify(requestText: String): SelfImprovementTaskDomain {
+        val normalized = java.text.Normalizer.normalize(requestText.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+        fun matches(vararg terms: String) = terms.any { Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized) }
+        return when {
+            matches("codigo", "programa", "bug", "compila", "github", "pull request") -> SelfImprovementTaskDomain.CODING
+            matches("planifica", "plan", "pasos", "organiza", "agenda", "workflow") -> SelfImprovementTaskDomain.PLANNING
+            matches("busca", "investiga", "fuente", "actual", "noticia", "web", "consulta") -> SelfImprovementTaskDomain.KNOWLEDGE
+            matches("razona", "analiza", "compara", "causa", "decision", "riesgo", "audita") -> SelfImprovementTaskDomain.REASONING
+            matches("llamada", "voz", "audio", "habla", "transcribe", "tts", "asr") -> SelfImprovementTaskDomain.VOICE
+            matches("herramienta", "conector", "enviar", "ejecuta", "abre", "adjunta") -> SelfImprovementTaskDomain.TOOL_USE
+            matches("imagina", "escribe", "cuento", "poema", "disena", "crea") -> SelfImprovementTaskDomain.CREATIVE
+            normalized.isBlank() -> SelfImprovementTaskDomain.OTHER
+            else -> SelfImprovementTaskDomain.CONVERSATION
+        }
+    }
+}
+
+/** Bridges explicit feedback aggregates to evaluation metrics without reconstructing turn records. */
+object SelfImprovementFeedbackBridge {
+    fun fromFeedbackSnapshot(snapshot: UsageFeedbackSnapshot, domain: SelfImprovementTaskDomain = SelfImprovementTaskDomain.CONVERSATION): DomainPerformance {
+        require(snapshot.sampleCount >= 0 && snapshot.helpfulCount >= 0 && snapshot.unhelpfulCount >= 0)
+        require(snapshot.helpfulCount + snapshot.unhelpfulCount == snapshot.sampleCount)
+        return DomainPerformance(
+            domain = domain,
+            sampleCount = snapshot.sampleCount,
+            completedCount = snapshot.sampleCount,
+            ratedCount = snapshot.sampleCount,
+            helpfulCount = snapshot.helpfulCount,
+            completionRate = if (snapshot.sampleCount == 0) 0.0 else 1.0,
+            helpfulRate = if (snapshot.sampleCount == 0) null else snapshot.helpfulCount.toDouble() / snapshot.sampleCount,
+            averageLatencyMs = snapshot.averageResponseDurationMs.coerceAtLeast(0L)
+        )
+    }
+}
