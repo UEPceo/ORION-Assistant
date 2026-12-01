@@ -90,3 +90,9 @@ Las propuestas deben incluir evidencia, criterio de aceptación, baseline y prue
 Las métricas no deben almacenar prompts, transcripciones, archivos, contactos ni texto libre. Correcciones confirmadas por el usuario se distinguen de inferencias del modelo. No afirmar aprendizaje neuronal cuando únicamente mejora recuperación, planificación, prompts o selección de recursos.
 
 Estado: PR #158 está siendo rebasado sobre main tras las fusiones #156 y #157. El motor y sus tests son una base, no la integración completa con turnos reales, UI ni benchmarks end-to-end.
+
+### 13.1 Evaluación por dominios y feedback explícito
+- PR #165 incorpora un clasificador local de intención por dominios y un bridge de feedback explícito agregado. No almacena el texto de la petición.
+- La heurística es aproximada y no debe usarse como único fundamento de una decisión. Casos multi-intención y ambigüedad requieren corpus de evaluación y precisión/recall.
+- La clasificación causal y benchmark offline se están desarrollando en PR #167 y #168; la atribución persistente de feedback a dominio en PR #169.
+- El feedback es evidencia de experiencia del usuario, no verificación factual automática. No inferir causalidad del rating.
