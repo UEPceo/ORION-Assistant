@@ -704,6 +704,7 @@ class ConversationEngine internal constructor(
 
                 var shouldVerifyDraft = false
                 var liveTtsStreaming = false
+                val generationTimedOut = AtomicBoolean(false)
                 val llmResult = try {
                     val directReply = directTurnResponder?.invoke(userText)?.trim()?.takeIf { it.isNotEmpty() }
                     if (directReply != null) {
@@ -739,7 +740,6 @@ class ConversationEngine internal constructor(
                         // llama.cpp enters a blocking JNI completion call. A coroutine timeout
                         // alone cannot interrupt that native call, so stop it from an independent
                         // watchdog and preserve the tokens already streamed to the transcript.
-                        val generationTimedOut = AtomicBoolean(false)
                         val generationFinishedLock = Any()
                         var generationFinished = false
                         val generationWatchdog = scope.launch {
