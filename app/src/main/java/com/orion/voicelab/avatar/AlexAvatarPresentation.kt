@@ -13,6 +13,42 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 enum class AlexAvatarMode { TWO_D, THREE_D }
 
+enum class AlexVisualPreference { PERFORMANCE, BALANCED, QUALITY }
+
+data class AlexRenderProfile(
+    val preference: AlexVisualPreference,
+    val targetFps: Int,
+    val renderScale: Float,
+    val textureScale: Float,
+    val shadowsEnabled: Boolean,
+    val antiAliasing: Boolean
+)
+
+object AlexVisualSettings {
+    private const val PREFS = "orion_alex_avatar"
+    private const val QUALITY_KEY = "visual_quality"
+
+    fun getPreference(context: Context): AlexVisualPreference =
+        runCatching {
+            AlexVisualPreference.valueOf(
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .getString(QUALITY_KEY, AlexVisualPreference.BALANCED.name)
+                    ?: AlexVisualPreference.BALANCED.name
+            )
+        }.getOrDefault(AlexVisualPreference.BALANCED)
+
+    fun setPreference(context: Context, preference: AlexVisualPreference) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(QUALITY_KEY, preference.name).apply()
+    }
+
+    fun renderProfile(preference: AlexVisualPreference): AlexRenderProfile = when (preference) {
+        AlexVisualPreference.PERFORMANCE -> AlexRenderProfile(preference, 24, 0.60f, 0.50f, false, false)
+        AlexVisualPreference.BALANCED -> AlexRenderProfile(preference, 30, 0.80f, 0.75f, false, true)
+        AlexVisualPreference.QUALITY -> AlexRenderProfile(preference, 60, 1.00f, 1.00f, true, true)
+    }
+}
+
 data class AlexAvatarAssetStatus(
     val installed: Boolean,
     val sizeBytes: Long = 0L,
