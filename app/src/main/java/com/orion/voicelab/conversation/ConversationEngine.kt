@@ -1272,18 +1272,28 @@ class ConversationEngine internal constructor(
     }
 
     fun releaseLoadedModels() {
+        // This method is also called from background and memory-pressure callbacks.
+        // Never tear down the shared native LLM while chat/voice generation or playback
+        // is active. Call termination uses releaseLoadedModelsInternal after its own
+        // cancellation and lifecycle checks.
+        if (isBusy() || languageModel.isGenerating) return
+
         if (startupMutex.tryLock()) {
             try {
-                if (!callRequested.get()) releaseLoadedModelsInternal()
+                if (!callRequested.get() && !isBusy() && !languageModel.isGenerating) {
+                    releaseLoadedModelsInternal()
+                }
             } finally {
                 startupMutex.unlock()
             }
         } else {
-            // Defer RAM release until startup rollback completes. A newer call may
-            // claim the session while this job waits, so re-check before unloading.
+            // Defer RAM release until startup rollback completes. A newer call or chat
+            // generation may start while this job waits, so re-check before unloading.
             scope.launch {
                 startupMutex.withLock {
-                    if (!callRequested.get()) releaseLoadedModelsInternal()
+                    if (!callRequested.get() && !isBusy() && !languageModel.isGenerating) {
+                        releaseLoadedModelsInternal()
+                    }
                 }
             }
         }
