@@ -80,6 +80,7 @@ object PlanningPromptComposer {
             - LOCAL_CREATE_TASK: connectorArguments {title, description?, notes?, category?, priority?}. LOCAL_CREATE_NOTE: {title?, content, category?}.
             - No inventes timestamps epoch. No crees recordatorios con hora calculada por conjetura; si el usuario no ha indicado fecha/hora inequívoca, pregunta primero.
             - Para conectores externos, usa solo operaciones READ listadas en el catálogo salvo que el contrato específico de PescaIA autorice otra operación. No envíes correos, publiques, llames, compres, borres ni modifiques servicios externos sin aprobación específica.
+            - Pide confirmación específica antes de cualquier acción con efectos externos, identificando acción, destino y datos exactos que se enviarán o modificarán.
             - Ejecuta primero los pasos de lectura necesarios; el plan se pausará antes de cualquier escritura no autorizada para mostrar entradas resueltas y pedir confirmación contextual.
             - Si falla un paso, bloquea sus dependientes y explica cómo reanudar. Nunca declares ejecutado un paso sin éxito verificable.
             - No incluyas secretos ni credenciales.
