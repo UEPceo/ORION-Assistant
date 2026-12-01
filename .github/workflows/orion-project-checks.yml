@@ -52,3 +52,8 @@ jobs:
             exit 0
           }
           npm test
+
+      - name: Validate physical-test capture script
+        if: hashFiles('scripts/orion-device-stability-capture.sh') != ''
+        shell: bash
+        run: bash -n scripts/orion-device-stability-capture.sh
