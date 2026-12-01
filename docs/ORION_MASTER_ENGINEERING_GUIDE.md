@@ -577,3 +577,12 @@ Usar siempre etiquetas diferenciadas:
 2. Medir latencia ASR/LLM/TTS, primera muestra de audio, PSS/RAM pico y comportamiento térmico en el dispositivo objetivo.
 3. Medir el tiempo real de la verificación SHA-256 en almacenamiento del dispositivo y decidir si hace falta una fase de verificación en segundo plano.
 4. Probar Fish Audio y Social Broker en dispositivo con credenciales de prueba y revisar el informe exportado tras errores controlados.
+
+## 22. Incidente de reinicio de llamada y presión de memoria (01-12-2026)
+
+- Informe físico del Samsung SM-A176B en ORION 0.8.4: 2.718 MB de RAM disponible frente a un requisito calculado de ~2.814 MB; ASR aparecía cargado, LLM y TTS descargados. El motor de inferencia activo era llama.cpp CPU. La batería estaba al 14 % y el estado térmico era normal.
+- La inspección de `ConversationEngine.startCall()` confirmó que la secuencia anterior cargaba ASR → TTS → LLM. Si `LlamaCppLanguageModel.load()` rechazaba la carga por el preflight de RAM, el `catch` no liberaba los motores ya cargados. Los intentos repetidos podían conservar el coste nativo de ASR/TTS y reproducir el mismo rechazo.
+- El Co-worker activo solo añade instrucciones de especialidad al prompt de sistema mediante `OrionContextIntelligence`; no crea por sí mismo un segundo proceso ni un segundo modelo nativo. No hay evidencia en este informe de que el Co-worker sea la causa del consumo. El prompt puede ocupar más contexto, pero no cambia el preflight basado en tamaño GGUF, contexto y RAM disponible.
+- **PR #154 abierta** (`fix/orion-call-restart-memory-cleanup-2026-12-01`): cambia el orden a LLM → ASR → TTS para evaluar el modelo grande antes de reservar memoria nativa de los otros motores; revierte cargas parciales si falla ASR/TTS/LLM o el inicio de captura; añade una prueba de regresión para orden y descarga tras fallo de ASR.
+- No se ha reducido el umbral de 700 MB, el margen de 512 MB ni las reservas de `ModelMemoryPolicy`. No modificar esos valores sin mediciones en hardware.
+- Estado de validación al abrir PR #154: checks aislados completados correctamente; Build APK debug, Unit/Robolectric, R8/JNI y CodeQL en ejecución. La prueba física de finalizar y reiniciar varias llamadas en SM-A176B sigue pendiente. No fusionar ni distribuir APK hasta verificar CI y dispositivo.
