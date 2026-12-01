@@ -108,6 +108,12 @@ object ResponseFeedbackStore {
     }
 
     @Synchronized
+    fun feedbackByTurn(context: Context, nowMs: Long = System.currentTimeMillis()): Map<String, Boolean> {
+        val retained = readEntries(context).filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }
+        return retained.associate { it.turnId to it.helpful }
+    }
+
+    @Synchronized
     fun snapshot(context: Context, nowMs: Long = System.currentTimeMillis()): UsageFeedbackSnapshot {
         val stored = readEntries(context)
         val recent = stored.filter { nowMs - it.recordedAtMs in 0..RETENTION_MS }
