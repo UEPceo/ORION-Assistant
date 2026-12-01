@@ -781,6 +781,7 @@ private fun TabSegmentButton(
 
 @Composable
 private fun VirtualCallScreen(
+    val context = LocalContext.current
     state: VoiceLabUiState,
     audioLevelFlow: StateFlow<Float>,
     playbackAudioLevelFlow: StateFlow<Float>,
