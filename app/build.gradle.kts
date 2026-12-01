@@ -5,6 +5,7 @@ import java.net.URL
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.Base64
 
 plugins {
     alias(libs.plugins.android.application)
@@ -65,8 +66,8 @@ android {
         applicationId = "com.aistudio.orionvoicelab.kxrqmw"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.8.6"
+        versionCode = 19
+        versionName = "0.8.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val githubClientId = providers.gradleProperty("ORION_GITHUB_CLIENT_ID").orNull
@@ -106,12 +107,27 @@ android {
         }
     }
 
-    val localDebugKeystore = file("${rootDir}/debug.keystore")
-    val ciDebugKeystorePath = System.getenv("ORION_DEBUG_KEYSTORE_PATH")
-    val ciDebugKeystore = ciDebugKeystorePath?.let { file(it) }
+    // Use one repository-pinned debug identity for local and CI debug APKs.
+    // This prevents Android's INSTALL_FAILED_UPDATE_INCOMPATIBLE when a developer
+    // installs a CI APK and later builds the same application locally.
+    val explicitDebugKeystorePath = System.getenv("ORION_DEBUG_KEYSTORE_PATH")
+    val stableDebugKeystore = layout.buildDirectory.file("orion-signing/orion-debug.keystore").get().asFile
+    if (explicitDebugKeystorePath.isNullOrBlank()) {
+        val encodedKey = file("ci/orion-debug-keystore.base64")
+        if (encodedKey.isFile && !stableDebugKeystore.isFile) {
+            stableDebugKeystore.parentFile.mkdirs()
+            val normalized = encodedKey.readText().filterNot(Char::isWhitespace)
+            stableDebugKeystore.writeBytes(Base64.getDecoder().decode(normalized))
+        }
+    }
+    val ciDebugKeystore = explicitDebugKeystorePath?.let { file(it) }
+        ?: stableDebugKeystore.takeIf { it.isFile }
     val ciDebugStorePassword = System.getenv("ORION_DEBUG_STORE_PASSWORD")
+        ?: if (explicitDebugKeystorePath.isNullOrBlank()) "android" else null
     val ciDebugKeyAlias = System.getenv("ORION_DEBUG_KEY_ALIAS")
+        ?: if (explicitDebugKeystorePath.isNullOrBlank()) "androiddebugkey" else null
     val ciDebugKeyPassword = System.getenv("ORION_DEBUG_KEY_PASSWORD")
+        ?: if (explicitDebugKeystorePath.isNullOrBlank()) "android" else null
     val releaseStoreFilePath = providers.gradleProperty("ORION_RELEASE_STORE_FILE").orNull
         ?: System.getenv("ORION_RELEASE_STORE_FILE")
     val releaseStorePassword = providers.gradleProperty("ORION_RELEASE_STORE_PASSWORD").orNull
@@ -139,11 +155,6 @@ android {
                 storePassword = ciDebugStorePassword
                 keyAlias = ciDebugKeyAlias
                 keyPassword = ciDebugKeyPassword
-            } else if (localDebugKeystore.isFile) {
-                storeFile = localDebugKeystore
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
             }
         }
         create("release") {
