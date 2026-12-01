@@ -37,3 +37,18 @@ Esta actualización no introduce cambios de esquema Room, no elimina conversacio
 ## Pendiente de investigación separada
 
 La aceleración Vulkan/Adreno y LiteRT-LM deben desarrollarse como backends experimentales independientes, con detección real, fallback y benchmarks. No forman parte de esta corrección de fiabilidad.
+
+
+## Investigación web integrada en la conversación
+
+- ORION ya tenía un adaptador de descubrimiento DuckDuckGo y un lector HTTPS seguro. En esta revisión se elimina la exigencia de que el usuario diga literalmente «busca en Internet»: las preguntas informativas, explicaciones, consultas de actualidad y peticiones de datos recientes activan la búsqueda automáticamente.
+- Las órdenes explícitas de investigar siguen funcionando. Las consultas sobre recuerdos, Archivo Maestro, historial y datos locales del dispositivo se mantienen dentro de ORION y no se envían al buscador por defecto.
+- Se eliminan direcciones de correo y números telefónicos detectables de la consulta antes de transmitirla al proveedor.
+- Se amplía la clasificación de fuentes oficiales, documentación técnica, publicaciones revisadas por pares y medios secundarios reconocidos. Los dominios no clasificados continúan siendo UNKNOWN y no se presentan como evidencia verificada.
+- El cerebro ya incorpora las fuentes recuperadas al contexto de respuesta. El prompt exige citas numeradas y URL HTTPS completas para que el usuario pueda consultar la fuente original.
+- La recuperación sigue siendo de solo lectura: no ejecuta acciones de páginas web, no cambia el Archivo Maestro ni convierte automáticamente contenido web en recuerdos permanentes.
+- Proveedor integrado: DuckDuckGo HTML, sin clave API. Se limita la búsqueda a cinco resultados y la lectura completa a tres páginas por turno. El proveedor puede cambiar su HTML, aplicar CAPTCHA o limitar peticiones; debe tratarse como degradable y nunca simular resultados.
+
+### Estado de verificación web
+
+La integración y el enrutamiento automático están en la rama. No hay todavía un resultado CI asociado al último commit y no se ha ejecutado una prueba end-to-end en el Samsung SM-A176B. Por tanto, la búsqueda automática está implementada en código, pero no se declara validada en dispositivo ni lista para distribución.
