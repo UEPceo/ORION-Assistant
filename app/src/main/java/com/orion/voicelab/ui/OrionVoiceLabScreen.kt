@@ -168,6 +168,7 @@ import kotlin.math.sin
 
 private enum class OrionTab {
     CALL,
+    CHAT,
     PHONE_TOOLS,
     TASKS,
     CONVERSATIONS,
@@ -548,6 +549,16 @@ fun OrionVoiceLabScreen(
                             )
                         }
 
+                        OrionTab.CHAT -> {
+                            StandaloneChatScreen(
+                                state = state,
+                                onSendTextMessage = viewModel::sendStandaloneChatMessage,
+                                onReadChatAttachment = viewModel::readChatAttachment,
+                                onNewConversation = viewModel::createNewConversation,
+                                onOpenHistory = { selectedTab = OrionTab.CONVERSATIONS }
+                            )
+                        }
+
                         OrionTab.CONVERSATIONS -> {
                             ConversationsHistoryScreen(
                                 state = state,
@@ -707,6 +718,13 @@ private fun TopBrandAndTabs(
                         modifier = tabItemMod("tab_call")
                     )
                     TabSegmentButton(
+                        selected = selectedTab == OrionTab.CHAT,
+                        icon = Icons.Outlined.Forum,
+                        label = "Chat",
+                        onClick = { onSelectTab(OrionTab.CHAT) },
+                        modifier = tabItemMod("tab_chat")
+                    )
+                    TabSegmentButton(
                         selected = selectedTab == OrionTab.TASKS,
                         icon = Icons.Outlined.CheckCircle,
                         label = stringResource(R.string.tab_tasks),
@@ -715,6 +733,7 @@ private fun TopBrandAndTabs(
                     )
                     TabSegmentButton(
                         selected = selectedTab == OrionTab.MORE ||
+                            selectedTab == OrionTab.CHAT ||
                             selectedTab == OrionTab.CONVERSATIONS ||
                             selectedTab == OrionTab.MEMORY ||
                             selectedTab == OrionTab.CONNECTORS ||
@@ -1141,10 +1160,100 @@ private fun VirtualCallScreen(
 
 
 @Composable
+private fun StandaloneChatScreen(
+    state: VoiceLabUiState,
+    onSendTextMessage: (String) -> Boolean,
+    onReadChatAttachment: suspend (Uri) -> ChatAttachment,
+    onNewConversation: () -> Unit,
+    onOpenHistory: () -> Unit
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(state.conversationTurns.size, state.streamingAssistantText) {
+        val count = listState.layoutInfo.totalItemsCount
+        if (count > 0) listState.animateScrollToItem(count - 1)
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().widthIn(max = 720.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Chat con ORION", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    state.activeConversationTitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TextButton(onClick = onOpenHistory) { Text("Historial") }
+            IconButton(onClick = onNewConversation) {
+                Icon(Icons.Filled.Add, contentDescription = "Nueva conversación")
+            }
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (state.conversationTurns.isEmpty() && state.streamingAssistantText.isBlank()) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("¿En qué puedo ayudarte?", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                "Escribe aquí directamente. No necesitas iniciar una llamada ni activar el micrófono. ORION utilizará el modelo de texto y guardará esta conversación.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            items(state.conversationTurns, key = { "standalone_${it.id}" }) { turn ->
+                OrionConversationTurnCard(turn = turn)
+            }
+            if (state.streamingAssistantText.isNotBlank()) {
+                item(key = "standalone_streaming") {
+                    OrionStreamingReplyCard(text = state.streamingAssistantText)
+                }
+            }
+        }
+        if (state.standaloneChatStatus.isNotBlank()) {
+            Text(
+                state.standaloneChatStatus,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        ConversationChatComposer(
+            state = state,
+            onSendTextMessage = onSendTextMessage,
+            onReadChatAttachment = onReadChatAttachment,
+            standalone = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
 private fun ConversationChatComposer(
     state: VoiceLabUiState,
     onSendTextMessage: (String) -> Boolean,
     onReadChatAttachment: suspend (Uri) -> ChatAttachment,
+    standalone: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -1186,10 +1295,11 @@ private fun ConversationChatComposer(
             }
         }
     }
-    val canSend = state.isCallActive &&
-        state.conversationState == ConversationState.LISTENING &&
-        !readingAttachments &&
-        (draft.isNotBlank() || attachments.isNotEmpty())
+    val canSend = (if (standalone) {
+        !state.isCallActive && !state.isStandaloneChatGenerating
+    } else {
+        state.isCallActive && state.conversationState == ConversationState.LISTENING
+    }) && !readingAttachments && (draft.isNotBlank() || attachments.isNotEmpty())
     val sendMessage: () -> Unit = {
         if (canSend) {
             val payload = ChatAttachmentReader.buildMessage(draft, attachments)
@@ -1251,7 +1361,8 @@ private fun ConversationChatComposer(
                 onValueChange = { draft = it },
                 modifier = Modifier.fillMaxWidth().testTag("conversation_chat_input"),
                 placeholder = { Text("Escribe un mensaje para ORION…") },
-                enabled = !state.isCallActive || state.conversationState == ConversationState.LISTENING,
+                enabled = if (standalone) !state.isStandaloneChatGenerating && !state.isCallActive
+                    else !state.isCallActive || state.conversationState == ConversationState.LISTENING,
                 minLines = 1,
                 maxLines = 4,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -1284,9 +1395,11 @@ private fun ConversationChatComposer(
                     Text("Enviar")
                 }
             }
-            if (!state.isCallActive) {
+            if (standalone && state.isStandaloneChatGenerating) {
+                Text("ORION está generando la respuesta…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            } else if (!standalone && !state.isCallActive) {
                 Text("Inicia la conversación para enviar mensajes y archivos.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else if (state.conversationState != ConversationState.LISTENING) {
+            } else if (!standalone && state.conversationState != ConversationState.LISTENING) {
                 Text("Espera a que ORION termine de responder para enviar otro mensaje.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
