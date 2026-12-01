@@ -1612,6 +1612,141 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         return conversationEngine.submitTextTurn(text)
     }
 
+    /**
+     * Text-only conversation path. It loads only the language model: no microphone,
+     * ASR, telephony routing or TTS resources are started for standalone chat.
+     */
+    fun sendStandaloneChatMessage(text: String): Boolean {
+        val cleanText = text.trim()
+        if (cleanText.isBlank() || _uiState.value.isCallActive ||
+            _uiState.value.isStandaloneChatGenerating || languageModel.isGenerating
+        ) return false
+
+        _uiState.update {
+            it.copy(
+                isStandaloneChatGenerating = true,
+                standaloneChatStatus = "Preparando el modelo de texto…",
+                streamingAssistantText = ""
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                persistenceMutex.withLock {
+                    if (activeConversationIdSnapshot <= 0L) {
+                        activeConversationIdSnapshot = conversationRepository.ensureLatestOrCreateConversation()
+                    }
+                }
+                val conversationId = activeConversationIdSnapshot
+                val userTurn = persistenceMutex.withLock {
+                    conversationRepository.appendUserMessage(
+                        conversationId = conversationId,
+                        text = cleanText,
+                        audioMs = 0L,
+                        decodeMs = 0L
+                    )
+                }
+                val turnsAfterUser = persistenceMutex.withLock {
+                    conversationRepository.loadConversationTurns(conversationId)
+                }
+                val summary = persistenceMutex.withLock {
+                    conversationRepository.getConversationSummary(conversationId)
+                }
+                latestConversationSummary = summary?.summaryText.orEmpty()
+                _uiState.update {
+                    it.copy(
+                        activeConversationId = conversationId,
+                        activeConversationTitle = summary?.title ?: it.activeConversationTitle,
+                        conversationTurns = turnsAfterUser,
+                        streamingAssistantText = "",
+                        standaloneChatStatus = "Generando respuesta…"
+                    )
+                }
+
+                if (!languageModel.isLoaded()) languageModel.load()
+
+                val memoryContext = if (latestIdentity.memoryEnabled) {
+                    latestMemories
+                        .sortedByDescending { memory -> memory.importance }
+                        .take(12)
+                        .joinToString("\n") { memory -> "- ${memory.category}: ${memory.content}" }
+                } else ""
+                val masterContext = withContext(Dispatchers.IO) {
+                    OrionMasterFile.PERMANENT_IDENTITY_CONTEXT + "\n\n" +
+                        OrionMasterFile.promptContext(appContext, cleanText)
+                }
+                val systemPrompt = ContextPromptBuilder.buildSystemPrompt(
+                    identity = latestIdentity,
+                    conversationSummary = latestConversationSummary,
+                    activeCoworker = latestSelectedCoworker
+                ) + "\n\n" + masterContext +
+                    if (memoryContext.isNotBlank()) "\n\nMemoria relevante disponible:\n$memoryContext" else ""
+
+                val history = turnsAfterUser.takeLast(12).map { turn ->
+                    ChatMessage(role = turn.role, content = turn.text, timestampMs = turn.timestampMs)
+                }
+                val streamed = StringBuilder()
+                val generated = languageModel.generateReply(
+                    systemPrompt = systemPrompt,
+                    history = history
+                ) { token ->
+                    streamed.append(token)
+                    val visible = streamed.toString()
+                    _uiState.update { current ->
+                        current.copy(streamingAssistantText = visible)
+                    }
+                }
+                val reply = generated.text.ifBlank { streamed.toString() }.trim()
+                if (reply.isBlank() || generated.cancelled) {
+                    throw IllegalStateException("ORION no ha podido completar la respuesta.")
+                }
+                val latency = TurnLatencyMetrics(
+                    asrMs = 0L,
+                    llmFirstTokenMs = generated.firstTokenMs,
+                    llmTotalMs = generated.totalMs,
+                    llmTokensGenerated = generated.tokensGenerated,
+                    llmTokensPerSec = generated.tokensPerSecond,
+                    llmDecodeTokensPerSec = generated.decodeTokensPerSecond,
+                    ttsSynthMs = 0L,
+                    synthesizedAudioMs = 0L,
+                    endToSpeechStartMs = generated.firstTokenMs,
+                    responseDurationMs = generated.totalMs
+                )
+                val assistantTurn = persistenceMutex.withLock {
+                    conversationRepository.appendAssistantMessage(conversationId, reply, latency)
+                }
+                val completedTurns = persistenceMutex.withLock {
+                    conversationRepository.loadConversationTurns(conversationId)
+                }
+                val completedSummary = persistenceMutex.withLock {
+                    conversationRepository.getConversationSummary(conversationId)
+                }
+                latestConversationSummary = completedSummary?.summaryText.orEmpty()
+                _uiState.update {
+                    it.copy(
+                        conversationTurns = completedTurns,
+                        activeConversationTitle = completedSummary?.title ?: it.activeConversationTitle,
+                        streamingAssistantText = "",
+                        standaloneChatStatus = "Respuesta completada · primer token ${generated.firstTokenMs} ms"
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val message = error.message ?: "Error al generar la respuesta."
+                recordError("Chat independiente: $message", error)
+                _uiState.update {
+                    it.copy(
+                        streamingAssistantText = "",
+                        standaloneChatStatus = message
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isStandaloneChatGenerating = false) }
+            }
+        }
+        return true
+    }
+
     fun interruptCall() {
         cancelDelayedVoiceConfirmJob(clearPending = false)
         conversationEngine.interruptSpeaking()
