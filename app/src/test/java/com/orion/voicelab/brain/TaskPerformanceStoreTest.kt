@@ -73,4 +73,29 @@ class TaskPerformanceStoreTest {
         assertEquals(1.0, snapshot.byDomain.getValue(SelfImprovementTaskDomain.REASONING).completionRate, 0.0001)
         assertEquals(800L, snapshot.byDomain.getValue(SelfImprovementTaskDomain.REASONING).averageLatencyMs)
     }
+    @Test fun explicitRatingsJoinToCompletedTurnMetricsWithoutText() {
+        val now = 1_800_000_000_000L
+        repeat(6) { index ->
+            val id = "turn-rated-$index"
+            TaskPerformanceStore.record(
+                app,
+                TaskPerformanceObservation(id, SelfImprovementTaskDomain.REASONING, true, null, 900, now),
+                now
+            )
+            ResponseFeedbackStore.record(
+                app, id, helpful = index < 4, responseDurationMs = 900,
+                nowMs = now, domain = SelfImprovementTaskDomain.REASONING
+            )
+        }
+        val metrics = TaskPerformanceStore.evaluate(app, now).byDomain.getValue(SelfImprovementTaskDomain.REASONING)
+        assertEquals(6, metrics.sampleCount)
+        assertEquals(6, metrics.ratedCount)
+        assertEquals(4, metrics.helpfulCount)
+        assertEquals(2.0 / 3.0, metrics.helpfulRate!!, 0.0001)
+        assertEquals(2.0 / 3.0, metrics.qualityScore, 0.0001)
+        val rawPerformance = app.getSharedPreferences("orion_task_performance", 0).getString("observations", "").orEmpty()
+        assertFalse(rawPerformance.contains("transcript"))
+        assertFalse(rawPerformance.contains("reply"))
+    }
+
 }
