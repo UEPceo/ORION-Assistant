@@ -203,7 +203,7 @@ object ChatAudioAttachmentTranscriber {
         }
 
         fun release(): FloatArray {
-            val result = values.copyOf(size)
+            val result = if (size == values.size) values else values.copyOf(size)
             values = FloatArray(0)
             size = 0
             return result
