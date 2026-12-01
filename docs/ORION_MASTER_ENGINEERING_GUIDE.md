@@ -577,3 +577,16 @@ Usar siempre etiquetas diferenciadas:
 2. Medir latencia ASR/LLM/TTS, primera muestra de audio, PSS/RAM pico y comportamiento térmico en el dispositivo objetivo.
 3. Medir el tiempo real de la verificación SHA-256 en almacenamiento del dispositivo y decidir si hace falta una fase de verificación en segundo plano.
 4. Probar Fish Audio y Social Broker en dispositivo con credenciales de prueba y revisar el informe exportado tras errores controlados.
+
+
+## 22. Auditoría 2026-12-01 — rollback de modelos nativos al iniciar conversación
+
+- Base remota: `main` en `6c4705005cb2a6457bfac6b613116b531b548f69`, ORION 0.8.4 / versionCode 16. No se restauró ninguna versión previa.
+- CI de ese SHA: quality `46596086058` (Unit/Robolectric y R8/JNI, ambos jobs success), debug APK `46596086210` success y CodeQL `46596086062` success.
+- APK debug de main descargado desde artifact `15461746952`, tamaño 96,332,595 bytes; SHA-256 `8141249ddd3ca75fa825048756fabbc92c8ffd34099d16b1b33a237569e2658a`. Es build debug, no release ni validación física.
+- La PR #154 detectó que el arranque en main cargaba ASR → TTS → LLM. El preflight de RAM del LLM podía rechazar la carga después de reservar memoria nativa de ASR/TTS; el catch no liberaba esos motores. PR #154 tiene CI verde, pero su base era el commit `3b9d195`, anterior al main actual, y no se fusionó.
+- Se creó una rama limpia desde el HEAD actual: `fix/orion-startup-rollback-mainline-2026-12-01`. Cambios: LLM primero; serialización de startup/rollback con Mutex; liberar motores parcialmente cargados tras fallo, cancelación, invalidez de sesión, rechazo de routing/captura y excepción; sin cambiar umbrales de RAM ni UI.
+- Pruebas nuevas: fallo ASR después de cargar LLM; fallo TTS después de cargar LLM y ASR; cancelación durante carga ASR que debe liberar el LLM. Las pruebas se añadieron pero aún no se ejecutaron en esta rama.
+- HEAD de la rama: `174d5c87c2eff1076e0cfb54848bbc5ce55addab`. CI de la rama pendiente. No se declara compilación/test aprobados ni APK de esta rama.
+- Validación física en Galaxy SM-A176B: pendiente. La evidencia de baja RAM (2,718 MB disponibles frente a ~2,814 MB estimados) procede del informe previo y motiva el cambio; no demuestra que este parche resuelva el comportamiento en dispositivo.
+- Siguiente: ejecutar CI en SHA exacto, revisar resultados y APK; inspeccionar las rutas de rollback; mantener draft hasta completar reinicio repetido de llamadas y memoria en dispositivo.
