@@ -16,6 +16,19 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.orion.voicelab.brain.ResponseFeedbackStore
+import com.orion.voicelab.brain.TaskPerformanceStore
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -147,6 +160,7 @@ fun OrionDiagnosticsPanel(state: VoiceLabUiState) {
                 label = "Salida de audio",
                 value = "${if (hw.isPlaying) "reproduciendo" else "en espera"} · ruta ${hw.audioOutputRoute}"
             )
+            SelfImprovementMetricsCard()
             DiagnosticLine(
                 label = "Últimos errores",
                 value = if (state.recentErrors.isEmpty()) {
@@ -171,4 +185,72 @@ private fun DiagnosticLine(
         style = MaterialTheme.typography.bodySmall,
         color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
     )
+}
+
+@Composable
+private fun SelfImprovementMetricsCard() {
+    val context = LocalContext.current
+    var refreshVersion by remember { mutableIntStateOf(0) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val feedback = remember(context, refreshVersion) { ResponseFeedbackStore.snapshot(context) }
+    val performance = remember(context, refreshVersion) { TaskPerformanceStore.evaluate(context) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag("self_improvement_metrics"),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("Automejora supervisada", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            DiagnosticLine("Turnos observados", performance.totalSamples.toString())
+            DiagnosticLine(
+                "Feedback explícito",
+                if (feedback.sampleCount == 0) "sin valoraciones" else "${feedback.sampleCount} · ${(feedback.helpfulRate * 100).toInt()}% útil"
+            )
+            if (performance.byDomain.isNotEmpty()) {
+                Text("Resultados por dominio", style = MaterialTheme.typography.labelMedium)
+                performance.byDomain.entries.sortedBy { it.key.name }.forEach { (domain, metric) ->
+                    val quality = metric.helpfulRate?.let { "${(it * 100).toInt()}% útil" } ?: "${(metric.completionRate * 100).toInt()}% completado"
+                    val latency = if (metric.averageLatencyMs > 0) " · ${metric.averageLatencyMs} ms" else ""
+                    DiagnosticLine(domain.name, "${metric.sampleCount} muestras · ${metric.ratedCount} valoradas · $quality$latency")
+                }
+            }
+            if (feedback.reasonCounts.isNotEmpty()) {
+                Text("Motivos de feedback negativo", style = MaterialTheme.typography.labelMedium)
+                feedback.reasonCounts.entries.sortedByDescending { it.value }.forEach { (reason, count) ->
+                    DiagnosticLine(reason.label, count.toString())
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { refreshVersion++ }) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text("Actualizar")
+                }
+                TextButton(onClick = { confirmClear = true }) {
+                    Icon(Icons.Outlined.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text("Borrar datos")
+                }
+            }
+        }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Borrar datos de automejora") },
+            text = { Text("Se eliminarán las valoraciones y las métricas locales de turnos. No se borrarán conversaciones ni recuerdos.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    ResponseFeedbackStore.clear(context)
+                    TaskPerformanceStore.clear(context)
+                    refreshVersion++
+                    confirmClear = false
+                }) { Text("Borrar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } }
+        )
+    }
 }
