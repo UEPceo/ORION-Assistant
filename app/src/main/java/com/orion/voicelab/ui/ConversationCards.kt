@@ -3,12 +3,15 @@ package com.orion.voicelab.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.ThumbDown
@@ -23,6 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.data.ChatRole
 import com.orion.voicelab.data.ConversationTurn
+import com.orion.voicelab.brain.ResponseFeedbackReason
 import java.util.Locale
 
 @Composable
@@ -30,10 +34,12 @@ internal fun OrionConversationTurnCard(
     turn: ConversationTurn,
     assistantName: String = "ORION",
     feedbackValue: Boolean? = null,
-    onFeedback: ((Boolean) -> Unit)? = null
+    feedbackReason: ResponseFeedbackReason? = null,
+    onFeedback: ((Boolean, ResponseFeedbackReason?) -> Unit)? = null
 ) {
     val isUser = turn.role == ChatRole.USER
     var selectedFeedback by remember(turn.id) { mutableStateOf(feedbackValue) }
+    var selectedReason by remember(turn.id) { mutableStateOf(feedbackReason) }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("call_turn_${turn.id}"),
         shape = MaterialTheme.shapes.medium,
@@ -76,16 +82,30 @@ internal fun OrionConversationTurnCard(
                 ) {
                     Text("¿Te ha servido?", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     IconButton(
-                        onClick = { selectedFeedback = true; onFeedback(true) },
+                        onClick = { selectedFeedback = true; selectedReason = null; onFeedback(true, null) },
                         modifier = Modifier.testTag("feedback_positive_${turn.id}")
                     ) {
                         Icon(Icons.Default.ThumbUp, contentDescription = "Respuesta útil", tint = if (selectedFeedback == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(
-                        onClick = { selectedFeedback = false; onFeedback(false) },
+                        onClick = { selectedFeedback = false; selectedReason = null; onFeedback(false, null) },
                         modifier = Modifier.testTag("feedback_negative_${turn.id}")
                     ) {
                         Icon(Icons.Default.ThumbDown, contentDescription = "Respuesta no útil", tint = if (selectedFeedback == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (selectedFeedback == false) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
+                        ) {
+                            ResponseFeedbackReason.entries.forEach { reason ->
+                                FilterChip(
+                                    selected = selectedReason == reason,
+                                    onClick = { selectedReason = reason; onFeedback(false, reason) },
+                                    label = { Text(reason.label, maxLines = 1) }
+                                )
+                            }
+                        }
                     }
                     if (selectedFeedback != null) Text("Valoración guardada localmente", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                 }
