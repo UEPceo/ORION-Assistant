@@ -131,9 +131,6 @@ jobs:
       - name: Build debug APK
         env:
           ORION_GITHUB_CLIENT_ID: ${{ env.ORION_GITHUB_CLIENT_ID }}
-          ORION_DEBUG_STORE_PASSWORD: ${{ secrets.ORION_DEBUG_STORE_PASSWORD }}
-          ORION_DEBUG_KEY_ALIAS: ${{ secrets.ORION_DEBUG_KEY_ALIAS }}
-          ORION_DEBUG_KEY_PASSWORD: ${{ secrets.ORION_DEBUG_KEY_PASSWORD }}
         shell: bash
         run: |
           set -o pipefail
