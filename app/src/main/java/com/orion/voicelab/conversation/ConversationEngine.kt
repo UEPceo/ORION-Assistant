@@ -227,7 +227,7 @@ class ConversationEngine internal constructor(
             try {
                 // Admit the largest native allocation first, while Android's available-RAM
                 // snapshot is not yet reduced by ASR/TTS residency. The LLM policy already
-                // reserves headroom for the rest of the app and the audio stack.
+                // reserves headroom for the rest of the app and the audio stack. Keep ASR/TTS after this gate.
                 val llmLoadMs = languageModel.load()
                 notifyModelLoadStates()
                 if (!isSessionValid(sessionEpoch)) return@launch
