@@ -129,7 +129,8 @@ class DuckDuckGoKnowledgeSource : KnowledgeSource {
         ) return null
         val host = uri.host.lowercase(Locale.ROOT)
         if (host == "duckduckgo.com" || host.endsWith(".duckduckgo.com")) return null
-        return uri.toASCIIString().takeIf { it.length <= MAX_URL_CHARS }
+        return SafeWebPageReader.normalizePublicHttpsUrl(uri.toASCIIString())
+            ?.takeIf { it.length <= MAX_URL_CHARS }
     }
 
     private fun cleanHtml(value: String): String = value
@@ -168,20 +169,97 @@ object WebSearchIntentPolicy {
     private val explicitPrefixes = listOf(
         "busca en internet", "busca en la web", "búscalo en internet",
         "búscalo en la web", "investiga en internet", "investiga en la web",
-        "consulta internet", "consulta la web", "busca online",
-        "search the web", "search online", "look this up", "look it up online"
+        "consulta internet", "consulta la web", "busca online", "búscame", "buscame",
+        "investiga", "consulta", "search the web", "search online",
+        "look this up", "look it up online"
+    )
+
+    private val informationStarters = listOf(
+        "que ", "qué ", "quien ", "quién ", "quienes ", "quiénes ",
+        "cual ", "cuál ", "cuales ", "cuáles ", "como ", "cómo ",
+        "cuando ", "cuándo ", "donde ", "dónde ", "por que ", "por qué ",
+        "cuanto ", "cuánto ", "cuanta ", "cuánta ", "cuantos ", "cuántos ",
+        "cuantas ", "cuántas ", "explica ", "explícame ", "explicame ",
+        "dime ", "cuéntame ", "cuentame ", "háblame de ", "hablame de ",
+        "información sobre ", "informacion sobre ", "datos sobre ",
+        "investigación sobre ", "investigacion sobre ", "research about ",
+        "me gustaría saber ", "me gustaria saber ", "quisiera saber ",
+        "querría saber ", "querria saber ", "quiero conocer ",
+        "me gustaría conocer ", "me gustaria conocer ", "dame detalles ",
+        "cuéntame sobre ", "cuentame sobre ", "háblame sobre ", "hablame sobre ",
+        "necesito saber ", "quiero saber ", "me puedes decir ",
+        "puedes decirme ", "podrías decirme ", "podrias decirme ",
+        "cuál es ", "cuál fue ", "quién es ", "quién fue ",
+        "necesito que me digas ", "necesito que me diga ",
+        "need you to tell me ", "can you tell me ", "could you tell me ",
+        "what ", "who ", "where ", "when ", "why ", "how ", "which ",
+        "tell me about ", "explain ", "define ", "describe ", "how much ",
+        "how many ", "what is ", "what are ", "who is ", "who are "
+    )
+
+    private val freshnessTerms = listOf(
+        "hoy", "ahora", "actual", "actualidad", "último", "ultima", "última",
+        "últimos", "ultimos", "vigente", "mañana", "esta semana", "este mes",
+        "precio", "cotización", "cotizacion", "noticias", "pronóstico",
+        "pronostico", "tiempo en ", "temperatura en ", "horario de ",
+        "abierto ahora", "resultados de ", "clasificación de ", "version actual",
+        "weather in ", "temperature in ", "forecast", "latest ", "current ",
+        "price of ", "news about ", "who won ", "score of "
+    )
+
+    private val localOrPersonalTerms = listOf(
+        "qué recuerdas de mí", "que recuerdas de mi", "qué sabes de mí",
+        "que sabes de mi", "mi archivo maestro", "nuestro archivo maestro",
+        "esta conversación", "esta conversacion", "conversaciones anteriores",
+        "mis recuerdos", "mi memoria", "mis contactos", "mi agenda",
+        "mis tareas", "mi historial", "lo que te enseñé", "lo que te enseñe"
     )
 
     fun requiresWebSearch(text: String): Boolean = searchTerms(text) != null
 
-    /** Removes the command prefix and common direct identifiers before sending a query. */
+    /**
+     * Searches factual/informational requests automatically, while keeping personal-memory
+     * and local-device requests inside ORION. Explicit web-search commands always take priority.
+     */
     fun searchTerms(text: String): String? {
         var value = text.trim()
-        val prefix = explicitPrefixes.firstOrNull { value.startsWith(it, ignoreCase = true) } ?: return null
-        value = value.drop(prefix.length).trimStart(' ', ':', ',', ';')
-        value = value.replace(Regex("[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("(?<!\\w)(?:\\+?\\d[\\d\\s().-]{7,}\\d)(?!\\w)"), " ")
-            .replace(Regex("\\s+"), " ").trim()
+        if (value.length < 3) return null
+        val normalized = value.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+        val explicitPrefix = explicitPrefixes.firstOrNull {
+            normalized == it || normalized.startsWith("$it ") ||
+                normalized.startsWith("$it:") || normalized.startsWith("$it,")
+        }
+        if (explicitPrefix == null) {
+            if (localOrPersonalTerms.any(normalized::contains)) return null
+            val startsWithQuestion = normalized.startsWith("¿") ||
+                informationStarters.any(normalized::startsWith)
+            val asksForFreshData = freshnessTerms.any(normalized::contains)
+            val asksForExplanation = normalized.startsWith("enséñame ") ||
+                normalized.startsWith("enseñame ") ||
+                normalized.startsWith("describe ") ||
+                normalized.startsWith("define ") ||
+                normalized.startsWith("resume ") ||
+                normalized.startsWith("resúmeme ") ||
+                normalized.startsWith("compara ") ||
+                normalized.startsWith("dame información") ||
+                normalized.startsWith("dame informacion")
+            val hasQuestionMark = normalized.contains("?") || normalized.contains("¿")
+            if (!startsWithQuestion && !asksForFreshData && !asksForExplanation && !hasQuestionMark) {
+                return null
+            }
+        } else {
+            value = value.drop(explicitPrefix.length).trimStart(' ', ':', ',', ';')
+        }
+
+        // Do not transmit direct contact identifiers as part of a search query.
+        value = value.replace(
+            Regex("[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE),
+            " "
+        ).replace(
+            Regex("(?<!\\w)(?:\\+?\\d[\\d\\s().-]{7,}\\d)(?!\\w)"),
+            " "
+        ).replace(Regex("\\s+"), " ").trim()
+
         return value.takeIf { it.length >= 3 }?.take(240)
     }
 }
@@ -214,6 +292,16 @@ internal object WebAuthorityClassifier {
         "asturias.es", "juntadeextremadura.es", "comunidad.madrid", "regiondemurcia.es",
         "canarias.es", "larioja.org", "europa.eu", "who.int", "un.org"
     )
+    private val reputableSecondaryHosts = setOf(
+        "britannica.com", "reuters.com", "apnews.com", "bbc.com", "bbc.co.uk",
+        "theguardian.com", "nature.com", "science.org", "scientificamerican.com",
+        "nationalgeographic.com", "history.com", "smithsonianmag.com",
+        "ourworldindata.org", "statista.com", "investopedia.com"
+    )
+    private val peerReviewedHosts = setOf(
+        "pubmed.ncbi.nlm.nih.gov", "nejm.org", "thelancet.com",
+        "jamanetwork.com", "bmj.com", "cell.com", "pnas.org"
+    )
     private val technicalHosts = setOf(
         "developer.android.com", "kotlinlang.org", "docs.python.org",
         "developer.mozilla.org", "docs.github.com",
@@ -227,6 +315,10 @@ internal object WebAuthorityClassifier {
                 EvidenceAuthority.OFFICIAL_PRIMARY
             normalized in technicalHosts || technicalHosts.any { normalized.endsWith(".$it") } ->
                 EvidenceAuthority.PRIMARY_TECHNICAL
+            normalized in peerReviewedHosts || peerReviewedHosts.any { normalized.endsWith(".$it") } ->
+                EvidenceAuthority.PEER_REVIEWED
+            normalized in reputableSecondaryHosts || reputableSecondaryHosts.any { normalized.endsWith(".$it") } ->
+                EvidenceAuthority.REPUTABLE_SECONDARY
             else -> EvidenceAuthority.UNKNOWN
         }
     }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
@@ -21,8 +22,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.orion.voicelab.data.ChatRole
 import com.orion.voicelab.data.ConversationTurn
@@ -59,7 +65,7 @@ internal fun OrionConversationTurnCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isUser) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
             )
-            Text(text = turn.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            LinkifiedConversationText(turn.text)
             if (isUser && turn.audioMs > 0) {
                 Text(
                     text = String.format(Locale.getDefault(), "audio %.1f s · ASR %d ms", turn.audioMs / 1000.0, turn.decodeMs),
@@ -134,7 +140,45 @@ internal fun OrionStreamingReplyCard(text: String, assistantName: String = "ORIO
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.secondary
             )
-            Text(text = text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            LinkifiedConversationText(text)
         }
     }
+}
+
+
+@Composable
+private fun LinkifiedConversationText(text: String) {
+    val uriHandler = LocalUriHandler.current
+    val linkColor = MaterialTheme.colorScheme.tertiary
+    val annotated = remember(text, linkColor) {
+        buildAnnotatedString {
+            val pattern = Regex("https://[^\\s)<>]+", RegexOption.IGNORE_CASE)
+            var cursor = 0
+            pattern.findAll(text).forEach { match ->
+                val rawUrl = match.value
+                val url = rawUrl.trimEnd('.', ',', ';', ':', '!', '?', ')', ']')
+                if (url.isBlank() || match.range.first < cursor) return@forEach
+                append(text.substring(cursor, match.range.first))
+                pushStringAnnotation(tag = "ORION_WEB_URL", annotation = url)
+                pushStyle(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
+                append(url)
+                pop()
+                pop()
+                append(rawUrl.removePrefix(url))
+                cursor = match.range.last + 1
+            }
+            if (cursor < text.length) append(text.substring(cursor))
+        }
+    }
+    ClickableText(
+        text = annotated,
+        style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+        onClick = { offset ->
+            annotated.getStringAnnotations("ORION_WEB_URL", offset, offset)
+                .firstOrNull()
+                ?.item
+                ?.takeIf { it.startsWith("https://", ignoreCase = true) }
+                ?.let { url -> runCatching { uriHandler.openUri(url) } }
+        }
+    )
 }
