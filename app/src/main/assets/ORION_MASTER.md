@@ -89,10 +89,16 @@ Las propuestas deben incluir evidencia, criterio de aceptación, baseline y prue
 
 Las métricas no deben almacenar prompts, transcripciones, archivos, contactos ni texto libre. Correcciones confirmadas por el usuario se distinguen de inferencias del modelo. No afirmar aprendizaje neuronal cuando únicamente mejora recuperación, planificación, prompts o selección de recursos.
 
-Estado: PR #159 (motor de evaluación) y PR #170 (clasificador + puente de feedback) están fusionados. La integración con turnos reales, benchmarks representativos y UI de métricas sigue en desarrollo; el circuito todavía no es autónomo.
+Estado actualizado 01-12-2026: PR #159/#170 motor/clasificador, #176 startup rollback, #177 clasificación detallada, #186 feedback local, #187 benchmark offline y #188 observación de turnos se han integrado en main con CI verde. PR #192 dashboard local está en CI; todavía requiere validar en dispositivo. El circuito continúa supervisado y no se auto-modifica.
 
 ### 13.1 Evaluación por dominios y feedback explícito
-- PR #170 incorpora el clasificador local y el bridge de feedback agregado. No almacena el texto de la petición.
+- Clasificación local de intención con dominios, multi-intención y confianza heurística no calibrada.
+- Feedback por respuesta: utilidad positiva/negativa y motivos estructurados opcionales; no texto libre. Local, 100 registros máximo y 30 días.
+- Benchmark: 24 ejemplos sintéticos en español; accuracy y métricas por dominio. Es pequeño, no representativo y no prueba generalización.
+- Observación tras turno completado: ID opaco, dominio, completado, latencia y timestamp; no prompts, respuestas, adjuntos ni transcripciones. Retención 250 registros máximo y 30 días.
+- Feedback se enlaza por ID de turno a métricas agregadas; rating refleja utilidad percibida, no exactitud factual ni causalidad.
+- Dashboard de diagnóstico con refresco, métricas por dominio y borrado confirmado, sin borrar chats ni recuerdos: PR #192 pendiente CI.
+- Las métricas requieren muestras suficientes y evaluación de baseline. No se entrena pesos ni se aplican cambios autónomos a código, prompts, permisos o modelos.
 - PR #177 propone una clasificación detallada con dominios coincidentes, indicador multi-intención y confianza heurística; la confianza se limita para entradas ambiguas y no está calibrada.
 - PR #171–#175 cubren paquetes de revisión, refinamiento de clasificación, benchmark offline, agregación por dominio y UI de valoración; están en validación, algunos checks han fallado y deben estabilizarse antes de integrar.
 - El benchmark offline es pequeño y no representativo. Casos multi-intención requieren corpus más amplio y medición de precisión/recall.
