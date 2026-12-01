@@ -7,6 +7,7 @@ import android.media.MediaFormat
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.orion.voicelab.asr.SpeechRecognitionEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -66,6 +67,8 @@ object ChatAudioAttachmentTranscriber {
                     extractedText = result.text.trim().take(12_000),
                     note = if (result.text.isBlank()) "No se detectó voz reconocible." else "Audio transcrito localmente."
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 ChatAttachment(
                     displayName = name,
@@ -110,6 +113,8 @@ object ChatAudioAttachmentTranscriber {
             val info = MediaCodec.BufferInfo()
             var inputEnded = false
             var outputEnded = false
+            var idleCycles = 0
+            val maxIdleCycles = 12_000
             var encoding = android.media.AudioFormat.ENCODING_PCM_16BIT
             while (!outputEnded) {
                 if (!inputEnded) {
@@ -133,8 +138,12 @@ object ChatAudioAttachmentTranscriber {
                             encoding = outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
                         }
                     }
-                    MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                    MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                        idleCycles++
+                        check(idleCycles < maxIdleCycles) { "El códec de audio no terminó la decodificación." }
+                    }
                     else -> if (index >= 0) {
+                        idleCycles = 0
                         val buffer = codec.getOutputBuffer(index)
                         if (buffer != null && info.size > 0) {
                             buffer.position(info.offset)
