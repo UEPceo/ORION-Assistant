@@ -53,6 +53,21 @@ internal object OrionDatabaseEncryption {
         passphrase
     }
 
+    internal fun storePassphraseForCurrentInstall(context: Context, passphrase: ByteArray) = synchronized(lock) {
+        require(String(passphrase, Charsets.UTF_8).matches(Regex("[0-9a-f]{64}"))) {
+            "La clave SQLCipher importada no tiene un formato válido."
+        }
+        val key = loadOrCreateWrappingKey()
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val payload = cipher.iv + cipher.doFinal(passphrase)
+        val encoded = Base64.encodeToString(payload, Base64.NO_WRAP)
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_CIPHERTEXT, encoded).commit()) {
+            "No se pudo guardar la clave recuperada en Android Keystore."
+        }
+    }
+
     private fun unwrap(encoded: String): ByteArray {
         val key = loadWrappingKey()
             ?: error("No existe la clave de Android Keystore para descifrar la base de datos. No se generará otra clave.")
