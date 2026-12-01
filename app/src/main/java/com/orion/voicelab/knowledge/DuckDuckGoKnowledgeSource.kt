@@ -183,7 +183,10 @@ object WebSearchIntentPolicy {
         "información sobre ", "informacion sobre ", "datos sobre ",
         "necesito saber ", "quiero saber ", "me puedes decir ",
         "puedes decirme ", "podrías decirme ", "podrias decirme ",
-        "cuál es ", "cuál fue ", "quién es ", "quién fue "
+        "cuál es ", "cuál fue ", "quién es ", "quién fue ",
+        "what ", "who ", "where ", "when ", "why ", "how ", "which ",
+        "tell me about ", "explain ", "define ", "describe ", "how much ",
+        "how many ", "what is ", "what are ", "who is ", "who are "
     )
 
     private val freshnessTerms = listOf(
@@ -278,6 +281,16 @@ internal object WebAuthorityClassifier {
         "asturias.es", "juntadeextremadura.es", "comunidad.madrid", "regiondemurcia.es",
         "canarias.es", "larioja.org", "europa.eu", "who.int", "un.org"
     )
+    private val reputableSecondaryHosts = setOf(
+        "britannica.com", "reuters.com", "apnews.com", "bbc.com", "bbc.co.uk",
+        "theguardian.com", "nature.com", "science.org", "scientificamerican.com",
+        "nationalgeographic.com", "history.com", "smithsonianmag.com",
+        "ourworldindata.org", "statista.com", "investopedia.com"
+    )
+    private val peerReviewedHosts = setOf(
+        "pubmed.ncbi.nlm.nih.gov", "nejm.org", "thelancet.com",
+        "jamanetwork.com", "bmj.com", "cell.com", "pnas.org"
+    )
     private val technicalHosts = setOf(
         "developer.android.com", "kotlinlang.org", "docs.python.org",
         "developer.mozilla.org", "docs.github.com",
@@ -291,6 +304,10 @@ internal object WebAuthorityClassifier {
                 EvidenceAuthority.OFFICIAL_PRIMARY
             normalized in technicalHosts || technicalHosts.any { normalized.endsWith(".$it") } ->
                 EvidenceAuthority.PRIMARY_TECHNICAL
+            normalized in peerReviewedHosts || peerReviewedHosts.any { normalized.endsWith(".$it") } ->
+                EvidenceAuthority.PEER_REVIEWED
+            normalized in reputableSecondaryHosts || reputableSecondaryHosts.any { normalized.endsWith(".$it") } ->
+                EvidenceAuthority.REPUTABLE_SECONDARY
             else -> EvidenceAuthority.UNKNOWN
         }
     }
