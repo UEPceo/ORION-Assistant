@@ -87,6 +87,8 @@ class BrainCoreTest {
         assertEquals(true, WebSearchIntentPolicy.requiresWebSearch("precio actual del Samsung Galaxy"))
         assertEquals(false, WebSearchIntentPolicy.requiresWebSearch("Hola ORION"))
         assertEquals(false, WebSearchIntentPolicy.requiresWebSearch("qué recuerdas de mí"))
+        assertEquals("investigación sobre el surfcasting", WebSearchIntentPolicy.searchTerms("investigación sobre el surfcasting"))
+        assertEquals("la historia del surfcasting", WebSearchIntentPolicy.searchTerms("investiga la historia del surfcasting"))
     }
 
     @Test
