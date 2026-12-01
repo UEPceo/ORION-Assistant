@@ -23,8 +23,10 @@ class ChatAudioAttachmentTranscriberTest {
 
     @Test
     fun resamplingBoundsOutputToNinetySeconds() {
+        // At 16 kHz, MAX_SAMPLES + 100 represents 90 seconds plus 100 samples.
+        // Using equal rates isolates the output cap without allocating a 90-second 192 kHz buffer.
         val input = FloatArray(ChatAudioAttachmentTranscriber.MAX_SAMPLES + 100)
-        val output = ChatAudioAttachmentTranscriber.resample(input, 192_000, 16_000)
+        val output = ChatAudioAttachmentTranscriber.resample(input, 16_000, 16_000)
         assertEquals(ChatAudioAttachmentTranscriber.MAX_SAMPLES, output.size)
     }
 
