@@ -91,9 +91,21 @@ Las métricas no deben almacenar prompts, transcripciones, archivos, contactos n
 
 Estado: PR #159 (motor de evaluación) y PR #170 (clasificador + puente de feedback) están fusionados. La integración con turnos reales, benchmarks representativos y UI de métricas sigue en desarrollo; el circuito todavía no es autónomo.
 
-### 13.1 Evaluación por dominios y feedback explícito
-- PR #170 incorpora el clasificador local y el bridge de feedback agregado. No almacena el texto de la petición.
-- PR #177 propone una clasificación detallada con dominios coincidentes, indicador multi-intención y confianza heurística; la confianza se limita para entradas ambiguas y no está calibrada.
-- PR #171–#175 cubren paquetes de revisión, refinamiento de clasificación, benchmark offline, agregación por dominio y UI de valoración; están en validación, algunos checks han fallado y deben estabilizarse antes de integrar.
-- El benchmark offline es pequeño y no representativo. Casos multi-intención requieren corpus más amplio y medición de precisión/recall.
-- El feedback es evidencia de experiencia del usuario, no verificación factual automática. No inferir causalidad del rating.
+### 13.1 Evaluación por dominios, feedback y observación local
+- PR #177 fusionada: clasificación detallada de intención, dominios coincidentes, señal multi-intención y confianza heurística (no calibrada).
+- PR #186 fusionada: valoración local por turno con pulgar arriba/abajo y motivos estructurados opcionales para respuestas negativas. No se guarda texto libre.
+- PR #187 fusionada: benchmark offline con 24 ejemplos sintéticos en español, accuracy y precisión/recall por dominio. Es pequeño; no representa comportamiento real ni prueba generalización.
+- PR #188 fusionada: observación local tras turno completado. Guarda ID opaco, dominio, finalización, latencia y timestamp; no prompts, respuestas, adjuntos ni transcripciones. Retención máxima 250 registros / 30 días.
+- La valoración explícita se enlaza por ID de turno a métricas agregadas. Feedback: máximo 100 registros / 30 días. Ratings son utilidad percibida, no exactitud factual ni causalidad.
+- PR #190 prepara una tarjeta local en Diagnóstico con métricas por dominio, latencia, valoraciones, motivos y borrado confirmado. Pendiente de CI y merge.
+- No hay entrenamiento de pesos ni cambios autónomos de código, prompts, permisos o modelos. Las propuestas deben ser revisadas por persona y comparadas con baseline.
+- Los datos de observación y feedback se pueden borrar sin tocar conversaciones o recuerdos. La UI de borrado queda disponible tras integrar PR #190.
+
+### 13.2 Estado de las líneas de mejora (01-12-2026)
+- Razonamiento adaptativo y comprensión: PR #157 integrada; tests/CI verdes. La validación en el dispositivo sigue pendiente.
+- Avatar Alex 2D/3D y perfiles visuales: PR #156 integrada; aún faltan renderer real, GLB definitivo, RAM guard real y sincronización visemas/TTS.
+- Startup/rollback de modelos: PR #176 integrada; CI verde. La prueba física de múltiples reinicios y presión de memoria sigue pendiente.
+- Clasificación y evaluación: PR #177 y #187 integradas; fixture offline pequeño.
+- Feedback y observación: PR #186 y #188 integradas; dashboard #190 en CI.
+- Búsqueda web y adjuntos de conversación: PR #153 y #155 integradas.
+- Todas las integraciones deben seguir pasando CI sobre el SHA exacto y no se consideran validadas físicamente hasta probarlas en el Galaxy SM-A176B.
