@@ -7,6 +7,7 @@ data class SelfImprovementReviewPacket(
     val current: SelfImprovementSnapshot,
     val degradationSignals: List<DegradationSignal>,
     val feedback: DomainPerformance?,
+    val feedbackByDomain: Map<SelfImprovementTaskDomain, DomainPerformance>,
     val candidateComparison: ImprovementGateResult?,
     val diagnosticFindings: List<DiagnosticFinding>,
     val hypotheses: List<DiagnosticHypothesis>,
@@ -24,6 +25,7 @@ object SelfImprovementReviewComposer {
     ): SelfImprovementReviewPacket {
         require(generatedAtMs >= current.generatedAtMs)
         val feedbackMetric = feedback?.let { SelfImprovementFeedbackBridge.fromFeedbackSnapshot(it) }
+        val feedbackDomainMetrics = feedback?.let(SelfImprovementFeedbackBridge::domainMetrics).orEmpty()
         val degradations = baseline?.let { SelfImprovementEngine.detectDegradation(it, current) }.orEmpty()
         val comparison = baseline?.let { SelfImprovementEngine.compareBeforeAfter(it, current) }
         val hypotheses = DiagnosticHypothesisAnalyzer.analyze(diagnosticFindings)
@@ -31,7 +33,7 @@ object SelfImprovementReviewComposer {
             SupervisedImprovementPlanner.propose(it, diagnosticFindings, usageFeedback = feedback)
         }.orEmpty()
         return SelfImprovementReviewPacket(
-            generatedAtMs, baseline, current, degradations, feedbackMetric, comparison,
+            generatedAtMs, baseline, current, degradations, feedbackMetric, feedbackDomainMetrics, comparison,
             diagnosticFindings.distinctBy { it.id }, hypotheses, proposals
         )
     }
