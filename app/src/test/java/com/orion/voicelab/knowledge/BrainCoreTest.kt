@@ -79,10 +79,21 @@ class BrainCoreTest {
         assertEquals(LearningDecision.STORE_AS_UNVERIFIED, BrainLearningPolicy.decide(candidate))
     }
     @Test
-    fun webSearchRequiresAnExplicitUserRequest() {
+    fun informationRequestsTriggerWebSearchAutomatically() {
         assertEquals(true, WebSearchIntentPolicy.requiresWebSearch("Busca en internet las últimas novedades de Kotlin"))
-        assertEquals(false, WebSearchIntentPolicy.requiresWebSearch("Explícame cómo funciona Kotlin"))
-        val safeQuery = WebSearchIntentPolicy.searchTerms("Busca en internet documentación sobre Kotlin, contacto test@example.com teléfono +34 600 123 456")
+        assertEquals(true, WebSearchIntentPolicy.requiresWebSearch("Explícame cómo funciona Kotlin"))
+        assertEquals(true, WebSearchIntentPolicy.requiresWebSearch("necesito que me digas qué tiempo hace en Granada"))
+        assertEquals(true, WebSearchIntentPolicy.requiresWebSearch("quien ganó las elecciones más recientes"))
+        assertEquals(true, WebSearchIntentPolicy.requiresWebSearch("precio actual del Samsung Galaxy"))
+        assertEquals(false, WebSearchIntentPolicy.requiresWebSearch("Hola ORION"))
+        assertEquals(false, WebSearchIntentPolicy.requiresWebSearch("qué recuerdas de mí"))
+    }
+
+    @Test
+    fun webSearchSanitizesDirectContactIdentifiers() {
+        val safeQuery = WebSearchIntentPolicy.searchTerms(
+            "Busca en internet documentación sobre Kotlin, contacto test@example.com teléfono +34 600 123 456"
+        )
         assertEquals(false, safeQuery.orEmpty().contains("test@example.com"))
         assertEquals(false, safeQuery.orEmpty().contains("+34 600 123 456"))
     }
