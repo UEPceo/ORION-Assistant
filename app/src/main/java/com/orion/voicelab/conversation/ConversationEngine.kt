@@ -736,53 +736,66 @@ class ConversationEngine internal constructor(
                         reportTurnDiagnostic(myGeneration, "llm_generation_started")
                         val generationStartedAtMs = clockMs()
                         val firstTokenDiagnosticReported = AtomicBoolean(false)
+                        // llama.cpp enters a blocking JNI completion call. A coroutine timeout
+                        // alone cannot interrupt that native call, so stop it from an independent
+                        // watchdog and preserve the tokens already streamed to the transcript.
+                        val generationTimedOut = AtomicBoolean(false)
+                        val generationFinishedLock = Any()
+                        var generationFinished = false
+                        val generationWatchdog = scope.launch {
+                            delay(LLM_GENERATION_TIMEOUT_MS)
+                            val shouldStop = synchronized(generationFinishedLock) {
+                                if (generationFinished) false else {
+                                    generationTimedOut.set(true)
+                                    true
+                                }
+                            }
+                            if (shouldStop) {
+                                reportTurnDiagnostic(
+                                    myGeneration,
+                                    "llm_generation_timeout",
+                                    "timeout_ms=$LLM_GENERATION_TIMEOUT_MS;characters=${streamedDisplay.length}"
+                                )
+                                callbacks?.onErrorRecorded(
+                                    "LLM: La generación superó 35 segundos. Se conservará y entregará el texto parcial disponible."
+                                )
+                                languageModel.cancelGeneration()
+                            }
+                        }
                         val generated = try {
-                            withTimeoutOrNull(LLM_GENERATION_TIMEOUT_MS) {
-                                languageModel.generateReply(
-                                    systemPrompt = resolvedContext?.systemPrompt ?: session.systemPrompt,
-                                    history = resolvedContext?.recentHistory ?: session.historySnapshot()
-                                ) { token ->
-                                    if (!callActive.get() ||
-                                        callSessionEpoch.get() != sessionEpoch ||
-                                        turnGeneration.get() != myGeneration
-                                    ) {
-                                        return@generateReply
-                                    }
-                                    if (firstTokenDiagnosticReported.compareAndSet(false, true)) {
-                                        reportTurnDiagnostic(
-                                            myGeneration,
-                                            "llm_first_token",
-                                            "elapsed_ms=" + (clockMs() - generationStartedAtMs).coerceAtLeast(0L)
-                                        )
-                                    }
-                                    streamedDisplay.append(token)
-                                    if (liveTtsStreaming) {
-                                        chunker.appendToken(token).forEach { chunk ->
-                                            val spokenChunk = cleanTextForSpeech(chunk)
-                                            if (spokenChunk.isNotBlank()) {
-                                                sentenceChannel.trySend(spokenChunk)
-                                                callbacks?.onStreamingText(streamedDisplay.toString())
-                                            }
+                            languageModel.generateReply(
+                                systemPrompt = resolvedContext?.systemPrompt ?: session.systemPrompt,
+                                history = resolvedContext?.recentHistory ?: session.historySnapshot()
+                            ) { token ->
+                                if (!callActive.get() ||
+                                    callSessionEpoch.get() != sessionEpoch ||
+                                    turnGeneration.get() != myGeneration
+                                ) {
+                                    return@generateReply
+                                }
+                                if (firstTokenDiagnosticReported.compareAndSet(false, true)) {
+                                    reportTurnDiagnostic(
+                                        myGeneration,
+                                        "llm_first_token",
+                                        "elapsed_ms=" + (clockMs() - generationStartedAtMs).coerceAtLeast(0L)
+                                    )
+                                }
+                                streamedDisplay.append(token)
+                                if (liveTtsStreaming) {
+                                    chunker.appendToken(token).forEach { chunk ->
+                                        val spokenChunk = cleanTextForSpeech(chunk)
+                                        if (spokenChunk.isNotBlank()) {
+                                            sentenceChannel.trySend(spokenChunk)
+                                            callbacks?.onStreamingText(streamedDisplay.toString())
                                         }
                                     }
                                 }
-                            } ?: run {
-                                languageModel.cancelGeneration()
-                                reportTurnDiagnostic(myGeneration, "llm_generation_timeout", "timeout_ms=35000;characters=" + streamedDisplay.length)
-                                callbacks?.onErrorRecorded("LLM: La generación superó 35 segundos. Se entregará el texto parcial si existe; ORION volverá a escuchar.")
-                                com.orion.voicelab.llm.LlmGenerationResult(
-                                    text = streamedDisplay.toString().trim(),
-                                    firstTokenMs = -1L,
-                                    totalMs = LLM_GENERATION_TIMEOUT_MS,
-                                    tokensGenerated = 0,
-                                    cancelled = false
-                                )
                             }
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (error: Exception) {
-                            reportTurnDiagnostic(myGeneration, "llm_generation_failed", "error_type=" + error.javaClass.simpleName.take(60))
-                            throw error
+                        } finally {
+                            synchronized(generationFinishedLock) {
+                                generationFinished = true
+                            }
+                            generationWatchdog.cancel()
                         }
                         if (liveTtsStreaming && !generated.cancelled) {
                             chunker.flush()?.let { tail ->
