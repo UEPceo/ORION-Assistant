@@ -600,6 +600,12 @@ abstract class OrionDatabase : RoomDatabase() {
         @Volatile
         private var instance: OrionDatabase? = null
 
+        @Synchronized
+        internal fun closeForBackup() {
+            instance?.close()
+            instance = null
+        }
+
         fun getInstance(context: Context): OrionDatabase =
             instance ?: synchronized(this) {
                 instance ?: run {
