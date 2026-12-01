@@ -719,7 +719,7 @@ private fun TopBrandAndTabs(
                     )
                     TabSegmentButton(
                         selected = selectedTab == OrionTab.CHAT,
-                        icon = Icons.Outlined.ChatBubbleOutline,
+                        icon = Icons.Outlined.Forum,
                         label = "Chat",
                         onClick = { onSelectTab(OrionTab.CHAT) },
                         modifier = tabItemMod("tab_chat")
