@@ -181,6 +181,11 @@ object WebSearchIntentPolicy {
         "cuantas ", "cuántas ", "explica ", "explícame ", "explicame ",
         "dime ", "cuéntame ", "cuentame ", "háblame de ", "hablame de ",
         "información sobre ", "informacion sobre ", "datos sobre ",
+        "investigación sobre ", "investigacion sobre ", "research about ",
+        "me gustaría saber ", "me gustaria saber ", "quisiera saber ",
+        "querría saber ", "querria saber ", "quiero conocer ",
+        "me gustaría conocer ", "me gustaria conocer ", "dame detalles ",
+        "cuéntame sobre ", "cuentame sobre ", "háblame sobre ", "hablame sobre ",
         "necesito saber ", "quiero saber ", "me puedes decir ",
         "puedes decirme ", "podrías decirme ", "podrias decirme ",
         "cuál es ", "cuál fue ", "quién es ", "quién fue ",
@@ -220,7 +225,8 @@ object WebSearchIntentPolicy {
         if (value.length < 3) return null
         val normalized = value.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
         val explicitPrefix = explicitPrefixes.firstOrNull {
-            normalized.startsWith(it)
+            normalized == it || normalized.startsWith("$it ") ||
+                normalized.startsWith("$it:") || normalized.startsWith("$it,")
         }
         if (explicitPrefix == null) {
             if (localOrPersonalTerms.any(normalized::contains)) return null
