@@ -20,6 +20,7 @@ import com.orion.voicelab.data.allowsVoiceBargeIn
 import com.orion.voicelab.data.ConversationTurn
 import com.orion.voicelab.data.TurnContext
 import com.orion.voicelab.data.TurnLatencyMetrics
+import com.orion.voicelab.data.ModelReleaseSafetyPolicy
 import com.orion.voicelab.data.VoiceBargeInGate
 import com.orion.voicelab.llm.LocalLanguageModel
 import com.orion.voicelab.tts.LocalSpeechSynthesizer
@@ -1263,22 +1264,34 @@ class ConversationEngine internal constructor(
     }
 
     fun releaseLoadedModels() {
+        // A standalone text turn can use the shared native LLM without setting
+        // the voice call/turn flags. Never unload a model while inference or audio
+        // playback is still active, including when a deferred release acquires the
+        // startup lock after a newer turn has begun.
+        if (!canReleaseLoadedModelsNow()) return
+
         if (startupMutex.tryLock()) {
             try {
-                if (!callRequested.get()) releaseLoadedModelsInternal()
+                if (canReleaseLoadedModelsNow()) releaseLoadedModelsInternal()
             } finally {
                 startupMutex.unlock()
             }
         } else {
-            // Defer RAM release until startup rollback completes. A newer call may
-            // claim the session while this job waits, so re-check before unloading.
+            // Defer RAM release until startup rollback completes. A newer call,
+            // text generation, or playback may start while this job waits.
             scope.launch {
                 startupMutex.withLock {
-                    if (!callRequested.get()) releaseLoadedModelsInternal()
+                    if (canReleaseLoadedModelsNow()) releaseLoadedModelsInternal()
                 }
             }
         }
     }
+
+    private fun canReleaseLoadedModelsNow(): Boolean =
+        ModelReleaseSafetyPolicy.canReleaseModels(
+            engineBusy = isBusy(),
+            inferenceActive = languageModel.isGenerating
+        )
 
     private fun releaseLoadedModelsInternal() {
         vad?.release()
