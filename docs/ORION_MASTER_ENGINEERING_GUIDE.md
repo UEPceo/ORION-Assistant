@@ -590,3 +590,12 @@ Usar siempre etiquetas diferenciadas:
 - Commit de código antes de las actualizaciones documentales: `f7f4539cb94c1cd44e4f3e7c5ad402cc322ae6a2`; las pruebas están en `da8b5027bbc583bc2b4e7e84e04a3e1f364aaebc`. CI de la rama pendiente. No se declara compilación/test aprobados ni APK de esta rama.
 - Validación física en Galaxy SM-A176B: pendiente. La evidencia de baja RAM (2,718 MB disponibles frente a ~2,814 MB estimados) procede del informe previo y motiva el cambio; no demuestra que este parche resuelva el comportamiento en dispositivo.
 - Siguiente: ejecutar CI en SHA exacto, revisar resultados y APK; inspeccionar las rutas de rollback; mantener draft hasta completar reinicio repetido de llamadas y memoria en dispositivo.
+
+
+## Actualización de estabilidad — 2026-12-02
+
+La rama `fix/orion-background-model-release-guard-0.8.8`, basada directamente en `main` `2688a1ce6366e393296fb9d2a3caa7681b9e5891`, añade una protección específica del ciclo de vida: la liberación de modelos nativos se bloquea mientras `ConversationEngine` esté ocupado o `LocalLanguageModel.isGenerating` indique inferencia activa. Esto cubre el chat independiente, que comparte el LLM pero puede no activar los indicadores de llamada/turno de voz.
+
+La comprobación se repite después de adquirir el lock de arranque, también en la ruta diferida. Al pasar a segundo plano, el listener independiente se detiene antes de solicitar una liberación segura. No se modifica la interfaz ni el modelo predeterminado.
+
+Se añaden cuatro pruebas unitarias de la política y una regresión a nivel de `ConversationEngine`. CI del head `814a7b66aad7159e9b058d48e01e5a849d69a21b`: 761 pruebas, 0 fallos, 0 errores, 0 omitidas; R8/JNI, APK debug, checks aislados y CodeQL correctos. PR #201 sigue en draft. APK debug artefacto `15583261346`, SHA-256 del APK `106b3846885246152b1b4a0d6032393e95be69bf2dbf21d46e92c9c31dfd5a5f`. La prueba física Samsung sigue pendiente. Esta corrección evita una ruta conocida de cancelación de inferencia por descarga de modelo, pero no demuestra por sí sola el origen de un cierre fatal previo.

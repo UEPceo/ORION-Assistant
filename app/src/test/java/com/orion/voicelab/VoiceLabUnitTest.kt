@@ -712,6 +712,37 @@ class VoiceLabUnitTest {
     }
 
     @Test
+    fun `model release preserves shared LLM during standalone generation`() = runBlocking {
+        val llm = FakeLanguageModel()
+        val asr = FakeSpeechRecognizer()
+        val tts = FakeSpeechSynthesizer()
+        val engine = ConversationEngine(
+            speechRecognizer = asr,
+            languageModel = llm,
+            speechSynthesizer = tts,
+            playbackEngine = FakeAudioOutputSink(),
+            vadFactory = { FakeVad() },
+            clockMs = { 100L },
+            inputFactory = { FakeVoiceInputController() }
+        )
+        llm.load()
+        asr.load()
+        tts.load()
+
+        // Standalone chat can be generating while no voice call/turn is active.
+        llm.generating = true
+        engine.releaseLoadedModels()
+        assertTrue("Shared LLM must remain loaded during text inference", llm.isLoaded())
+        assertEquals("No native unload is allowed during generation", 0, llm.unloadCount.get())
+
+        llm.generating = false
+        engine.releaseLoadedModels()
+        assertFalse("Idle models should still be reclaimable", llm.isLoaded())
+        assertEquals(1, llm.unloadCount.get())
+        engine.shutdown()
+    }
+
+    @Test
     fun `startup loads LLM first and releases partial engines when ASR fails`() = runBlocking {
         val llm = FakeLanguageModel()
         val asr = FakeSpeechRecognizer(
@@ -1796,6 +1827,10 @@ class VoiceLabUnitTest {
         override val modelDisplayName: String = "FakeQwen"
         override val modelLicense: String = "Apache 2.0"
         private var loaded = false
+        @Volatile
+        var generating = false
+        override val isGenerating: Boolean get() = generating
+        val unloadCount = AtomicInteger(0)
         val cancelCount = AtomicInteger(0)
         val generateCount = AtomicInteger(0)
         @Volatile
@@ -1840,6 +1875,7 @@ class VoiceLabUnitTest {
         }
 
         override fun unload() {
+            unloadCount.incrementAndGet()
             loaded = false
             onUnload?.invoke()
         }

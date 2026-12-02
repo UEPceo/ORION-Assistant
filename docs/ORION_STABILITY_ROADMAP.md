@@ -201,3 +201,61 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - Commit de código antes de las actualizaciones documentales: `f7f4539cb94c1cd44e4f3e7c5ad402cc322ae6a2`; las pruebas están en `da8b5027bbc583bc2b4e7e84e04a3e1f364aaebc`. CI de la rama pendiente. No se declara compilación/test aprobados ni APK de esta rama.
 - Validación física en Galaxy SM-A176B: pendiente. La evidencia de baja RAM (2,718 MB disponibles frente a ~2,814 MB estimados) procede del informe previo y motiva el cambio; no demuestra que este parche resuelva el comportamiento en dispositivo.
 - Siguiente: ejecutar CI en SHA exacto, revisar resultados y APK; inspeccionar las rutas de rollback; mantener draft hasta completar reinicio repetido de llamadas y memoria en dispositivo.
+
+
+## Actualización 2026-12-02 — protección de modelos durante generación en segundo plano
+
+**Base remota auditada:** `main` en `2688a1ce6366e393296fb9d2a3caa7681b9e5891` (ORION 0.8.7, versionCode 16).  
+**Rama de trabajo:** `fix/orion-background-model-release-guard-0.8.8`.  
+**Estado:** PR #201 en draft; CI completa verde en head `814a7b66aad7159e9b058d48e01e5a849d69a21b`; validación física pendiente.
+
+### Hallazgo
+
+La implementación de `ConversationEngine.isBusy()` cubre llamada activa, turno de voz y reproducción, pero no necesariamente una generación de chat independiente. `LocalLanguageModel.isGenerating` sí representa esa actividad. En el código anterior, `onAppBackgrounded()` podía solicitar `releaseLoadedModels()` mientras el chat seguía generando. El LLM llama a `unload()` para invalidar la generación y liberar el contexto nativo, por lo que la liberación prematura podía interrumpir una respuesta en curso.
+
+Este hallazgo identifica una ruta concreta de interrupción de inferencia durante el ciclo de vida; no demuestra que sea la causa histórica de un cierre fatal del proceso.
+
+### Cambios implementados en la rama
+
+- Añadida `ModelReleaseSafetyPolicy`, que bloquea la liberación si el motor está ocupado o el LLM está generando.
+- `ConversationEngine.releaseLoadedModels()` comprueba la política antes de solicitar el lock de arranque y vuelve a comprobarla dentro del lock, incluida la ruta diferida.
+- `VoiceLabViewModel.onAppBackgrounded()` detiene primero el listener independiente y solo solicita la liberación cuando no hay llamada/turno/reproducción ni inferencia LLM activa.
+- Sin cambios de interfaz, permisos, modelos predeterminados ni umbrales de RAM.
+
+### Pruebas añadidas
+
+Archivo: `app/src/test/java/com/orion/voicelab/data/ModelReleaseSafetyPolicyTest.kt`.
+
+Cuatro pruebas unitarias de política: estado inactivo permite liberar; motor ocupado bloquea; generación independiente bloquea aunque el motor de voz esté inactivo; al finalizar generación y reproducción vuelve a permitirse la liberación. Se añade además una prueba de integración en `VoiceLabUnitTest` que carga LLM/ASR/TTS, simula generación independiente, comprueba que `releaseLoadedModels()` no descarga el LLM y verifica que sí lo libera al terminar la generación.
+
+**CI ejecutada en el head exacto `814a7b66aad7159e9b058d48e01e5a849d69a21b`: 761 pruebas, 0 fallos, 0 errores, 0 omitidas.** La suite incluye las cuatro pruebas de política y la regresión de integración.
+
+### Auditoría de CI al iniciar esta actualización
+
+- `main` `2688a1ce`: Unit/Robolectric, APK debug, R8/JNI y CodeQL completados con éxito.
+- PR #198, head `404b4d7a`: quality, APK, CodeQL y checks aislados completados con éxito; sigue draft.
+- PR #199, head `b7a778ba`: quality, APK, CodeQL y checks aislados completados con éxito; sigue draft y está apilado sobre #198.
+- PR #200, head `e415643c`: quality, APK, CodeQL y checks aislados completados con éxito; sigue draft y está apilado sobre #199.
+- La rama de esta actualización parte directamente de `main` para aislar el guard de ciclo de vida y no incorporar cambios de planificación/benchmark de los PR apilados.
+
+### Resultado de CI y APK — head `814a7b66aad7159e9b058d48e01e5a849d69a21b`
+
+- PR: [#201](https://github.com/UEPceo/ORION-Assistant/pull/201), draft, base `main` `2688a1ce6366e393296fb9d2a3caa7681b9e5891`.
+- Quality: run `46837760764` correcto; Unit/Robolectric 761/761; R8 minificado y JNI correctos.
+- APK debug: run `46837760815` correcto; artefacto `15583261346`, `ORION-debug-apk-stable-signing`, 95,734,641 bytes (ZIP).
+- APK extraído: 98,177,648 bytes; SHA-256 `106b3846885246152b1b4a0d6032393e95be69bf2dbf21d46e92c9c31dfd5a5f`.
+- Certificado debug: SHA-256 `9c487a49525156390a9d36c4f176dfd2d9a0bff9ae21d7e921309bfdc7fca665`.
+- CodeQL: run `46837760759` correcto.
+- Checks aislados: run `46837760791` correcto.
+- Informe de pruebas: artefacto `15583447161`. Release minificado/R8/JNI: artefacto smoke `15583560609`.
+- No se fusiona todavía. El APK es debug y no representa validación física.
+
+### APK y validación física
+
+No se atribuye a esta rama ningún APK hasta que su workflow compile y publique el artefacto del SHA final. El APK de `main` es independiente de este cambio.
+
+Pendiente en Samsung SM-A176B: mantener un chat generando, enviar la aplicación a segundo plano y comprobar que el LLM no se descarga ni cancela; después completar diez turnos de voz, barge-in, segundo plano/primer plano, cierre y nueva llamada, exportando diagnóstico con eventos `PROCESS_EXIT`, `MEMORY` y etapas ASR → LLM → TTS → playback.
+
+### Criterio de salida
+
+CI completa verde en el head exacto, APK debug y R8/JNI correctos, revisión del diff sin cambios de UI y prueba física del ciclo de vida. No fusionar antes de esos criterios.
