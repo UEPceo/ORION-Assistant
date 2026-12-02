@@ -201,3 +201,49 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - Commit de código antes de las actualizaciones documentales: `f7f4539cb94c1cd44e4f3e7c5ad402cc322ae6a2`; las pruebas están en `da8b5027bbc583bc2b4e7e84e04a3e1f364aaebc`. CI de la rama pendiente. No se declara compilación/test aprobados ni APK de esta rama.
 - Validación física en Galaxy SM-A176B: pendiente. La evidencia de baja RAM (2,718 MB disponibles frente a ~2,814 MB estimados) procede del informe previo y motiva el cambio; no demuestra que este parche resuelva el comportamiento en dispositivo.
 - Siguiente: ejecutar CI en SHA exacto, revisar resultados y APK; inspeccionar las rutas de rollback; mantener draft hasta completar reinicio repetido de llamadas y memoria en dispositivo.
+
+
+## Actualización 2026-12-02 — protección de modelos durante generación en segundo plano
+
+**Base remota auditada:** `main` en `2688a1ce6366e393296fb9d2a3caa7681b9e5891` (ORION 0.8.7, versionCode 16).  
+**Rama de trabajo:** `fix/orion-background-model-release-guard-0.8.8`.  
+**Estado:** implementación aislada en revisión; CI del nuevo head pendiente; validación física pendiente.
+
+### Hallazgo
+
+La implementación de `ConversationEngine.isBusy()` cubre llamada activa, turno de voz y reproducción, pero no necesariamente una generación de chat independiente. `LocalLanguageModel.isGenerating` sí representa esa actividad. En el código anterior, `onAppBackgrounded()` podía solicitar `releaseLoadedModels()` mientras el chat seguía generando. El LLM llama a `unload()` para invalidar la generación y liberar el contexto nativo, por lo que la liberación prematura podía interrumpir una respuesta en curso.
+
+Este hallazgo identifica una ruta concreta de interrupción de inferencia durante el ciclo de vida; no demuestra que sea la causa histórica de un cierre fatal del proceso.
+
+### Cambios implementados en la rama
+
+- Añadida `ModelReleaseSafetyPolicy`, que bloquea la liberación si el motor está ocupado o el LLM está generando.
+- `ConversationEngine.releaseLoadedModels()` comprueba la política antes de solicitar el lock de arranque y vuelve a comprobarla dentro del lock, incluida la ruta diferida.
+- `VoiceLabViewModel.onAppBackgrounded()` detiene primero el listener independiente y solo solicita la liberación cuando no hay llamada/turno/reproducción ni inferencia LLM activa.
+- Sin cambios de interfaz, permisos, modelos predeterminados ni umbrales de RAM.
+
+### Pruebas añadidas
+
+Archivo: `app/src/test/java/com/orion/voicelab/data/ModelReleaseSafetyPolicyTest.kt`.
+
+Cuatro casos: estado completamente inactivo permite liberar; motor ocupado bloquea; generación independiente bloquea aunque el motor de voz esté inactivo; al finalizar generación y reproducción vuelve a permitirse la liberación.
+
+Las pruebas están añadidas, pero no se declaran superadas hasta que CI las ejecute en el SHA final de la rama.
+
+### Auditoría de CI al iniciar esta actualización
+
+- `main` `2688a1ce`: Unit/Robolectric, APK debug, R8/JNI y CodeQL completados con éxito.
+- PR #198, head `404b4d7a`: quality, APK, CodeQL y checks aislados completados con éxito; sigue draft.
+- PR #199, head `b7a778ba`: quality, APK, CodeQL y checks aislados completados con éxito; sigue draft y está apilado sobre #198.
+- PR #200, head `e415643c`: quality, APK, CodeQL y checks aislados completados con éxito; sigue draft y está apilado sobre #199.
+- La rama de esta actualización parte directamente de `main` para aislar el guard de ciclo de vida y no incorporar cambios de planificación/benchmark de los PR apilados.
+
+### APK y validación física
+
+No se atribuye a esta rama ningún APK hasta que su workflow compile y publique el artefacto del SHA final. El APK de `main` es independiente de este cambio.
+
+Pendiente en Samsung SM-A176B: mantener un chat generando, enviar la aplicación a segundo plano y comprobar que el LLM no se descarga ni cancela; después completar diez turnos de voz, barge-in, segundo plano/primer plano, cierre y nueva llamada, exportando diagnóstico con eventos `PROCESS_EXIT`, `MEMORY` y etapas ASR → LLM → TTS → playback.
+
+### Criterio de salida
+
+CI completa verde en el head exacto, APK debug y R8/JNI correctos, revisión del diff sin cambios de UI y prueba física del ciclo de vida. No fusionar antes de esos criterios.
