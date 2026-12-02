@@ -52,6 +52,7 @@ import com.orion.voicelab.data.ChatMessage
 import com.orion.voicelab.data.ChatRole
 import com.orion.voicelab.data.DeviceMetrics
 import com.orion.voicelab.data.ModelMemoryPressurePolicy
+import com.orion.voicelab.data.ModelReleaseSafetyPolicy
 import com.orion.voicelab.data.ListeningState
 import com.orion.voicelab.data.MemoryCategory
 import com.orion.voicelab.data.MemoryItem
@@ -3308,12 +3309,20 @@ class VoiceLabViewModel(application: Application) : AndroidViewModel(application
         cancelDelayedVoiceConfirmJob(clearPending = false)
         if (conversationEngine.isCallActive()) {
             endCall()
-        } else if (!conversationEngine.isBusy()) {
-            // No mantener varios modelos nativos residentes mientras la app está en segundo plano.
-            conversationEngine.releaseLoadedModels()
-        }
-        if (engine.isRunning) {
-            stopListening()
+        } else {
+            // Stop the independent voice listener before considering native model release.
+            if (engine.isRunning) {
+                stopListening()
+            }
+            // Standalone chat uses the same LLM but does not necessarily mark the
+            // ConversationEngine as busy. Keep the model resident until generation ends.
+            if (ModelReleaseSafetyPolicy.canReleaseModels(
+                    engineBusy = conversationEngine.isBusy(),
+                    inferenceActive = languageModel.isGenerating
+                )
+            ) {
+                conversationEngine.releaseLoadedModels()
+            }
         }
     }
 
