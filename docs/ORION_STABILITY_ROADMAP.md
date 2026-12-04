@@ -1,9 +1,9 @@
 # ORION — Roadmap de estabilidad de voz
 
-Fecha de revisión: 2026-11-29  
+Fecha de revisión: 2026-12-04  
 Rama base: `main`  
-Commit base de revisión: `87f79e5d68df2d5b0262ed7f1255c92a5f8e988a`  
-Estado: fase 0.8.2 integrada en `main` mediante PR #28. La validación en dispositivo físico sigue pendiente.
+Commit base documental: `278a5a06d8731f6897ccd5da297182fb02c367e9`  
+Estado: CI de main y PR #201 verificada; protección de inferencia en background pendiente de validación física en Samsung. La estabilidad global no está declarada.
 
 ## Objetivo de fase
 
