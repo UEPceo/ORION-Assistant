@@ -201,3 +201,27 @@ La fase no se considera terminada hasta cumplir la validación física; CI por s
 - Commit de código antes de las actualizaciones documentales: `f7f4539cb94c1cd44e4f3e7c5ad402cc322ae6a2`; las pruebas están en `da8b5027bbc583bc2b4e7e84e04a3e1f364aaebc`. CI de la rama pendiente. No se declara compilación/test aprobados ni APK de esta rama.
 - Validación física en Galaxy SM-A176B: pendiente. La evidencia de baja RAM (2,718 MB disponibles frente a ~2,814 MB estimados) procede del informe previo y motiva el cambio; no demuestra que este parche resuelva el comportamiento en dispositivo.
 - Siguiente: ejecutar CI en SHA exacto, revisar resultados y APK; inspeccionar las rutas de rollback; mantener draft hasta completar reinicio repetido de llamadas y memoria en dispositivo.
+
+
+## Auditoría 2026-12-04 — validación de ciclo de vida y bloqueo por hardware
+
+### Estado remoto confirmado
+- Rama por defecto: `main`; búsqueda de commits más recientes devuelve HEAD `2688a1ce6366e393296fb9d2a3caa7681b9e5891` (ORION 0.8.7, versionCode 16). No se observaron commits posteriores en main en esta auditoría.
+- Se comprobó la referencia `main` y el historial remoto; no se restauró ni se utilizó una base antigua.
+- CI del SHA exacto de main: Quality `46628568816`, Build APK `46628569041`, CodeQL `46628568869`; los tres workflows completados con conclusión `success`.
+
+### PR #201 — protección de liberación del LLM durante inferencia en background
+- PR: https://github.com/UEPceo/ORION-Assistant/pull/201
+- Head auditado: `d6669fd0fb2c4ddf41fdfaa9e6ae56fc9408c0ea`; base `main` en `2688a1ce6366e393296fb9d2a3caa7681b9e5891`.
+- Comparación remota: 9 commits ahead, 0 behind; merge-base coincide con el HEAD de main. Cambios en ConversationEngine, VoiceLabViewModel, nueva ModelReleaseSafetyPolicy, pruebas y documentación. Sin archivos de interfaz modificados.
+- CI del head exacto: Quality `46838600054` (Unit/Robolectric y R8 minificado/JNI, ambos jobs success), Build APK `46838600055` success, CodeQL `46838599921` success, checks aislados `46838600009` success.
+- La descripción del PR registra 761 pruebas correctas en el commit de código `814a7b66aad7159e9b058d48e01e5a849d69a21b`. Para el head documental `d6669fd0`, se verificó que el job Unit/Robolectric terminó correctamente; no se ha extraído un nuevo recuento numérico y no se atribuye el número 761 al head documental.
+- Artefacto APK debug del head `d6669fd0`: artifact ID `15583421589`, 95,734,641 bytes, SHA-256 del archivo ZIP `5fbd781126753c9d0f19b86b282a2765d0f87e3d45bfa0b546a4dc7e4e52bc08`, caducidad 2026-12-16. Es debug, no release ni validación física.
+- El PR sigue abierto en draft; no se fusiona antes de la validación física.
+
+### Siguiente paso y bloqueo
+- El cambio protege la inferencia de chat independiente frente a una descarga de modelo al pasar a background. Es una ruta concreta de cancelación, no una explicación demostrada del cierre histórico completo.
+- El protocolo `docs/ORION_DEVICE_VALIDATION.md` continúa indicando estado global PENDIENTE y registro de ejecución NO EJECUTADO.
+- No hay evidencia de un Samsung SM-A176B conectado ni captura ADB/logcat nueva en esta ejecución. Por tanto no se han ejecutado los diez turnos físicos, TTS audible íntegro, barge-in, transición foreground/background ni correlación MEMORY/PROCESS_EXIT.
+- No se cambia UI ni se añade código especulativo mientras falta la evidencia física. Próxima acción técnica: instalar el APK del artifact `15583421589` en el Galaxy SM-A176B, registrar su SHA-256 extraído y ejecutar los bloques C y F del protocolo junto con la prueba de chat en background; conservar el informe técnico y cualquier fallo reproducible.
+- Estado de fase: CI automatizada verificada; APK debug generado; validación física bloqueante; estabilidad global NO DECLARADA.
