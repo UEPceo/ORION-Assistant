@@ -18,7 +18,7 @@ googlePlayServicesAuth = "22.0.0"
 room = "2.8.5"
 work = "2.12.0"
 onnxExtensions = "0.13.0"
-sqlcipher = "4.6.1"
+sqlcipher = "4.21.0"
 ksp = "2.3.14"
 
 [libraries]
