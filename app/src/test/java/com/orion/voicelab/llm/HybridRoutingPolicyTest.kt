@@ -25,6 +25,21 @@ class HybridRoutingPolicyTest {
         assertEquals(InferenceRoute.REMOTE, InferenceRoutingPolicy.decide("flagship", "Diseña un plan de 90 días con todas las fases", true).route)
     }
 
+    @Test fun practicalBusinessWorkUsesRemoteOnlyWithExplicitConsent() {
+        assertEquals(
+            InferenceRoute.REMOTE,
+            InferenceRoutingPolicy.decide("lite", "Organiza mi semana y optimiza mi trabajo diario", true).route
+        )
+        assertEquals(
+            InferenceRoute.LOCAL,
+            InferenceRoutingPolicy.decide("lite", "Organiza mi semana y optimiza mi trabajo diario", false).route
+        )
+        assertEquals(
+            InferenceRoute.REMOTE,
+            InferenceRoutingPolicy.decide("powerful", "Prepara la reunión con el cliente y el seguimiento comercial", true).route
+        )
+    }
+
     @Test fun expertAnalysisUsesRemoteWhenConfigured() {
         assertEquals(InferenceRoute.REMOTE, InferenceRoutingPolicy.decide("powerful", "Realiza una auditoría exhaustiva de seguridad", true).route)
     }

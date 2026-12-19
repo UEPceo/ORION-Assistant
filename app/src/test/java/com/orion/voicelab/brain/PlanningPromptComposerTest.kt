@@ -47,8 +47,16 @@ class PlanningPromptComposerTest {
   assertTrue(prompt.contains("CONNECTOR_WRITE"))
   assertTrue(prompt.contains("Contraseñas"))
  }
+ @Test fun recognizesPracticalDailyAndBusinessOptimizationRequests() {
+  assertTrue(PlanningPromptComposer.isMultiStepRequest("Organiza mi semana y prioriza las tareas"))
+  assertTrue(PlanningPromptComposer.isMultiStepRequest("Prepara la reunión con el cliente y el seguimiento comercial"))
+  assertTrue(PlanningPromptComposer.isMultiStepRequest("Analiza las ventas y prepara un informe ejecutivo"))
+  assertTrue(PlanningPromptComposer.compose("Optimiza mi trabajo diario").contains("impacto"))
+ }
+
  @Test fun ordinaryQuestionDoesNotForcePlanningMode() {
   assertEquals("",PlanningPromptComposer.compose("Qué es Kotlin"))
+  assertEquals("",PlanningPromptComposer.compose("¿Qué tiempo hace hoy?"))
   assertTrue(PlanningPromptComposer.isMultiStepRequest("Haz un plan de trabajo para migrar el proyecto"))
  }
 }

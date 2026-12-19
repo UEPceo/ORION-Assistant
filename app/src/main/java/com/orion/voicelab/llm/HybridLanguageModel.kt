@@ -18,6 +18,21 @@ class HybridLanguageModel(
     override val modelLicense: String get() = local.modelLicense
     override val isGenerating: Boolean get() = activeRemoteClient != null || local.isGenerating
 
+    override fun generationTimeoutMs(userText: String): Long {
+        val config = settings()
+        val remoteAllowed = config.isConfigured && config.mode != RemoteInferenceSettings.MODE_LOCAL
+        val decision = InferenceRoutingPolicy.decide(
+            localProfileId = local.profileId,
+            userText = userText,
+            remoteConfiguredAndConsented = remoteAllowed
+        )
+        val remoteSelected = remoteAllowed && (
+            config.mode == RemoteInferenceSettings.MODE_REMOTE_ONLY ||
+                (config.mode == RemoteInferenceSettings.MODE_AUTO && decision.route == InferenceRoute.REMOTE)
+            )
+        return if (remoteSelected) 90_000L else 60_000L
+    }
+
     @Volatile private var activeRemoteClient: RemoteInferenceClient? = null
 
     private fun settings() = RemoteInferenceSettings.read(context)

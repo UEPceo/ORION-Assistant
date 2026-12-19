@@ -37,6 +37,8 @@ interface LocalLanguageModel {
     val modelLicense: String
     /** True while local or delegated inference is actively consuming the model. */
     val isGenerating: Boolean get() = false
+    /** Bounded watchdog budget; hybrid models may grant the configured remote tier more time. */
+    fun generationTimeoutMs(userText: String): Long = 60_000L
 
     fun isModelInstalled(): Boolean
     fun isLoaded(): Boolean
